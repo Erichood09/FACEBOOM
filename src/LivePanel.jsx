@@ -187,7 +187,9 @@ export default function LivePanel({ user, profile, onBack }) {
     });
     if (!response.ok) {
       const payload = await response.json().catch(() => ({}));
-      throw new Error(payload.error || 'Could not authorize this live session.');
+      const message = payload.error || 'Could not authorize this live session.';
+      const diagnostic = typeof payload.diagnostic === 'string' ? payload.diagnostic : '';
+      throw new Error(diagnostic ? `${message} (diagnostic: ${diagnostic})` : message);
     }
     const payload = await response.json();
     const nextRoom = new Room({ adaptiveStream: true, dynacast: true });
