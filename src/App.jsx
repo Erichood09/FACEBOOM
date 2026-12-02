@@ -1055,14 +1055,20 @@ function App() {
         updatedAt: new Date().toISOString()
       };
 
+      // Firestore transactions accept document references, not queries.
+      // Check existing public profiles before starting the atomic claim transaction.
+      const matchingProfiles = await getDocs(
+        query(collection(db, 'publicProfiles'), where('username', '==', updatedProfile.username))
+      );
+      const otherProfile = matchingProfiles.docs.find((item) => item.id !== user.uid);
+      if (otherProfile) {
+        throw new Error('That username is already taken. Please choose another one.');
+      }
+
       await runTransaction(db, async (transaction) => {
         const newClaimRef = doc(db, 'usernameClaims', updatedProfile.username);
         const newClaim = await transaction.get(newClaimRef);
-        const matchingProfiles = await transaction.get(
-          query(collection(db, 'publicProfiles'), where('username', '==', updatedProfile.username))
-        );
-        const otherProfile = matchingProfiles.docs.find((item) => item.id !== user.uid);
-        if (otherProfile || (newClaim.exists() && newClaim.data().uid !== user.uid)) {
+        if (newClaim.exists() && newClaim.data().uid !== user.uid) {
           throw new Error('That username is already taken. Please choose another one.');
         }
 
