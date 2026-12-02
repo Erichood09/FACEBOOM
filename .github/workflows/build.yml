@@ -126,3 +126,32 @@ jobs:
           projectId: faceboom-46273
           channelId: pr-${{ github.event.pull_request.number }}
           expires: 7d
+
+
+  deploy-livekit-worker:
+    name: Deploy LiveKit token Worker to Cloudflare
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Install LiveKit Worker dependencies
+        working-directory: workers/livekit-token
+        run: npm install
+
+      - name: Deploy LiveKit token Worker
+        working-directory: workers/livekit-token
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          npx wrangler deploy
