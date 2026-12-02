@@ -778,6 +778,7 @@ function App() {
         authorId: user.uid,
         authorName: profile.fullName || user.email,
         authorUsername: profile.username || '',
+        authorPhotoURL: profile.photoURL || '',
         text: post.trim(),
         createdAt: serverTimestamp()
       };
@@ -1879,16 +1880,26 @@ function App() {
               const comments = (commentsByPost[item.id] || []).filter((comment) => !blockedUserIds.includes(comment.authorId));
 
               return (
-                <div key={item.id} style={cardStyle}>
-                  <h3 style={{ marginBottom: 5 }}>
-                    {item.authorName || 'FACEBOOM User'}
-                  </h3>
-
-                  {item.authorUsername && (
-                    <p style={{ color: '#1877f2', marginTop: 0 }}>
-                      @{item.authorUsername}
-                    </p>
-                  )}
+                <article key={item.id} className="fb-post-card" style={cardStyle}>
+                  <div className="fb-post-header">
+                    {item.authorPhotoURL ? (
+                      <img
+                        className="fb-post-avatar"
+                        src={item.authorPhotoURL}
+                        alt=""
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div className="fb-post-avatar fb-post-avatar-placeholder" aria-hidden="true">
+                        {(item.authorName || 'F').charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                    <div className="fb-post-author">
+                      <strong>{item.authorName || 'FACEBOOM User'}</strong>
+                      {item.authorUsername && <span>@{item.authorUsername}</span>}
+                      <small>{formatDate(item.createdAt)}</small>
+                    </div>
+                  </div>
                   <SafetyActions
                     user={user}
                     targetUid={item.authorId}
@@ -1896,10 +1907,6 @@ function App() {
                     contentType="post"
                     contentId={item.id}
                   />
-
-                  <small style={{ color: '#777' }}>
-                    {formatDate(item.createdAt)}
-                  </small>
 
                   {item.text && (
                     <p style={postTextStyle}>
@@ -2045,7 +2052,7 @@ function App() {
                       Post Comment
                     </button>
                   </div>
-                </div>
+                </article>
               );
             })}
           </>
