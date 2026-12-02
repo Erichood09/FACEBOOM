@@ -36,6 +36,25 @@ service cloud.firestore {
         );
     }
 
+    // Notification preferences are private to each recipient. Missing settings
+    // retain the enabled defaults used by the Settings screen.
+    function notificationAllowed(recipientUid, notificationType) {
+      let settingsPath = /databases/$(database)/documents/users/$(recipientUid)/settings/privacy;
+      return !exists(settingsPath)
+        || (
+          (notificationType == 'friend_request'
+            && get(settingsPath).data.notifyFriendRequests == true)
+          || (notificationType == 'friend_accept'
+            && get(settingsPath).data.notifyFriendRequests == true)
+          || (notificationType == 'message'
+            && get(settingsPath).data.notifyMessages == true)
+          || (notificationType == 'post_like'
+            && get(settingsPath).data.notifyLikes == true)
+          || (notificationType == 'post_comment'
+            && get(settingsPath).data.notifyComments == true)
+        );
+    }
+
     function isModerator() {
       return signedIn()
         && ('moderator' in request.auth.token)
@@ -242,6 +261,7 @@ service cloud.firestore {
           && request.resource.data.actorUsername.size() <= 40
           && request.resource.data.createdAt == request.time
           && request.resource.data.readAt == null
+          && notificationAllowed(userId, request.resource.data.type)
           && request.resource.data.keys().hasOnly([
             'type', 'actorUid', 'recipientUid', 'requestId', 'postId',
             'commentId', 'conversationId', 'messageId', 'actorName',
