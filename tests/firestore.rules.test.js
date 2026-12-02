@@ -611,3 +611,57 @@ test('active members can join live streams, comment while live, and only the hos
   }));
   await assertFails(getDoc(doc(bobDb, 'liveStreams/live-alice/comments/comment-1')));
 });
+
+
+test('stories can be created by their author, read by active members, and deleted only by their author', async () => {
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const storyRef = doc(aliceDb, 'stories/story-alice');
+
+  await assertSucceeds(setDoc(storyRef, {
+    authorId: 'alice',
+    authorName: 'Alice',
+    authorUsername: 'alice',
+    authorPhotoURL: '',
+    mediaUrl: 'https://res.cloudinary.com/example/image/upload/story.jpg',
+    mediaType: 'image',
+    caption: 'A day in my life',
+    createdAt: serverTimestamp(),
+    expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+  }));
+
+  await assertSucceeds(getDoc(doc(bobDb, 'stories/story-alice')));
+  await assertSucceeds(getDocs(collection(bobDb, 'stories')));
+  await assertFails(deleteDoc(doc(bobDb, 'stories/story-alice')));
+  await assertSucceeds(deleteDoc(storyRef));
+
+  await assertFails(setDoc(doc(aliceDb, 'stories/story-forged'), {
+    authorId: 'bob',
+    authorName: 'Bob',
+    authorUsername: 'bob',
+    authorPhotoURL: '',
+    mediaUrl: 'https://res.cloudinary.com/example/image/upload/story.jpg',
+    mediaType: 'image',
+    caption: '',
+    createdAt: serverTimestamp(),
+    expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+  }));
+});
+
+test('a member cannot directly read a story from someone who blocked them', async () => {
+  await seed('stories/story-bob', {
+    authorId: 'bob',
+    authorName: 'Bob',
+    authorUsername: 'bob',
+    authorPhotoURL: '',
+    mediaUrl: 'https://res.cloudinary.com/example/image/upload/story.jpg',
+    mediaType: 'image',
+    caption: '',
+    createdAt: new Date(),
+    expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+  });
+  await seed('users/bob/blocked/alice', { uid: 'alice' });
+
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  await assertFails(getDoc(doc(aliceDb, 'stories/story-bob')));
+});

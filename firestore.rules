@@ -293,6 +293,43 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // STORIES expire automatically in the client after 24 hours.
+    // Members can browse active stories; direct reads respect block relationships.
+    match /stories/{storyId} {
+      allow get: if activeMember()
+        && !blockedEither(request.auth.uid, resource.data.authorId);
+      allow list: if activeMember();
+
+      allow create: if activeMember()
+        && request.resource.data.keys().hasAll([
+          'authorId', 'authorName', 'authorUsername', 'authorPhotoURL',
+          'mediaUrl', 'mediaType', 'caption', 'createdAt', 'expiresAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'authorId', 'authorName', 'authorUsername', 'authorPhotoURL',
+          'mediaUrl', 'mediaType', 'caption', 'createdAt', 'expiresAt'
+        ])
+        && request.resource.data.authorId == request.auth.uid
+        && request.resource.data.authorName is string
+        && request.resource.data.authorName.size() <= 120
+        && request.resource.data.authorUsername is string
+        && request.resource.data.authorUsername.size() <= 30
+        && request.resource.data.authorPhotoURL is string
+        && request.resource.data.mediaUrl is string
+        && request.resource.data.mediaUrl.size() > 0
+        && request.resource.data.mediaType in ['image', 'video']
+        && request.resource.data.caption is string
+        && request.resource.data.caption.size() <= 240
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(25, 'h');
+
+      allow update: if false;
+      allow delete: if activeMember()
+        && resource.data.authorId == request.auth.uid;
+    }
+
     // POSTS
     match /posts/{postId} {
       // Feed queries are filtered client-side; direct post links respect blocks.
