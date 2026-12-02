@@ -248,6 +248,18 @@ service cloud.firestore {
         allow update: if false;
         allow delete: if ownsUser(userId) && activeMember();
       }
+
+      // Saved posts are private to the member who bookmarked them.
+      match /savedPosts/{postId} {
+        allow get, list: if ownsUser(userId) && activeMember();
+        allow create: if ownsUser(userId) && activeMember()
+          && request.resource.data.postId == postId
+          && request.resource.data.authorId is string
+          && request.resource.data.savedAt == request.time
+          && request.resource.data.keys().hasOnly(['postId', 'authorId', 'savedAt']);
+        allow update: if false;
+        allow delete: if ownsUser(userId) && activeMember();
+      }
     }
 
     // USERNAME CLAIMS: one authenticated account can own each normalized username.

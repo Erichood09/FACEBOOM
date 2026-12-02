@@ -82,6 +82,8 @@ function App() {
   const [showModerator, setShowModerator] = useState(false);
   const [showLive, setShowLive] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showSavedPosts, setShowSavedPosts] = useState(false);
+  const [savedPostIds, setSavedPostIds] = useState([]);
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const [showWallet, setShowWallet] = useState(() => new URLSearchParams(window.location.search).get('wallet') === 'return');
   const [isModerator, setIsModerator] = useState(false);
@@ -294,6 +296,19 @@ function App() {
     return onSnapshot(unreadQuery, (snapshot) => {
       setUnreadNotificationCount(snapshot.size);
     }, (err) => console.warn('Unread notification count:', err));
+  }, [user]);
+
+  // Keep the current member's saved-post list synchronized across devices.
+  useEffect(() => {
+    if (!user) {
+      setSavedPostIds([]);
+      return undefined;
+    }
+    return onSnapshot(
+      collection(db, 'users', user.uid, 'savedPosts'),
+      (snapshot) => setSavedPostIds(snapshot.docs.map((item) => item.id)),
+      (err) => console.error('Saved posts listener:', err)
+    );
   }, [user]);
 
   // LOAD THE CURRENT MEMBER'S BLOCK LIST
@@ -846,6 +861,26 @@ function App() {
     }
   }
 
+  // SAVE OR REMOVE A POST FROM THE CURRENT MEMBER'S PRIVATE SAVED LIST
+  async function toggleSavedPost(postItem) {
+    if (!user || !postItem?.id) return;
+    const savedRef = doc(db, 'users', user.uid, 'savedPosts', postItem.id);
+    try {
+      if (savedPostIds.includes(postItem.id)) {
+        await deleteDoc(savedRef);
+      } else {
+        await setDoc(savedRef, {
+          postId: postItem.id,
+          authorId: postItem.authorId || '',
+          savedAt: serverTimestamp()
+        });
+      }
+    } catch (err) {
+      console.error('Save post error:', err);
+      setFeedError('Unable to update your saved posts. Please try again.');
+    }
+  }
+
   // ADD COMMENT
   async function addComment(postId) {
     const commentText = (commentInputs[postId] || '').trim();
@@ -1314,6 +1349,7 @@ function App() {
               setShowProfile(false);
               setShowNotifications(false);
               setShowWallet(false);
+              setShowSavedPosts(false);
               setShowFriends(false);
               setShowMessages(false);
               setShowModerator(false);
@@ -1376,6 +1412,24 @@ function App() {
             }}
           >
             Notifications {unreadNotificationCount > 0 ? `(${unreadNotificationCount})` : ''}
+          </button>
+
+          <button
+            style={headerButtonStyle}
+            onClick={() => {
+              setShowGuidelines(false);
+              setShowProfile(false);
+              setShowNotifications(false);
+              setShowWallet(false);
+              setShowFriends(false);
+              setShowMessages(false);
+              setShowModerator(false);
+              setShowLive(false);
+              setShowSavedPosts(true);
+              setEditingProfile(false);
+            }}
+          >
+            Saved Posts {savedPostIds.length > 0 ? `(${savedPostIds.length})` : ''}
           </button>
 
           <button
@@ -1834,7 +1888,8 @@ function App() {
             </div>
 
             {/* NEWS FEED */}
-            <h2 style={{ color: '#1877f2' }}>News Feed</h2>
+            <h2 style={{ color: '#1877f2' }}>{showSavedPosts ? 'Saved Posts' : 'News Feed'}</h2>
+            {showSavedPosts && <p style={{ color: '#667085' }}>Only you can see the posts you save here.</p>}
 
             {feedError && (
               <p style={errorStyle}>{feedError}</p>
@@ -1858,13 +1913,15 @@ function App() {
 
             {feedLoading && <p>Loading posts...</p>}
 
-            {!feedLoading && posts.length === 0 && (
+            {!feedLoading && (showSavedPosts
+              ? posts.filter((item) => savedPostIds.includes(item.id) && !blockedUserIds.includes(item.authorId)).length === 0
+              : posts.length === 0) && (
               <div style={cardStyle}>
-                <p>No posts yet. Be the first to publish!</p>
+                <p>{showSavedPosts ? 'You have not saved any available posts yet.' : 'No posts yet. Be the first to publish!'}</p>
               </div>
             )}
 
-            {posts.filter((item) => !blockedUserIds.includes(item.authorId) && (!sharedPostId || item.id === sharedPostId)).map((item) => {
+            {posts.filter((item) => !blockedUserIds.includes(item.authorId) && (!sharedPostId || item.id === sharedPostId) && (!showSavedPosts || savedPostIds.includes(item.id))).map((item) => {
               const likes = postLikes[item.id] || {
                 count: 0,
                 likedByMe: false
@@ -1938,6 +1995,15 @@ function App() {
                     onClick={() => likePost(item.id)}
                   >
                     {likes.likedByMe ? '❤️ Liked' : '👍 Like'}
+                  </button>
+
+                  <button
+                    type="button"
+                    style={{ ...likeButtonStyle, marginLeft: 8 }}
+                    onClick={() => toggleSavedPost(item)}
+                    aria-label={savedPostIds.includes(item.id) ? 'Remove saved post' : 'Save post'}
+                  >
+                    {savedPostIds.includes(item.id) ? '🔖 Saved' : '🔖 Save'}
                   </button>
 
                   <span style={{ marginLeft: 10, color: '#666' }}>
