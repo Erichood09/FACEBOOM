@@ -1305,14 +1305,14 @@ function App() {
 
   // MAIN HOMEPAGE
   return (
-    <div style={homePageStyle}>
+    <div className="fb-app-shell" style={homePageStyle}>
 
-      <header style={headerStyle}>
-        <h1 style={{ color: '#1877f2', margin: 0 }}>
+      <header className="fb-topbar" style={headerStyle}>
+        <h1 className="fb-brand" style={{ color: '#1877f2', margin: 0 }}>
           FACEBOOM
         </h1>
 
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <div className="fb-top-nav" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button
             style={headerButtonStyle}
             onClick={() => {
@@ -1481,7 +1481,7 @@ function App() {
         </div>
       </header>
 
-      <main style={mainStyle}>
+      <main className="fb-main-content" style={mainStyle}>
         {showGuidelines ? (
           <CommunityGuidelines onBack={() => setShowGuidelines(false)} />
         ) : (
