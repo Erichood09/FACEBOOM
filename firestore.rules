@@ -250,6 +250,26 @@ service cloud.firestore {
       }
     }
 
+    // USERNAME CLAIMS: one authenticated account can own each normalized username.
+    match /usernameClaims/{username} {
+      // Usernames are public identifiers; signed-in members may check whether one is claimed.
+      allow get: if signedIn();
+      allow list: if false;
+
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+        && existsAfter(/databases/$(database)/documents/users/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.accountStatus == 'active';
+
+      allow update: if activeMember()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'createdAt']);
+
+      allow delete: if activeMember() && resource.data.uid == request.auth.uid;
+    }
+
     // PUBLIC PROFILE DIRECTORY
     match /publicProfiles/{userId} {
       // Keep directory queries available for discovery. A direct profile lookup
