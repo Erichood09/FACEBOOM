@@ -253,7 +253,9 @@ export default function MessagesPanel({ user, profile, onBack }) {
       setDraft('');
     } catch (err) {
       console.error('Send message:', err);
-      setError(err.message || 'Unable to send your message. Check your Firestore rules.');
+      setError(err.code === 'permission-denied'
+        ? 'This member’s privacy settings do not allow you to start a new conversation.'
+        : (err.message || 'Unable to send your message. Please try again.'));
     } finally {
       setSending(false);
     }

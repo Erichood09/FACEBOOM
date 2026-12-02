@@ -17,6 +17,25 @@ service cloud.firestore {
       return exists(blockA) || exists(blockB);
     }
 
+    // New conversations must respect the recipient's message audience.
+    // Older accounts without a saved setting use the same Friends default as the UI.
+    function canStartConversation(recipientUid, senderUid) {
+      let settingsPath = /databases/$(database)/documents/users/$(recipientUid)/settings/privacy;
+      let recipientFriendsPath = /databases/$(database)/documents/users/$(recipientUid)/friends/$(senderUid);
+      let senderFriendsPath = /databases/$(database)/documents/users/$(senderUid)/friends/$(recipientUid);
+      return !blockedEither(recipientUid, senderUid)
+        && (
+          (exists(settingsPath)
+            && get(settingsPath).data.whoCanMessage == 'Everyone')
+          || (
+            (!exists(settingsPath)
+              || get(settingsPath).data.whoCanMessage == 'Friends')
+            && exists(recipientFriendsPath)
+            && exists(senderFriendsPath)
+          )
+        );
+    }
+
     function isModerator() {
       return signedIn()
         && ('moderator' in request.auth.token)
@@ -469,6 +488,12 @@ service cloud.firestore {
         && request.resource.data.participants[0] != request.resource.data.participants[1]
         && request.resource.data.participants.hasAny([request.auth.uid])
         && !blockedEither(request.resource.data.participants[0], request.resource.data.participants[1])
+        && canStartConversation(
+          request.resource.data.participants[0] == request.auth.uid
+            ? request.resource.data.participants[1]
+            : request.resource.data.participants[0],
+          request.auth.uid
+        )
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.lastSenderId == request.auth.uid
         && request.resource.data.lastMessage is string
