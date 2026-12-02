@@ -754,3 +754,25 @@ video {
   .fb-story-close { top: 8px; right: 8px; }
   .fb-story-arrow { width: 34px; height: 34px; }
 }
+
+
+/* FACEBOOK LITE-STYLE SETTINGS AND PRIVACY CENTRE */
+.fb-settings-panel{max-width:900px;margin:0 auto;background:#fff;border-radius:12px;padding:22px;box-shadow:0 1px 5px rgba(0,0,0,.08)}
+.fb-settings-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;padding-bottom:18px;border-bottom:1px solid #e5e7eb}
+.fb-settings-heading h2{color:#1877f2;margin:0 0 6px}
+.fb-settings-heading p,.fb-setting-copy p{color:#687684;margin:5px 0 0;font-size:13px;line-height:1.45}
+.fb-settings-back,.fb-settings-actions button{border:0;border-radius:8px;padding:10px 14px;background:#1877f2;color:#fff;font-weight:600;cursor:pointer}
+.fb-settings-section{padding:18px 0;border-bottom:1px solid #e5e7eb}
+.fb-settings-section h3{margin:0 0 8px;color:#1c1e21;font-size:17px}
+.fb-setting-row{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:13px 0;border-bottom:1px solid #f0f2f5}
+.fb-setting-row:last-child{border-bottom:0}
+.fb-setting-copy{min-width:0;flex:1}
+.fb-setting-copy strong{font-size:14px}
+.fb-setting-row select{width:min(220px,45%);padding:9px;border:1px solid #ccd0d5;border-radius:8px;background:#fff;color:#1c1e21}
+.fb-setting-toggle input{width:20px;height:20px;accent-color:#1877f2;flex:0 0 auto}
+.fb-settings-actions{display:flex;gap:10px;flex-wrap:wrap;padding-top:18px}
+.fb-settings-actions button:disabled{opacity:.6;cursor:wait}
+.fb-settings-actions .fb-settings-cancel{background:#eef0f3;color:#344054}
+.fb-settings-success{margin-top:14px;padding:10px;background:#edf8f0;color:#187a3d;border-radius:8px}
+.fb-settings-error{margin-top:14px;padding:10px;background:#fff0f0;color:#b42318;border-radius:8px}
+@media(max-width:600px){.fb-settings-panel{padding:15px}.fb-setting-row{align-items:flex-start;flex-direction:column;gap:8px}.fb-setting-row select{width:100%}.fb-setting-toggle{flex-direction:row;align-items:center}}

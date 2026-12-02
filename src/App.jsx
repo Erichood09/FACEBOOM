@@ -9,6 +9,7 @@ import ModeratorPanel from './ModeratorPanel';
 import LivePanel from './LivePanel';
 import NotificationsPanel from './NotificationsPanel';
 import StoriesTray from './StoriesTray';
+import SettingsPanel from './SettingsPanel';
 import WalletPanel from './WalletPanel';
 
 import { auth, db } from './firebase';
@@ -80,6 +81,7 @@ function App() {
   const [showGuidelines, setShowGuidelines] = useState(false);
   const [showFriends, setShowFriends] = useState(false);
   const [showMessages, setShowMessages] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const [showModerator, setShowModerator] = useState(false);
   const [showLive, setShowLive] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -751,6 +753,7 @@ function App() {
       setShowWallet(false);
       setShowFriends(false);
       setShowMessages(false);
+      setShowSettings(false);
       setShowModerator(false);
       setEditingProfile(false);
     } catch (err) {
@@ -1319,6 +1322,7 @@ function App() {
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
+              setShowSettings(false);
               setShowProfile(false);
               setShowNotifications(false);
               setShowWallet(false);
@@ -1336,6 +1340,7 @@ function App() {
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
+              setShowSettings(false);
               setShowProfile(true);
               setShowNotifications(false);
               setShowWallet(false);
@@ -1355,6 +1360,7 @@ function App() {
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
+              setShowSettings(false);
               setShowProfile(false);
               setShowNotifications(false);
               setShowWallet(false);
@@ -1372,6 +1378,7 @@ function App() {
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
+              setShowSettings(false);
               setShowProfile(false);
               setShowNotifications(false);
               setShowWallet(false);
@@ -1390,6 +1397,7 @@ function App() {
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
+              setShowSettings(false);
               setShowProfile(false);
               setShowNotifications(false);
               setShowWallet(false);
@@ -1408,10 +1416,12 @@ function App() {
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
+              setShowSettings(false);
               setShowProfile(false);
               setShowNotifications(false);
               setShowWallet(false);
               setShowFriends(false);
+              setShowSettings(false);
               setShowMessages(true);
               setShowModerator(false);
               setShowLive(false);
@@ -1425,6 +1435,7 @@ function App() {
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
+              setShowSettings(false);
               setShowProfile(false);
               setShowNotifications(false);
               setShowWallet(false);
@@ -1436,6 +1447,25 @@ function App() {
             }}
           >
             🔴 Live
+          </button>
+
+          <button
+            style={headerButtonStyle}
+            onClick={() => {
+              setShowGuidelines(false);
+              setShowSettings(false);
+              setShowProfile(false);
+              setShowNotifications(false);
+              setShowWallet(false);
+              setShowFriends(false);
+              setShowMessages(false);
+              setShowModerator(false);
+              setShowLive(false);
+              setShowSettings(true);
+              setEditingProfile(false);
+            }}
+          >
+            Settings
           </button>
 
           <button
@@ -1460,6 +1490,7 @@ function App() {
               style={headerButtonStyle}
               onClick={() => {
                 setShowGuidelines(false);
+              setShowSettings(false);
               setShowProfile(false);
               setShowNotifications(false);
               setShowWallet(false);
@@ -1547,6 +1578,8 @@ function App() {
           <ModeratorPanel user={user} onBack={() => setShowModerator(false)} />
         ) : showLive ? (
           <LivePanel user={user} profile={profile} onBack={() => setShowLive(false)} />
+        ) : showSettings ? (
+          <SettingsPanel user={user} onBack={() => setShowSettings(false)} />
         ) : showMessages ? (
           <MessagesPanel
             user={user}
