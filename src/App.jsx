@@ -29,6 +29,7 @@ import {
   doc,
   setDoc,
   getDoc,
+  getDocs,
   collection,
   addDoc,
   query,
