@@ -753,6 +753,7 @@ function App() {
       setShowWallet(false);
       setShowFriends(false);
       setShowMessages(false);
+      setShowSettings(false);
       setShowModerator(false);
       setEditingProfile(false);
     } catch (err) {
@@ -1321,6 +1322,7 @@ function App() {
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
+              setShowSettings(false);
               setShowProfile(false);
               setShowNotifications(false);
               setShowWallet(false);
@@ -1338,6 +1340,7 @@ function App() {
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
+              setShowSettings(false);
               setShowProfile(true);
               setShowNotifications(false);
               setShowWallet(false);
@@ -1357,6 +1360,7 @@ function App() {
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
+              setShowSettings(false);
               setShowProfile(false);
               setShowNotifications(false);
               setShowWallet(false);
@@ -1374,6 +1378,7 @@ function App() {
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
+              setShowSettings(false);
               setShowProfile(false);
               setShowNotifications(false);
               setShowWallet(false);
@@ -1392,6 +1397,7 @@ function App() {
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
+              setShowSettings(false);
               setShowProfile(false);
               setShowNotifications(false);
               setShowWallet(false);
@@ -1410,6 +1416,7 @@ function App() {
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
+              setShowSettings(false);
               setShowProfile(false);
               setShowNotifications(false);
               setShowWallet(false);
@@ -1428,6 +1435,7 @@ function App() {
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
+              setShowSettings(false);
               setShowProfile(false);
               setShowNotifications(false);
               setShowWallet(false);
@@ -1445,6 +1453,7 @@ function App() {
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
+              setShowSettings(false);
               setShowProfile(false);
               setShowNotifications(false);
               setShowWallet(false);
@@ -1481,6 +1490,7 @@ function App() {
               style={headerButtonStyle}
               onClick={() => {
                 setShowGuidelines(false);
+              setShowSettings(false);
               setShowProfile(false);
               setShowNotifications(false);
               setShowWallet(false);
