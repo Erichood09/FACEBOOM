@@ -430,7 +430,58 @@ test('reports are private to their reporter and moderators, and only moderators 
   }));
 });
 
+test('new conversations obey the recipient message-audience setting', async () => {
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+
+  // The recipient can allow anyone to start a conversation.
+  await seed('users/bob/settings/privacy', { whoCanMessage: 'Everyone' });
+  await assertSucceeds(setDoc(doc(aliceDb, 'conversations/alice_bob'), {
+    participants: ['alice', 'bob'],
+    createdBy: 'alice',
+    lastMessage: 'Hello Bob',
+    lastSenderId: 'alice',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }));
+
+  // A different recipient uses Friends: a stranger is denied.
+  await seed('users/mallory/settings/privacy', { whoCanMessage: 'Friends' });
+  await assertFails(setDoc(doc(aliceDb, 'conversations/alice_mallory'), {
+    participants: ['alice', 'mallory'],
+    createdBy: 'alice',
+    lastMessage: 'Hello Mallory',
+    lastSenderId: 'alice',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }));
+
+  // An accepted friendship on both user paths permits the new conversation.
+  await seed('users/mallory/friends/alice', { uid: 'alice' });
+  await seed('users/alice/friends/mallory', { uid: 'mallory' });
+  await assertSucceeds(setDoc(doc(aliceDb, 'conversations/alice_mallory'), {
+    participants: ['alice', 'mallory'],
+    createdBy: 'alice',
+    lastMessage: 'Hello Mallory',
+    lastSenderId: 'alice',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }));
+
+  // No one denies new conversations even when the sender is a friend.
+  await seed('users/bob/settings/privacy', { whoCanMessage: 'No one' });
+  await assertFails(setDoc(doc(aliceDb, 'conversations/alice_bob-no-one'), {
+    participants: ['alice', 'bob'],
+    createdBy: 'alice',
+    lastMessage: 'This should be denied',
+    lastSenderId: 'alice',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }));
+});
+
 test('a first message and both inbox summaries can be created atomically', async () => {
+  await seed('users/alice/friends/bob', { uid: 'bob' });
+  await seed('users/bob/friends/alice', { uid: 'alice' });
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
   const conversationId = 'alice_bob';
   const conversationRef = doc(aliceDb, 'conversations', conversationId);
