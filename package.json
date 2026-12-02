@@ -37,6 +37,7 @@
     "@babel/code-frame": "7.29.7",
     "@babel/helper-compilation-targets": "7.29.7",
     "@babel/helper-validator-identifier": "7.29.7",
-    "@babel/helper-string-parser": "7.29.7"
+    "@babel/helper-string-parser": "7.29.7",
+    "@babel/helper-globals": "7.29.7"
   }
 }
