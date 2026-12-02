@@ -8,6 +8,7 @@ import ShareActions from './ShareActions';
 import ModeratorPanel from './ModeratorPanel';
 import LivePanel from './LivePanel';
 import NotificationsPanel from './NotificationsPanel';
+import StoriesTray from './StoriesTray';
 import WalletPanel from './WalletPanel';
 
 import { auth, db } from './firebase';
@@ -1763,6 +1764,8 @@ function App() {
           </div>
         ) : (
           <>
+            <StoriesTray user={user} profile={profile} blockedUserIds={blockedUserIds} />
+
             <div style={cardStyle}>
               <h2>Welcome to FACEBOOM!</h2>
 
