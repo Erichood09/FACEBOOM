@@ -497,7 +497,6 @@ function App() {
   // SELECT PHOTO OR VIDEO
   function handleMediaChange(event) {
     const file = event.target.files?.[0];
-
     if (!file) return;
 
     const isImage = file.type.startsWith('image/');
@@ -997,8 +996,7 @@ function App() {
     if (file.size > 5 * 1024 * 1024) {
       setProfileError('Profile and cover images must be 5MB or smaller.');
       event.target.value = '';
-      return;
-    }
+      return;    }
 
     setProfileError('');
     const preview = URL.createObjectURL(file);
@@ -1353,6 +1351,7 @@ function App() {
               setShowMessages(false);
               setShowModerator(false);
               setShowLive(false);
+              setShowSavedPosts(false);
               setEditingProfile(false);
             }}
           >
@@ -1371,6 +1370,7 @@ function App() {
               setShowMessages(false);
               setShowModerator(false);
               setShowLive(false);
+              setShowSavedPosts(false);
               setEditingProfile(false);
               setProfileMessage('');
               setProfileError('');
@@ -1390,6 +1390,7 @@ function App() {
               setShowMessages(false);
               setShowModerator(false);
               setShowLive(false);
+              setShowSavedPosts(false);
               setEditingProfile(false);
               setShowFriends(true);
             }}
@@ -1409,6 +1410,7 @@ function App() {
               setShowMessages(false);
               setShowModerator(false);
               setShowLive(false);
+              setShowSavedPosts(false);
               setShowNotifications(true);
               setEditingProfile(false);
             }}
@@ -1420,6 +1422,7 @@ function App() {
             setShowGuidelines(false); setShowSettings(false); setShowProfile(false);
             setShowNotifications(false); setShowWallet(false); setShowFriends(false);
             setShowMessages(false); setShowModerator(false); setShowLive(false);
+              setShowSavedPosts(false);
             setShowSavedPosts(true); setEditingProfile(false);
           }}>
             Saved Posts {savedPostIds.length > 0 ? `(${savedPostIds.length})` : ''}
@@ -1437,6 +1440,7 @@ function App() {
               setShowMessages(false);
               setShowModerator(false);
               setShowLive(false);
+              setShowSavedPosts(false);
               setShowWallet(true);
               setEditingProfile(false);
             }}
@@ -1457,6 +1461,7 @@ function App() {
               setShowMessages(true);
               setShowModerator(false);
               setShowLive(false);
+              setShowSavedPosts(false);
               setEditingProfile(false);
             }}
           >
@@ -1493,12 +1498,12 @@ function App() {
               setShowMessages(false);
               setShowModerator(false);
               setShowLive(false);
+              setShowSavedPosts(false);
               setShowSettings(true);
               setEditingProfile(false);
             }}
           >
-            Settings
-          </button>
+            Settings          </button>
 
           <button
             style={headerButtonStyle}
@@ -1511,6 +1516,7 @@ function App() {
               setShowMessages(false);
               setShowModerator(false);
               setShowLive(false);
+              setShowSavedPosts(false);
               setEditingProfile(false);
             }}
           >
@@ -1530,6 +1536,7 @@ function App() {
                 setShowMessages(false);
                 setShowModerator(true);
                 setShowLive(false);
+              setShowSavedPosts(false);
                 setEditingProfile(false);
               }}
             >
@@ -1933,9 +1940,9 @@ function App() {
 
             {feedLoading && <p>Loading posts...</p>}
 
-            {!feedLoading && posts.length === 0 && (
+            {!feedLoading && !posts.some((item) => !blockedUserIds.includes(item.authorId) && (!sharedPostId || item.id === sharedPostId) && (!showSavedPosts || savedPostIds.includes(item.id))) && (
               <div style={cardStyle}>
-                <p>No posts yet. Be the first to publish!</p>
+                <p>{showSavedPosts ? 'You have not saved any posts yet. Select Save on a post to keep it here.' : 'No posts yet. Be the first to publish!'}</p>
               </div>
             )}
 
@@ -1997,8 +2004,7 @@ function App() {
                       ) : (
                         <img
                           src={item.mediaUrl}
-                          alt="Post attachment"
-                          loading="lazy"
+                          alt="Post attachment"                          loading="lazy"
                           style={postMediaStyle}
                         />
                       )}
