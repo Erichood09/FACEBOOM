@@ -640,43 +640,57 @@ function App() {
           return;
         }
 
+        const username = fullName
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, '') || ('user_' + Date.now().toString(36));
+
+        const usernameMatches = await getDocs(
+          query(collection(db, 'publicProfiles'), where('username', '==', username))
+        );
+        if (!usernameMatches.empty) {
+          setError('That username is already taken. Please choose a different full name or username.');
+          return;
+        }
+
         const result = await createUserWithEmailAndPassword(
           auth,
           email.trim(),
           password
         );
 
-        const username = fullName
-          .trim()
-          .toLowerCase()
-          .replace(/[^a-z0-9]/g, '');
-
         const newProfile = {
           fullName: fullName.trim(),
-          username: username || ('user_' + result.user.uid.slice(0, 8)),
+          username,
           country: country.trim(),
           bio: '',
           photoURL: '',
           coverPhotoURL: ''
         };
 
-        await setDoc(doc(db, 'users', result.user.uid), {
-          ...newProfile,
-          invitedBy: new URLSearchParams(window.location.search).get('invite') || '',
-          email: result.user.email,
-          accountStatus: 'active',
-          createdAt: new Date().toISOString()
-        });
-
-        try {
-          await setDoc(doc(db, 'publicProfiles', result.user.uid), {
+        await runTransaction(db, async (transaction) => {
+          const claimRef = doc(db, 'usernameClaims', username);
+          const claimSnapshot = await transaction.get(claimRef);
+          if (claimSnapshot.exists() && claimSnapshot.data().uid !== result.user.uid) {
+            throw new Error('That username is already taken. Please choose another one.');
+          }
+          transaction.set(claimRef, {
+            uid: result.user.uid,
+            createdAt: serverTimestamp()
+          });
+          transaction.set(doc(db, 'users', result.user.uid), {
+            ...newProfile,
+            invitedBy: new URLSearchParams(window.location.search).get('invite') || '',
+            email: result.user.email,
+            accountStatus: 'active',
+            createdAt: new Date().toISOString()
+          });
+          transaction.set(doc(db, 'publicProfiles', result.user.uid), {
             uid: result.user.uid,
             ...newProfile,
             updatedAt: serverTimestamp()
           });
-        } catch (directoryError) {
-          console.warn('Could not create public profile directory entry:', directoryError);
-        }
+        });
 
       } else {
         await signInWithEmailAndPassword(
@@ -1040,14 +1054,35 @@ function App() {
         updatedAt: new Date().toISOString()
       };
 
-      await setDoc(
-        doc(db, 'users', user.uid),
-        updatedProfile,
-        { merge: true }
-      );
+      await runTransaction(db, async (transaction) => {
+        const newClaimRef = doc(db, 'usernameClaims', updatedProfile.username);
+        const newClaim = await transaction.get(newClaimRef);
+        const matchingProfiles = await transaction.get(
+          query(collection(db, 'publicProfiles'), where('username', '==', updatedProfile.username))
+        );
+        const otherProfile = matchingProfiles.docs.find((item) => item.id !== user.uid);
+        if (otherProfile || (newClaim.exists() && newClaim.data().uid !== user.uid)) {
+          throw new Error('That username is already taken. Please choose another one.');
+        }
 
-      try {
-        await setDoc(doc(db, 'publicProfiles', user.uid), {
+        const previousUsername = (savedProfile?.username || '').trim().toLowerCase();
+        let oldClaim = null;
+        let oldClaimRef = null;
+        if (previousUsername && previousUsername !== updatedProfile.username) {
+          oldClaimRef = doc(db, 'usernameClaims', previousUsername);
+          oldClaim = await transaction.get(oldClaimRef);
+        }
+
+        transaction.set(newClaimRef, {
+          uid: user.uid,
+          createdAt: newClaim.exists() ? (newClaim.data().createdAt || serverTimestamp()) : serverTimestamp()
+        });
+        if (oldClaim?.exists() && oldClaim.data().uid === user.uid) {
+          transaction.delete(oldClaimRef);
+        }
+
+        transaction.set(doc(db, 'users', user.uid), updatedProfile, { merge: true });
+        transaction.set(doc(db, 'publicProfiles', user.uid), {
           uid: user.uid,
           fullName: updatedProfile.fullName,
           username: updatedProfile.username,
@@ -1057,9 +1092,7 @@ function App() {
           coverPhotoURL: updatedProfile.coverPhotoURL,
           updatedAt: serverTimestamp()
         }, { merge: true });
-      } catch (directoryError) {
-        console.warn('Could not update public profile directory:', directoryError);
-      }
+      });
 
       setProfile(updatedProfile);
       setSavedProfile(updatedProfile);
