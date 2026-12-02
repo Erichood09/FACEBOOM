@@ -347,6 +347,18 @@ service cloud.firestore {
       allow delete: if activeMember() && resource.data.uid == request.auth.uid;
     }
 
+    // Saved post bookmarks are private to their owner.
+    match /users/{userId}/savedPosts/{postId} {
+      allow get, list: if ownsUser(userId) && activeMember();
+      allow create: if ownsUser(userId) && activeMember()
+        && request.resource.data.postId == postId
+        && request.resource.data.authorId is string
+        && request.resource.data.savedAt == request.time
+        && request.resource.data.keys().hasOnly(['postId', 'authorId', 'savedAt']);
+      allow update: if false;
+      allow delete: if ownsUser(userId) && activeMember();
+    }
+
     // PUBLIC PROFILE DIRECTORY
     match /publicProfiles/{userId} {
       // Keep directory queries available for discovery. A direct profile lookup
