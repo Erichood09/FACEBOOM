@@ -32,5 +32,8 @@
   "allowScripts": {
     "@firebase/util@1.15.3": true,
     "protobufjs@7.6.6": true
+  },
+  "overrides": {
+    "@babel/code-frame": "7.29.7"
   }
 }
