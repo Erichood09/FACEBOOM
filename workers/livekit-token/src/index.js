@@ -1,4 +1,5 @@
-import { createRemoteJWKSet, jwtVerify, SignJWT } from 'jose';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { AccessToken } from 'livekit-server-sdk';
 
 const DEFAULT_FIREBASE_PROJECT_ID = 'faceboom-46273';
 const FIREBASE_PROJECT_IDS = (env) => (env.FIREBASE_PROJECT_IDS || DEFAULT_FIREBASE_PROJECT_ID).split(',').map((value) => value.trim()).filter(Boolean);
@@ -95,22 +96,19 @@ export default {
       }
 
       diagnosticStage = 'sign_livekit_token_check_secrets';
-      const token = await new SignJWT({
+      const accessToken = new AccessToken(env.LIVEKIT_API_KEY, env.LIVEKIT_API_SECRET, {
+        identity: uid,
         name: profileDocument.fields?.fullName?.stringValue || 'FACEBOOM member',
-        video: {
-          roomJoin: true,
-          room: `faceboom-${streamId}`,
-          canPublish: mode === 'host' || mode === 'guest',
-          canSubscribe: true,
-          canPublishData: mode === 'host' || mode === 'guest'
-        }
-      })
-        .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
-        .setIssuer(env.LIVEKIT_API_KEY)
-        .setSubject(uid)
-        .setIssuedAt()
-        .setExpirationTime('1h')
-        .sign(new TextEncoder().encode(env.LIVEKIT_API_SECRET));
+        ttl: '1h'
+      });
+      accessToken.addGrant({
+        roomJoin: true,
+        room: `faceboom-${streamId}`,
+        canPublish: mode === 'host' || mode === 'guest',
+        canSubscribe: true,
+        canPublishData: mode === 'host' || mode === 'guest'
+      });
+      const token = await accessToken.toJwt();
       return json({ token }, 200, origin);
     } catch (error) {
       console.error('Live token failure stage:', diagnosticStage, 'error name:', error?.name || 'UnknownError');
