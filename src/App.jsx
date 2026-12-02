@@ -1880,7 +1880,7 @@ function App() {
               const comments = (commentsByPost[item.id] || []).filter((comment) => !blockedUserIds.includes(comment.authorId));
 
               return (
-                <div key={item.id} style={cardStyle}>
+                <article key={item.id} className="fb-post-card" style={cardStyle}>
                   <div className="fb-post-header">
                     {item.authorPhotoURL ? (
                       <img
