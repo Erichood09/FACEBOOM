@@ -34,6 +34,7 @@
     "protobufjs@7.6.6": true
   },
   "overrides": {
-    "@babel/code-frame": "7.29.7"
+    "@babel/code-frame": "7.29.7",
+    "@babel/helper-compilation-targets": "7.29.7"
   }
 }
