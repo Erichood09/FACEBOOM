@@ -86,6 +86,28 @@ test('friend-request notifications can only be created atomically for a real req
   }));
 });
 
+test('recipient notification preferences suppress friend-request alerts', async () => {
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  await seed('users/bob/settings/privacy', { notifyFriendRequests: false });
+
+  const makeBatch = () => {
+    const batch = writeBatch(aliceDb);
+    batch.set(doc(aliceDb, 'friendRequests/alice_bob'), {
+      fromUid: 'alice', toUid: 'bob', status: 'pending', createdAt: serverTimestamp(),
+    });
+    batch.set(doc(aliceDb, 'users/bob/notifications/alice_bob'), {
+      type: 'friend_request', actorUid: 'alice', recipientUid: 'bob',
+      requestId: 'alice_bob', actorName: 'Alice', actorUsername: 'alice',
+      createdAt: serverTimestamp(), readAt: null,
+    });
+    return batch;
+  };
+
+  await assertFails(makeBatch().commit());
+  await seed('users/bob/settings/privacy', { notifyFriendRequests: true });
+  await assertSucceeds(makeBatch().commit());
+});
+
 test('a member can create only their own profile with their authenticated email', async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await deleteDoc(doc(context.firestore(), 'users/alice'));
