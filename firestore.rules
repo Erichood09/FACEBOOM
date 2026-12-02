@@ -93,6 +93,44 @@ service cloud.firestore {
 
       allow delete: if false;
 
+      // Owner-controlled privacy, messaging and notification preferences.
+      match /settings/{settingId} {
+        allow read: if ownsUser(userId) && activeMember();
+        allow create, update: if ownsUser(userId)
+          && activeMember()
+          && settingId == 'privacy'
+          && request.resource.data.keys().hasOnly([
+            'futurePosts', 'storyAudience', 'friendsList', 'profileDetails',
+            'taggedPosts', 'whoCanPostOnTimeline', 'whoCanSendRequests',
+            'whoCanMessage', 'emailLookup', 'phoneLookup', 'searchEngineLink',
+            'timelineReview', 'tagReview', 'activeStatus', 'readReceipts',
+            'notifyFriendRequests', 'notifyMessages', 'notifyComments',
+            'notifyLikes', 'notifyStories', 'updatedAt'
+          ])
+          && request.resource.data.futurePosts in ['Public', 'Friends', 'Friends of friends', 'Only me']
+          && request.resource.data.storyAudience in ['Public', 'Friends', 'Friends of friends', 'Only me']
+          && request.resource.data.friendsList in ['Public', 'Friends', 'Friends of friends', 'Only me']
+          && request.resource.data.profileDetails in ['Public', 'Friends', 'Friends of friends', 'Only me']
+          && request.resource.data.taggedPosts in ['Public', 'Friends', 'Friends of friends', 'Only me']
+          && request.resource.data.whoCanPostOnTimeline in ['Friends', 'Only me']
+          && request.resource.data.whoCanSendRequests in ['Everyone', 'Friends of friends']
+          && request.resource.data.whoCanMessage in ['Everyone', 'Friends', 'Friends of friends', 'No one']
+          && request.resource.data.emailLookup in ['Public', 'Friends', 'Friends of friends', 'Only me']
+          && request.resource.data.phoneLookup in ['Public', 'Friends', 'Friends of friends', 'Only me']
+          && request.resource.data.searchEngineLink is bool
+          && request.resource.data.timelineReview is bool
+          && request.resource.data.tagReview is bool
+          && request.resource.data.activeStatus is bool
+          && request.resource.data.readReceipts is bool
+          && request.resource.data.notifyFriendRequests is bool
+          && request.resource.data.notifyMessages is bool
+          && request.resource.data.notifyComments is bool
+          && request.resource.data.notifyLikes is bool
+          && request.resource.data.notifyStories is bool
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if ownsUser(userId) && activeMember();
+      }
+
       // FRIENDS SUBCOLLECTION
       match /friends/{friendUid} {
         allow read: if ownsUser(userId) && activeMember();
