@@ -738,3 +738,36 @@ test('a member cannot directly read a story from someone who blocked them', asyn
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
   await assertFails(getDoc(doc(aliceDb, 'stories/story-bob')));
 });
+
+test('message read receipts can only be recorded by the recipient when enabled', async () => {
+  await seed('conversations/alice_bob', {
+    participants: ['alice', 'bob'],
+    createdBy: 'alice',
+    lastMessage: 'Hello',
+    lastSenderId: 'alice',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+  await seed('conversations/alice_bob/messages/message-1', {
+    text: 'Hello', senderId: 'alice', senderName: 'Alice',
+    createdAt: new Date(), readAt: null,
+  });
+  await seed('users/bob/settings/privacy', { readReceipts: true });
+
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const messageRefForAlice = doc(aliceDb, 'conversations/alice_bob/messages/message-1');
+  const messageRefForBob = doc(bobDb, 'conversations/alice_bob/messages/message-1');
+
+  await assertFails(updateDoc(messageRefForAlice, { readAt: serverTimestamp() }));
+  await assertSucceeds(updateDoc(messageRefForBob, { readAt: serverTimestamp() }));
+  await seed('conversations/alice_bob/messages/message-2', {
+    text: 'Another message', senderId: 'alice', senderName: 'Alice',
+    createdAt: new Date(), readAt: null,
+  });
+  await seed('users/bob/settings/privacy', { readReceipts: false });
+  await assertFails(updateDoc(doc(bobDb, 'conversations/alice_bob/messages/message-2'), {
+    readAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(messageRefForBob, { text: 'Changed message text' }));
+});
