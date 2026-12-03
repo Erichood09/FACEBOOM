@@ -426,9 +426,10 @@ service cloud.firestore {
         && request.resource.data.authorId == request.auth.uid
         && request.resource.data.audience in ['Public', 'Friends', 'Friends of friends', 'Only me']
         && request.resource.data.audience
-          == (exists(/databases/$(database)/documents/users/$(request.auth.uid)/settings/privacy)
-            ? get(/databases/$(database)/documents/users/$(request.auth.uid)/settings/privacy).data.storyAudience
-            : 'Friends')
+          == ((!exists(/databases/$(database)/documents/users/$(request.auth.uid)/settings/privacy)
+            || !('storyAudience' in get(/databases/$(database)/documents/users/$(request.auth.uid)/settings/privacy).data))
+            ? 'Friends'
+            : get(/databases/$(database)/documents/users/$(request.auth.uid)/settings/privacy).data.storyAudience)
         && request.resource.data.authorName is string
         && request.resource.data.authorName.size() <= 120
         && request.resource.data.authorUsername is string
