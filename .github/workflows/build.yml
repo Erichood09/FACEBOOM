@@ -109,7 +109,7 @@ jobs:
               --data-binary "$(RELEASE_NAME="$release_name" RULESET_NAME="$ruleset_name" python -c 'import json,os; print(json.dumps({"name":os.environ["RELEASE_NAME"],"rulesetName":os.environ["RULESET_NAME"]}))')"
           fi
 
-      - name: Deploy Firestore indexes
+      - name: Deploy Firestore indexes through the Firestore REST API
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_FACEBOOM_46273 }}
@@ -119,8 +119,13 @@ jobs:
           trap 'rm -f "$credential_file"' EXIT
           test -n "$FIREBASE_SERVICE_ACCOUNT_JSON"
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > "$credential_file"
-          export GOOGLE_APPLICATION_CREDENTIALS="$credential_file"
-          npx firebase-tools deploy --only firestore:indexes --project faceboom-46273 --non-interactive
+          gcloud auth activate-service-account --key-file="$credential_file" --quiet
+          access_token="$(gcloud auth print-access-token)"
+          curl --fail --silent --show-error \
+            -X POST "https://firestore.googleapis.com/v1/projects/faceboom-46273/databases/(default)/collectionGroups/stories/indexes" \
+            -H "Authorization: Bearer $access_token" \
+            -H "Content-Type: application/json" \
+            --data-binary '{"queryScope":"COLLECTION","fields":[{"fieldPath":"authorId","order":"ASCENDING"},{"fieldPath":"audience","order":"ASCENDING"}]}'
 
       - name: Deploy Firebase Hosting
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
