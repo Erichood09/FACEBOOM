@@ -735,6 +735,7 @@ test('story audience is enforced for direct reads and scoped queries', async () 
   await assertSucceeds(getDoc(doc(malloryDb, 'stories/public-story')));
   await assertSucceeds(getDocs(query(
     collection(malloryDb, 'stories'),
+    where('authorId', '==', 'alice'),
     where('audience', '==', 'Public')
   )));
 
