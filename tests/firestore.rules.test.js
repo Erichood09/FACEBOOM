@@ -715,7 +715,11 @@ test('story audience is enforced for direct reads and scoped queries', async () 
     where('audience', '==', 'Friends')
   )));
   await assertFails(getDoc(doc(malloryDb, 'stories/story-alice')));
-  await assertFails(getDocs(collection(malloryDb, 'stories')));
+  await assertFails(getDocs(query(
+    collection(malloryDb, 'stories'),
+    where('authorId', '==', 'alice'),
+    where('audience', '==', 'Friends')
+  )));
   await assertFails(deleteDoc(doc(bobDb, 'stories/story-alice')));
   await assertSucceeds(deleteDoc(storyRef));
 
