@@ -8,7 +8,6 @@ import {
   getDocs,
   limit,
   onSnapshot,
-  orderBy,
   query,
   serverTimestamp,
   Timestamp,
@@ -57,7 +56,7 @@ export default function StoriesTray({ user, profile, blockedUserIds = [] }) {
           .filter((friendUid) => !blockedUserIds.includes(friendUid));
         const stories = collection(db, 'stories');
         const storyQueries = [
-          query(stories, where('audience', '==', 'Public'), orderBy('createdAt', 'desc'), limit(40)),
+          query(stories, where('audience', '==', 'Public'), limit(40)),
           query(stories, where('authorId', '==', user.uid), orderBy('createdAt', 'desc'), limit(40)),
           ...friendIds.map((friendUid) => query(
             stories,
