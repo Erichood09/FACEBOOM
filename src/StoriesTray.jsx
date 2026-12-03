@@ -4,12 +4,15 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
+  getDocs,
   limit,
   onSnapshot,
   orderBy,
   query,
   serverTimestamp,
-  Timestamp
+  Timestamp,
+  where
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { uploadToCloudinary } from './cloudinary';
@@ -26,21 +29,67 @@ export default function StoriesTray({ user, profile, blockedUserIds = [] }) {
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
-    const storiesQuery = query(
-      collection(db, 'stories'),
-      orderBy('createdAt', 'desc'),
-      limit(40)
-    );
-    return onSnapshot(storiesQuery, (snapshot) => {
+    let active = true;
+    const unsubscribers = [];
+    const snapshots = new Map();
+
+    function publishVisibleStories() {
+      if (!active) return;
       const now = Date.now();
-      setStories(snapshot.docs
-        .map((item) => ({ id: item.id, ...item.data() }))
-        .filter((item) => item.expiresAt?.toMillis?.() > now));
-    }, (loadError) => {
-      console.error('Load stories:', loadError);
-      setError('Stories could not be loaded. Please refresh the page.');
-    });
-  }, []);
+      const unique = new Map();
+      snapshots.forEach((snapshot) => {
+        snapshot.docs.forEach((item) => {
+          const story = { id: item.id, ...item.data() };
+          if (story.expiresAt?.toMillis?.() > now) unique.set(story.id, story);
+        });
+      });
+      setStories([...unique.values()].sort((a, b) =>
+        (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)
+      ));
+    }
+
+    async function subscribeToAllowedStories() {
+      try {
+        const friendsSnapshot = await getDocs(collection(db, 'users', user.uid, 'friends'));
+        if (!active) return;
+        const friendIds = friendsSnapshot.docs
+          .map((item) => item.id)
+          .filter((friendUid) => !blockedUserIds.includes(friendUid));
+        const stories = collection(db, 'stories');
+        const storyQueries = [
+          query(stories, where('audience', '==', 'Public'), limit(40)),
+          query(stories, where('authorId', '==', user.uid), orderBy('createdAt', 'desc'), limit(40)),
+          ...friendIds.map((friendUid) => query(
+            stories,
+            where('authorId', '==', friendUid),
+            where('audience', 'in', ['Friends', 'Friends of friends']),
+            orderBy('createdAt', 'desc'),
+            limit(40)
+          ))
+        ];
+
+        storyQueries.forEach((storiesQuery, index) => {
+          const unsubscribe = onSnapshot(storiesQuery, (snapshot) => {
+            snapshots.set(index, snapshot);
+            publishVisibleStories();
+          }, (loadError) => {
+            console.error('Load permitted stories:', loadError);
+            if (active) setError('Some stories could not be loaded. Please refresh the page.');
+          });
+          unsubscribers.push(unsubscribe);
+        });
+      } catch (loadError) {
+        console.error('Load story audience:', loadError);
+        if (active) setError('Stories could not be loaded. Please refresh the page.');
+      }
+    }
+
+    if (user?.uid) subscribeToAllowedStories();
+    return () => {
+      active = false;
+      unsubscribers.forEach((unsubscribe) => unsubscribe());
+    };
+  }, [user?.uid, blockedUserIds]);
 
   const visibleStories = useMemo(
     () => stories.filter((story) => !blockedUserIds.includes(story.authorId)),
@@ -54,6 +103,10 @@ export default function StoriesTray({ user, profile, blockedUserIds = [] }) {
     setError('');
     setNotice('');
     try {
+      const privacySnapshot = await getDoc(doc(db, 'users', user.uid, 'settings', 'privacy'));
+      const audience = privacySnapshot.exists()
+        ? (privacySnapshot.data().storyAudience || 'Friends')
+        : 'Friends';
       const uploaded = await uploadToCloudinary(file);
       await addDoc(collection(db, 'stories'), {
         authorId: user.uid,
@@ -63,6 +116,7 @@ export default function StoriesTray({ user, profile, blockedUserIds = [] }) {
         mediaUrl: uploaded.url,
         mediaType: uploaded.type,
         caption: caption.trim().slice(0, 240),
+        audience,
         createdAt: serverTimestamp(),
         expiresAt: Timestamp.fromDate(new Date(Date.now() + STORY_LIFETIME_MS))
       });

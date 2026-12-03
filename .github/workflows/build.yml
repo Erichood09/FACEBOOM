@@ -109,6 +109,19 @@ jobs:
               --data-binary "$(RELEASE_NAME="$release_name" RULESET_NAME="$ruleset_name" python -c 'import json,os; print(json.dumps({"name":os.environ["RELEASE_NAME"],"rulesetName":os.environ["RULESET_NAME"]}))')"
           fi
 
+      - name: Deploy Firestore indexes
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_FACEBOOM_46273 }}
+        run: |
+          set -euo pipefail
+          credential_file="$RUNNER_TEMP/faceboom-firebase-index-service-account.json"
+          trap 'rm -f "$credential_file"' EXIT
+          test -n "$FIREBASE_SERVICE_ACCOUNT_JSON"
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > "$credential_file"
+          export GOOGLE_APPLICATION_CREDENTIALS="$credential_file"
+          npx firebase-tools deploy --only firestore:indexes --project faceboom-46273 --non-interactive
+
       - name: Deploy Firebase Hosting
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: FirebaseExtended/action-hosting-deploy@v0
