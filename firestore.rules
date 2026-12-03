@@ -382,23 +382,53 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // STORIES expire automatically in the client after 24 hours.
-    // Members can browse active stories; direct reads respect block relationships.
+    // Story visibility is captured at publish time. Friends of friends is
+    // conservatively restricted to confirmed friends until mutual-friend
+    // discovery can be performed by a trusted backend.
+    function canViewStory(authorUid, audience) {
+      let authorFriendsPath = /databases/$(database)/documents/users/$(authorUid)/friends/$(request.auth.uid);
+      let viewerFriendsPath = /databases/$(database)/documents/users/$(request.auth.uid)/friends/$(authorUid);
+      return !blockedEither(request.auth.uid, authorUid)
+        && (
+          authorUid == request.auth.uid
+          || audience == 'Public'
+          || (
+            audience in ['Friends', 'Friends of friends']
+            && exists(authorFriendsPath)
+            && exists(viewerFriendsPath)
+          )
+        );
+    }
+
+    // Stories expire automatically after 24 hours. Queries must be scoped to
+    // Public stories, the viewer's own stories, or a specific confirmed friend.
     match /stories/{storyId} {
       allow get: if activeMember()
-        && !blockedEither(request.auth.uid, resource.data.authorId);
-      allow list: if activeMember();
+        && canViewStory(
+          resource.data.authorId,
+          ('audience' in resource.data) ? resource.data.audience : 'Friends'
+        );
+      allow list: if activeMember()
+        && canViewStory(
+          resource.data.authorId,
+          ('audience' in resource.data) ? resource.data.audience : 'Friends'
+        );
 
       allow create: if activeMember()
         && request.resource.data.keys().hasAll([
           'authorId', 'authorName', 'authorUsername', 'authorPhotoURL',
-          'mediaUrl', 'mediaType', 'caption', 'createdAt', 'expiresAt'
+          'mediaUrl', 'mediaType', 'caption', 'audience', 'createdAt', 'expiresAt'
         ])
         && request.resource.data.keys().hasOnly([
           'authorId', 'authorName', 'authorUsername', 'authorPhotoURL',
-          'mediaUrl', 'mediaType', 'caption', 'createdAt', 'expiresAt'
+          'mediaUrl', 'mediaType', 'caption', 'audience', 'createdAt', 'expiresAt'
         ])
         && request.resource.data.authorId == request.auth.uid
+        && request.resource.data.audience in ['Public', 'Friends', 'Friends of friends', 'Only me']
+        && request.resource.data.audience
+          == (exists(/databases/$(database)/documents/users/$(request.auth.uid)/settings/privacy)
+            ? get(/databases/$(database)/documents/users/$(request.auth.uid)/settings/privacy).data.storyAudience
+            : 'Friends')
         && request.resource.data.authorName is string
         && request.resource.data.authorName.size() <= 120
         && request.resource.data.authorUsername is string
