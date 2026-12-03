@@ -568,8 +568,9 @@ service cloud.firestore {
             'text', 'senderId', 'senderName', 'createdAt'
           ])
           && request.resource.data.keys().hasOnly([
-            'text', 'senderId', 'senderName', 'createdAt'
+            'text', 'senderId', 'senderName', 'createdAt', 'readAt'
           ])
+          && (!('readAt' in request.resource.data) || request.resource.data.readAt == null)
           && request.resource.data.senderId == request.auth.uid
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0
@@ -578,7 +579,22 @@ service cloud.firestore {
           && request.resource.data.senderName.size() <= 120
           && request.resource.data.createdAt == request.time;
 
-        allow update, delete: if false;
+        allow update: if activeMember()
+          && parentConversation().data.participants.hasAny([request.auth.uid])
+          && resource.data.senderId != request.auth.uid
+          && !blockedEither(
+            parentConversation().data.participants[0],
+            parentConversation().data.participants[1]
+          )
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt'])
+          && request.resource.data.readAt == request.time
+          && (
+            !exists(/databases/$(database)/documents/users/$(request.auth.uid)/settings/privacy)
+            || !('readReceipts' in get(/databases/$(database)/documents/users/$(request.auth.uid)/settings/privacy).data)
+            || get(/databases/$(database)/documents/users/$(request.auth.uid)/settings/privacy).data.readReceipts == true
+          );
+
+        allow delete: if false;
       }
     }
 
