@@ -686,11 +686,15 @@ test('active members can join live streams, comment while live, and only the hos
 });
 
 
-test('stories can be created by their author, read by active members, and deleted only by their author', async () => {
+test('story audience is enforced for direct reads and scoped queries', async () => {
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
   const bobDb = testEnv.authenticatedContext('bob').firestore();
-  const storyRef = doc(aliceDb, 'stories/story-alice');
+  const malloryDb = testEnv.authenticatedContext('mallory').firestore();
+  await seed('users/alice/settings/privacy', { storyAudience: 'Friends' });
+  await seed('users/alice/friends/bob', { uid: 'bob' });
+  await seed('users/bob/friends/alice', { uid: 'alice' });
 
+  const storyRef = doc(aliceDb, 'stories/story-alice');
   await assertSucceeds(setDoc(storyRef, {
     authorId: 'alice',
     authorName: 'Alice',
@@ -699,23 +703,69 @@ test('stories can be created by their author, read by active members, and delete
     mediaUrl: 'https://res.cloudinary.com/example/image/upload/story.jpg',
     mediaType: 'image',
     caption: 'A day in my life',
+    audience: 'Friends',
     createdAt: serverTimestamp(),
     expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
   }));
 
   await assertSucceeds(getDoc(doc(bobDb, 'stories/story-alice')));
-  await assertSucceeds(getDocs(collection(bobDb, 'stories')));
+  await assertSucceeds(getDocs(query(
+    collection(bobDb, 'stories'),
+    where('authorId', '==', 'alice'),
+    where('audience', '==', 'Friends')
+  )));
+  await assertFails(getDoc(doc(malloryDb, 'stories/story-alice')));
+  await assertFails(getDocs(collection(malloryDb, 'stories')));
   await assertFails(deleteDoc(doc(bobDb, 'stories/story-alice')));
   await assertSucceeds(deleteDoc(storyRef));
 
-  await assertFails(setDoc(doc(aliceDb, 'stories/story-forged'), {
-    authorId: 'bob',
-    authorName: 'Bob',
-    authorUsername: 'bob',
+  await seed('users/alice/settings/privacy', { storyAudience: 'Public' });
+  await assertSucceeds(setDoc(doc(aliceDb, 'stories/public-story'), {
+    authorId: 'alice',
+    authorName: 'Alice',
+    authorUsername: 'alice',
     authorPhotoURL: '',
     mediaUrl: 'https://res.cloudinary.com/example/image/upload/story.jpg',
     mediaType: 'image',
     caption: '',
+    audience: 'Public',
+    createdAt: serverTimestamp(),
+    expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+  }));
+  await assertSucceeds(getDoc(doc(malloryDb, 'stories/public-story')));
+  await assertSucceeds(getDocs(query(
+    collection(malloryDb, 'stories'),
+    where('audience', '==', 'Public')
+  )));
+
+  await seed('users/alice/settings/privacy', { storyAudience: 'Only me' });
+  await assertSucceeds(setDoc(doc(aliceDb, 'stories/private-story'), {
+    authorId: 'alice',
+    authorName: 'Alice',
+    authorUsername: 'alice',
+    authorPhotoURL: '',
+    mediaUrl: 'https://res.cloudinary.com/example/image/upload/story.jpg',
+    mediaType: 'image',
+    caption: '',
+    audience: 'Only me',
+    createdAt: serverTimestamp(),
+    expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+  }));
+  await assertFails(getDoc(doc(bobDb, 'stories/private-story')));
+});
+
+test('story creation cannot override the saved story audience', async () => {
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  await seed('users/alice/settings/privacy', { storyAudience: 'Only me' });
+  await assertFails(setDoc(doc(aliceDb, 'stories/forged-public-story'), {
+    authorId: 'alice',
+    authorName: 'Alice',
+    authorUsername: 'alice',
+    authorPhotoURL: '',
+    mediaUrl: 'https://res.cloudinary.com/example/image/upload/story.jpg',
+    mediaType: 'image',
+    caption: '',
+    audience: 'Public',
     createdAt: serverTimestamp(),
     expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
   }));
