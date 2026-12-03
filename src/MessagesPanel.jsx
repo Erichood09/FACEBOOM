@@ -39,6 +39,23 @@ export default function MessagesPanel({ user, profile, onBack }) {
   const [loadingPeople, setLoadingPeople] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [readReceiptsEnabled, setReadReceiptsEnabled] = useState(null);
+
+
+  useEffect(() => {
+    let active = true;
+    getDoc(doc(db, 'users', user.uid, 'settings', 'privacy'))
+      .then((snapshot) => {
+        if (active) setReadReceiptsEnabled(snapshot.exists()
+          ? snapshot.data().readReceipts !== false
+          : true);
+      })
+      .catch((err) => {
+        console.warn('Load read receipt preference:', err);
+        if (active) setReadReceiptsEnabled(false);
+      });
+    return () => { active = false; };
+  }, [user.uid]);
 
   useEffect(() => {
     let ownBlocks = [];
@@ -174,6 +191,24 @@ export default function MessagesPanel({ user, profile, onBack }) {
     });
   }, [selectedPerson, selectedConversation?.id]);
 
+
+  // Record a read receipt only when the current member has enabled them.
+  // The Firestore rules independently verify that only the recipient can do this.
+  useEffect(() => {
+    if (!selectedConversation || readReceiptsEnabled !== true || messages.length === 0) return;
+    const unreadIncoming = messages
+      .filter((item) => item.senderId !== user.uid && !item.readAt)
+      .slice(0, 450);
+    if (unreadIncoming.length === 0) return;
+    const batch = writeBatch(db);
+    unreadIncoming.forEach((item) => {
+      batch.update(doc(db, 'conversations', selectedConversation.id, 'messages', item.id), {
+        readAt: serverTimestamp()
+      });
+    });
+    batch.commit().catch((err) => console.warn('Update message read receipts:', err));
+  }, [messages, readReceiptsEnabled, selectedConversation?.id, user.uid]);
+
   async function sendMessage(event) {
     event.preventDefault();
     const text = draft.trim();
@@ -219,7 +254,8 @@ export default function MessagesPanel({ user, profile, onBack }) {
         text,
         senderId: user.uid,
         senderName: profile.fullName || user.email || 'FACEBOOM Member',
-        createdAt: serverTimestamp()
+        createdAt: serverTimestamp(),
+        readAt: null
       });
       batch.set(doc(collection(db, 'users', otherUid, 'notifications')), {
         type: 'message',
@@ -327,6 +363,7 @@ export default function MessagesPanel({ user, profile, onBack }) {
                     <div style={{ fontSize: 11, color: '#666', marginBottom: 3 }}>{mine ? 'You' : (message.senderName || selectedPerson.fullName)}</div>
                     <div style={{ whiteSpace: 'pre-wrap' }}>{message.text}</div>
                     {!mine && <SafetyActions user={user} targetUid={message.senderId} targetName={message.senderName || selectedPerson.fullName} contentType="message" contentId={message.id} />}
+                    {mine && message.readAt && <small style={{ display: 'block', marginTop: 4, color: '#1877f2', textAlign: 'right' }}>Seen</small>}
                   </div>;
                 })}
               </div>
