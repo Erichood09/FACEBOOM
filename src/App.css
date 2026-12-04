@@ -1106,3 +1106,12 @@ body { background: var(--fb-page); color: var(--fb-text); }
   .fb-notification-heading-actions { width: 100%; }
   .fb-notification-heading-actions button { flex: 1; }
 }
+
+
+/* Searchable message inbox responsive polish */
+.fb-inbox-panel .fb-search-input { min-height:40px; background:#f7f8fa; font-size:13px; }
+.fb-inbox-panel input:focus-visible, .fb-inbox-panel button:focus-visible { outline:2px solid var(--fb-blue); outline-offset:2px; }
+@media(max-width:680px) {
+  .fb-inbox-panel { max-height:48vh; overflow-y:auto; }
+  .fb-inbox-panel .fb-search-input { position:sticky; top:0; z-index:2; }
+}
