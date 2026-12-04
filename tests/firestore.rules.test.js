@@ -197,8 +197,6 @@ test('post audience is enforced for direct reads and scoped feed queries', async
   await assertSucceeds(getDocs(query(
     collection(malloryDb, 'posts'),
     where('audience', '==', 'Public'),
-    where('authorId', '>=', ''),
-    orderBy('authorId'),
     orderBy('createdAt', 'desc')
   )));
 
