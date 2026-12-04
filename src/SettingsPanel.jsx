@@ -73,7 +73,7 @@ export default function SettingsPanel({ user, onBack }) {
       </Section>
       <Section title="Profile and Timeline">
         <SelectSetting label="Who can see your friends list?" help="Friend-list visibility choices are not active yet. Your friends list is currently visible only to you." value={settings.friendsList} options={audiences} disabled onChange={v => update('friendsList', v)} />
-        <SelectSetting label="Who can see your profile details?" help="Profile-detail audience controls are not active yet. Basic public profile fields remain visible to signed-in members." value={settings.profileDetails} options={audiences} disabled onChange={v => update('profileDetails', v)} />
+        <SelectSetting label="Who can see your profile details?" help="Controls visibility of your country and bio. Friends of friends is currently limited to confirmed friends." value={settings.profileDetails} options={audiences} onChange={v => update('profileDetails', v)} />
         <SelectSetting label="Who can see posts you're tagged in on your profile?" help="Tagged-post visibility is not available until tagged posts are supported." value={settings.taggedPosts} options={audiences} disabled onChange={v => update('taggedPosts', v)} />
         <SelectSetting label="Who can post on your timeline?" help="Visitor posts on profiles are not currently supported, so this setting has no effect yet." value={settings.whoCanPostOnTimeline} options={['Friends', 'Only me']} disabled onChange={v => update('whoCanPostOnTimeline', v)} />
         <ToggleSetting label="Review posts you're tagged in before they appear on your profile" help="Tagged-post review is not implemented yet." checked={settings.timelineReview} disabled onChange={v => update('timelineReview', v)} />

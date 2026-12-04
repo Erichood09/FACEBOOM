@@ -240,13 +240,26 @@ function App() {
         // Publish only non-private profile fields to the searchable directory.
         // A failure here must not prevent the member from using their account.
         try {
+          const privacySnapshot = await getDoc(doc(db, 'users', user.uid, 'settings', 'privacy'));
+          const profileAudience = privacySnapshot.exists()
+            ? (privacySnapshot.data().profileDetails || 'Public')
+            : 'Public';
           await setDoc(doc(db, 'publicProfiles', user.uid), {
             uid: user.uid,
-            ...loadedProfile,
+            fullName: loadedProfile.fullName,
+            username: loadedProfile.username,
+            photoURL: loadedProfile.photoURL,
+            coverPhotoURL: loadedProfile.coverPhotoURL,
+            updatedAt: serverTimestamp()
+          });
+          await setDoc(doc(db, 'profileDetails', user.uid), {
+            country: loadedProfile.country || '',
+            bio: loadedProfile.bio || '',
+            audience: profileAudience,
             updatedAt: serverTimestamp()
           }, { merge: true });
         } catch (directoryError) {
-          console.warn('Could not update public profile directory:', directoryError);
+          console.warn('Could not update public profile directory or private details:', directoryError);
         }
       } catch (err) {
         console.error(err);
@@ -372,10 +385,21 @@ function App() {
     setSharedProfileLoading(true);
     setSharedProfileError('');
     getDoc(doc(db, 'publicProfiles', profileUid))
-      .then((snapshot) => {
+      .then(async (snapshot) => {
         if (!active) return;
         if (snapshot.exists()) {
-          setSharedProfile({ uid: profileUid, ...snapshot.data() });
+          let visibleDetails = {};
+          try {
+            const detailsSnapshot = await getDoc(doc(db, 'profileDetails', profileUid));
+            if (detailsSnapshot.exists()) {
+              const details = detailsSnapshot.data();
+              visibleDetails = { country: details.country || '', bio: details.bio || '' };
+            }
+          } catch (detailsError) {
+            // The public directory remains available when profile details are restricted.
+            console.info('Profile details are not visible to this member.');
+          }
+          setSharedProfile({ uid: profileUid, ...snapshot.data(), ...visibleDetails });
         } else {
           setSharedProfile(null);
           setSharedProfileError('This profile is not available.');
@@ -1139,6 +1163,11 @@ function App() {
         }
 
         const previousUsername = (savedProfile?.username || '').trim().toLowerCase();
+        const privacyRef = doc(db, 'users', user.uid, 'settings', 'privacy');
+        const privacySnapshot = await transaction.get(privacyRef);
+        const profileAudience = privacySnapshot.exists()
+          ? (privacySnapshot.data().profileDetails || 'Public')
+          : 'Public';
         let oldClaim = null;
         let oldClaimRef = null;
         if (previousUsername && previousUsername !== updatedProfile.username) {
@@ -1159,12 +1188,16 @@ function App() {
           uid: user.uid,
           fullName: updatedProfile.fullName,
           username: updatedProfile.username,
-          country: updatedProfile.country,
-          bio: updatedProfile.bio,
           photoURL: updatedProfile.photoURL,
           coverPhotoURL: updatedProfile.coverPhotoURL,
           updatedAt: serverTimestamp()
-        }, { merge: true });
+        });
+        transaction.set(doc(db, 'profileDetails', user.uid), {
+          country: updatedProfile.country,
+          bio: updatedProfile.bio,
+          audience: profileAudience,
+          updatedAt: serverTimestamp()
+        });
       });
 
       setProfile(updatedProfile);

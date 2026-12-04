@@ -37,6 +37,9 @@ jobs:
       - name: Install dependencies
         run: npm install --legacy-peer-deps
 
+      - name: Validate profile migration script syntax
+        run: python -m py_compile scripts/migrate-profile-details.py
+
       - name: Test Firestore security rules
         run: npm run test:rules
 
@@ -64,6 +67,20 @@ jobs:
           VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ github.event_name == 'pull_request' && '136081680775' || '' }}
           VITE_FIREBASE_APP_ID: ${{ github.event_name == 'pull_request' && '1:136081680775:web:476178ab8d6daec8734b22' || '' }}
         run: npm run build
+
+      - name: Migrate legacy public profile details before enforcing privacy rules
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_FACEBOOM_46273 }}
+        run: |
+          set -euo pipefail
+          credential_file="$RUNNER_TEMP/faceboom-profile-migration-service-account.json"
+          trap 'rm -f "$credential_file"' EXIT
+          test -n "$FIREBASE_SERVICE_ACCOUNT_JSON"
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > "$credential_file"
+          gcloud auth activate-service-account --key-file="$credential_file" --quiet
+          export FIRESTORE_ACCESS_TOKEN="$(gcloud auth print-access-token)"
+          python scripts/migrate-profile-details.py
 
       - name: Deploy Firestore rules through the Firebase Rules API
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

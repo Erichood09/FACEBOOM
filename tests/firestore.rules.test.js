@@ -185,6 +185,34 @@ test('a member can read a public profile unless either member has blocked the ot
   await assertFails(getDoc(doc(aliceDb, 'publicProfiles/bob')));
 });
 
+test('profile details respect the owner audience while the public directory remains searchable', async () => {
+  await seed('publicProfiles/alice', {
+    uid: 'alice', fullName: 'Alice', username: 'alice', photoURL: '', coverPhotoURL: '',
+  });
+  await seed('users/alice/settings/privacy', { profileDetails: 'Friends' });
+  await seed('profileDetails/alice', {
+    country: 'Nigeria', bio: 'Private details', audience: 'Friends', updatedAt: new Date(),
+  });
+  await seed('users/alice/friends/bob', { uid: 'bob' });
+  await seed('users/bob/friends/alice', { uid: 'alice' });
+
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const malloryDb = testEnv.authenticatedContext('mallory').firestore();
+
+  await assertSucceeds(getDoc(doc(malloryDb, 'publicProfiles/alice')));
+  await assertSucceeds(getDoc(doc(bobDb, 'profileDetails/alice')));
+  await assertFails(getDoc(doc(malloryDb, 'profileDetails/alice')));
+  await assertSucceeds(getDoc(doc(aliceDb, 'profileDetails/alice')));
+
+  await seed('users/alice/settings/privacy', { profileDetails: 'Only me' });
+  await assertFails(getDoc(doc(bobDb, 'profileDetails/alice')));
+  await assertSucceeds(getDoc(doc(aliceDb, 'profileDetails/alice')));
+
+  await seed('users/alice/settings/privacy', { profileDetails: 'Public' });
+  await assertSucceeds(getDoc(doc(malloryDb, 'profileDetails/alice')));
+});
+
 test('post audience is enforced for direct reads and scoped feed queries', async () => {
   await seed('users/alice/settings/privacy', { futurePosts: 'Friends' });
   await seed('users/alice/friends/bob', { uid: 'bob' });

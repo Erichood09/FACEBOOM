@@ -377,6 +377,42 @@ service cloud.firestore {
       allow delete: if ownsUser(userId) && activeMember();
     }
 
+    // Profile details are stored separately from the searchable public directory.
+    // Friends-of-friends remains restricted to confirmed friends until a trusted
+    // mutual-friend lookup is available.
+    function canViewProfileDetails(ownerUid) {
+      let settingsPath = /databases/$(database)/documents/users/$(ownerUid)/settings/privacy;
+      let ownerFriendsPath = /databases/$(database)/documents/users/$(ownerUid)/friends/$(request.auth.uid);
+      let viewerFriendsPath = /databases/$(database)/documents/users/$(request.auth.uid)/friends/$(ownerUid);
+      let audience = exists(settingsPath)
+        ? (('profileDetails' in get(settingsPath).data)
+          ? get(settingsPath).data.profileDetails
+          : 'Public')
+        : 'Public';
+      return !blockedEither(request.auth.uid, ownerUid)
+        && (
+          request.auth.uid == ownerUid
+          || audience == 'Public'
+          || (audience == 'Friends'
+            && exists(ownerFriendsPath)
+            && exists(viewerFriendsPath))
+        );
+    }
+
+    match /profileDetails/{userId} {
+      allow get: if activeMember() && canViewProfileDetails(userId);
+      allow list: if false;
+      allow create, update: if ownsUser(userId) && activeMember()
+        && request.resource.data.keys().hasOnly(['country', 'bio', 'audience', 'updatedAt'])
+        && request.resource.data.country is string
+        && request.resource.data.country.size() <= 100
+        && request.resource.data.bio is string
+        && request.resource.data.bio.size() <= 500
+        && request.resource.data.audience in ['Public', 'Friends', 'Friends of friends', 'Only me']
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
     // PUBLIC PROFILE DIRECTORY
     match /publicProfiles/{userId} {
       // Keep directory queries available for discovery. A direct profile lookup
@@ -390,8 +426,6 @@ service cloud.firestore {
           'uid',
           'fullName',
           'username',
-          'country',
-          'bio',
           'photoURL',
           'coverPhotoURL',
           'updatedAt'
