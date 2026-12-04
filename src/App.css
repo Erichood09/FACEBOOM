@@ -1554,3 +1554,63 @@ body { background: var(--fb-page); color: var(--fb-text); }
   .fb-post-author strong { font-size: 14px; }
   .fb-post-card > p { font-size: 14px; line-height: 1.48; }
 }
+
+
+/* Compact, touch-friendly News Feed composer */
+.fb-composer-card {
+  background: #fff;
+  border-color: #e1e4e8;
+  border-radius: 12px !important;
+  box-shadow: 0 1px 2px rgba(0,0,0,.07) !important;
+}
+.fb-composer-card h2 {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  font-size: 17px;
+  letter-spacing: -.15px;
+}
+.fb-composer-input {
+  min-height: 96px;
+  border: 1px solid #e4e6eb !important;
+  border-radius: 12px !important;
+  background: #f7f8fa;
+  padding: 13px 14px !important;
+  font-size: 15px;
+}
+.fb-composer-input::placeholder { color: #65676b; opacity: 1; }
+.fb-composer-meta {
+  align-items: center;
+  flex-wrap: wrap;
+  line-height: 1.4;
+}
+.fb-composer-card label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 9px 13px;
+  border: 1px solid #e4e6eb;
+  border-radius: 9px;
+  background: #f7f8fa;
+  color: #1c1e21;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.fb-composer-card label:hover { background: #eef2f6; }
+.fb-composer-card button {
+  min-height: 42px;
+  border-radius: 9px !important;
+  font-weight: 650;
+}
+.fb-composer-card button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+@media (max-width: 600px) {
+  .fb-composer-card { padding: 12px !important; }
+  .fb-composer-input { min-height: 88px; font-size: 14px; }
+  .fb-composer-card label,
+  .fb-composer-card button { min-height: 44px; }
+}
