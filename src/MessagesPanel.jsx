@@ -35,6 +35,7 @@ export default function MessagesPanel({ user, profile, onBack }) {
   const [selectedPerson, setSelectedPerson] = useState(null);
   const [messages, setMessages] = useState([]);
   const [search, setSearch] = useState('');
+  const [inboxSearch, setInboxSearch] = useState('');
   const [draft, setDraft] = useState('');
   const [loadingPeople, setLoadingPeople] = useState(true);
   const [sending, setSending] = useState(false);
@@ -134,9 +135,14 @@ export default function MessagesPanel({ user, profile, onBack }) {
     );
   }, [people, search, blockedUserIds]);
 
-  const visibleConversations = conversations.filter(
-    (conversation) => conversation.otherUid && !blockedUserIds.includes(conversation.otherUid)
-  );
+  const visibleConversations = conversations.filter((conversation) => {
+    if (!conversation.otherUid || blockedUserIds.includes(conversation.otherUid)) return false;
+    const person = people.find((item) => item.uid === conversation.otherUid);
+    const term = inboxSearch.trim().toLowerCase();
+    if (!term) return true;
+    return `${person?.fullName || ''} ${person?.username || ''} ${conversation.lastMessage || ''}`
+      .toLowerCase().includes(term);
+  });
 
   const selectedConversation = selectedPerson
     ? conversations.find((item) => item.id === conversationIdFor(user.uid, selectedPerson.uid))
@@ -320,7 +326,15 @@ export default function MessagesPanel({ user, profile, onBack }) {
       <div className="fb-message-layout" style={{ display: 'grid', gridTemplateColumns: 'minmax(230px, 0.85fr) minmax(280px, 1.5fr)', gap: 14 }}>
         <div className="fb-inbox-panel" style={panelStyle}>
           <h3 style={{ marginTop: 0 }}>Your Inbox</h3>
-          {visibleConversations.length === 0 && <p style={{ color: '#666' }}>No conversations yet. Search for a member below to send the first message.</p>}
+          <input
+            aria-label="Search conversations"
+            value={inboxSearch}
+            onChange={(event) => setInboxSearch(event.target.value)}
+            placeholder="Search your conversations"
+            className="fb-search-input"
+            style={{ marginBottom: 10 }}
+          />
+          {visibleConversations.length === 0 && <p style={{ color: '#666' }}>{inboxSearch.trim() ? 'No conversations match your search.' : 'No conversations yet. Search for a member below to send the first message.'}</p>}
           {visibleConversations.map((conversation) => {
             const person = people.find((item) => item.uid === conversation.otherUid);
             const active = selectedPerson?.uid === conversation.otherUid;
@@ -332,7 +346,7 @@ export default function MessagesPanel({ user, profile, onBack }) {
             );
           })}
           <hr style={{ border: 0, borderTop: '1px solid #eee', margin: '16px 0' }} />
-          <h3>Message anyone</h3>
+          <h3>Start a new conversation</h3>
           <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name, username or country" style={{ width: '100%', boxSizing: 'border-box', padding: 10, border: '1px solid #ccc', borderRadius: 8, marginBottom: 10 }} />
           {loadingPeople ? <p>Loading members...</p> : filteredPeople.length === 0 ? <p style={{ color: '#666' }}>No matching members found.</p> : filteredPeople.slice(0, 50).map((person) => (
             <button key={person.uid} type="button" onClick={() => openPerson(person)} style={{ ...(selectedPerson?.uid === person.uid ? activeStyle : buttonStyle), display: 'block', width: '100%', textAlign: 'left', marginBottom: 7 }}>
