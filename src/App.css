@@ -1806,3 +1806,60 @@ body { background: var(--fb-page); color: var(--fb-text); }
 @media(prefers-reduced-motion:reduce) {
   .fb-notifications-panel *, .fb-friends-panel * { scroll-behavior:auto !important; transition:none !important; }
 }
+
+
+/* Settings & Privacy: compact, accessible controls across screen sizes */
+.fb-settings-panel {
+  width: min(100% - 24px, 900px);
+  margin: 14px auto 88px;
+  border: 1px solid #e4e6eb;
+  box-shadow: 0 1px 3px rgba(0,0,0,.05);
+}
+.fb-settings-heading { align-items:center; }
+.fb-settings-heading h2 { letter-spacing:-.02em; }
+.fb-settings-back,
+.fb-settings-actions button {
+  min-height:42px;
+  transition: background-color .15s ease, box-shadow .15s ease;
+}
+.fb-settings-section h3 {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding-bottom:8px;
+  border-bottom:1px solid #f0f2f5;
+}
+.fb-setting-row { min-height:58px; gap:20px; }
+.fb-setting-row select { min-height:42px; max-width:260px; font:inherit; }
+.fb-setting-toggle { cursor:pointer; }
+.fb-setting-toggle input { width:22px; height:22px; cursor:pointer; }
+.fb-setting-row select:focus-visible,
+.fb-setting-toggle input:focus-visible,
+.fb-settings-back:focus-visible,
+.fb-settings-actions button:focus-visible {
+  outline:2px solid #1877f2; outline-offset:2px;
+}
+.fb-setting-row select:disabled,
+.fb-setting-toggle input:disabled { cursor:not-allowed; opacity:.65; }
+.fb-settings-actions {
+  position:sticky; bottom:0; z-index:2;
+  margin:12px -22px -22px; padding:14px 22px;
+  background:rgba(255,255,255,.97);
+  border-top:1px solid #e4e6eb; border-radius:0 0 12px 12px;
+}
+.fb-settings-actions button { min-width:124px; }
+.fb-settings-success,.fb-settings-error { line-height:1.5; }
+@media(max-width:600px) {
+  .fb-settings-panel { width:calc(100% - 16px); margin:8px auto 76px; padding:14px; border-radius:10px; }
+  .fb-settings-heading { gap:10px; }
+  .fb-settings-back { width:100%; }
+  .fb-settings-section { padding:15px 0; }
+  .fb-setting-row { padding:12px 0; gap:9px; }
+  .fb-setting-row select { width:100%; max-width:none; }
+  .fb-setting-toggle { flex-direction:row; align-items:center; }
+  .fb-settings-actions { margin:12px -14px -14px; padding:12px 14px; gap:8px; }
+  .fb-settings-actions button { flex:1 1 140px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .fb-settings-panel * { scroll-behavior:auto !important; transition:none !important; }
+}
