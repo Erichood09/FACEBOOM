@@ -530,7 +530,7 @@ service cloud.firestore {
         function canReactToParentStory() {
           let storyData = get(/databases/$(database)/documents/stories/$(storyId)).data;
           return storyData.authorId != request.auth.uid
-            && canViewStory(storyData.authorId, storyData.audience)
+            && canViewStory(storyData.authorId, ('audience' in storyData) ? storyData.audience : 'Friends')
             && storyData.expiresAt is timestamp
             && storyData.expiresAt > request.time;
         }
