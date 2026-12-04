@@ -1614,3 +1614,73 @@ body { background: var(--fb-page); color: var(--fb-text); }
   .fb-composer-card label,
   .fb-composer-card button { min-height: 44px; }
 }
+
+
+/* Story tray: clearer cards, keyboard focus and touch scrolling */
+.fb-stories-row {
+  scroll-snap-type: x proximity;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.fb-story-create,
+.fb-story-create-card,
+.fb-story-card {
+  scroll-snap-align: start;
+}
+.fb-story-create-card,
+.fb-story-card {
+  transition: transform .16s ease, box-shadow .16s ease;
+}
+.fb-story-create-card:hover,
+.fb-story-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0,0,0,.16);
+}
+.fb-story-create-card:focus-visible,
+.fb-story-card:focus-visible,
+.fb-story-close:focus-visible,
+.fb-story-arrow:focus-visible,
+.fb-story-delete:focus-visible {
+  outline: 3px solid #1877f2;
+  outline-offset: 3px;
+}
+.fb-story-card > strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.fb-story-viewer {
+  padding-top: max(18px, env(safe-area-inset-top));
+  padding-bottom: max(18px, env(safe-area-inset-bottom));
+}
+.fb-story-viewer-content {
+  width: min(460px, 100%);
+  border: 1px solid rgba(255,255,255,.12);
+  box-shadow: 0 16px 48px rgba(0,0,0,.35);
+}
+.fb-story-close,
+.fb-story-arrow {
+  min-width: 44px;
+  min-height: 44px;
+}
+@media (max-width: 600px) {
+  .fb-stories-row { gap: 9px; scroll-padding-inline: 2px; }
+  .fb-story-viewer-content {
+    width: 100%;
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    border-radius: 10px;
+  }
+  .fb-story-viewer-content > img,
+  .fb-story-viewer-content > video {
+    max-height: min(68dvh, 680px);
+  }
+  .fb-story-previous { left: 6px; }
+  .fb-story-next { right: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fb-story-create-card,
+  .fb-story-card { transition: none; }
+  .fb-story-create-card:hover,
+  .fb-story-card:hover { transform: none; }
+}
