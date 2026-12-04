@@ -311,14 +311,14 @@ export default function MessagesPanel({ user, profile, onBack }) {
   const activeStyle = { ...buttonStyle, background: '#e7f1ff', borderColor: '#1877f2' };
 
   return (
-    <section>
+    <section className="fb-messages-panel">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <h2 style={{ color: '#1877f2', margin: '4px 0 14px' }}>Private Messages</h2>
         <button type="button" style={buttonStyle} onClick={onBack}>Back to Home</button>
       </div>
       {error && <p style={{ color: '#b42318' }}>{error}</p>}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(230px, 0.85fr) minmax(280px, 1.5fr)', gap: 14 }}>
-        <div style={panelStyle}>
+      <div className="fb-message-layout" style={{ display: 'grid', gridTemplateColumns: 'minmax(230px, 0.85fr) minmax(280px, 1.5fr)', gap: 14 }}>
+        <div className="fb-inbox-panel" style={panelStyle}>
           <h3 style={{ marginTop: 0 }}>Your Inbox</h3>
           {visibleConversations.length === 0 && <p style={{ color: '#666' }}>No conversations yet. Search for a member below to send the first message.</p>}
           {visibleConversations.map((conversation) => {
@@ -342,7 +342,7 @@ export default function MessagesPanel({ user, profile, onBack }) {
           ))}
         </div>
 
-        <div style={{ ...panelStyle, minHeight: 440, display: 'flex', flexDirection: 'column' }}>
+        <div className="fb-chat-panel" style={{ ...panelStyle, minHeight: 440, display: 'flex', flexDirection: 'column' }}>
           {!selectedPerson ? (
             <div style={{ margin: 'auto', textAlign: 'center', color: '#666' }}>
               <h3>Select a member</h3>
