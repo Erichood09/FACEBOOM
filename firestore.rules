@@ -66,7 +66,7 @@ service cloud.firestore {
           && (!exists(settingsPath)
             || !('notifyComments' in get(settingsPath).data)
             || get(settingsPath).data.notifyComments == true))
-        || (notificationType == 'story'
+        || (notificationType in ['story', 'story_reaction']
           && (!exists(settingsPath)
             || !('notifyStories' in get(settingsPath).data)
             || get(settingsPath).data.notifyStories == true))
@@ -282,7 +282,7 @@ service cloud.firestore {
           && notificationAllowed(userId, request.resource.data.type)
           && request.resource.data.keys().hasOnly([
             'type', 'actorUid', 'recipientUid', 'requestId', 'postId',
-            'commentId', 'conversationId', 'messageId', 'actorName',
+            'commentId', 'conversationId', 'messageId', 'storyId', 'actorName',
             'actorUsername', 'createdAt', 'readAt'
           ])
           && (
@@ -312,6 +312,16 @@ service cloud.firestore {
               && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)).data.authorId == userId
               && existsAfter(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.commentId))
               && getAfter(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.commentId)).data.authorId == request.auth.uid)
+            ||
+            (request.resource.data.type == 'story_reaction'
+              && request.resource.data.storyId is string
+              && get(/databases/$(database)/documents/stories/$(request.resource.data.storyId)).data.authorId == userId
+              && get(/databases/$(database)/documents/stories/$(request.resource.data.storyId)).data.authorId != request.auth.uid
+              && get(/databases/$(database)/documents/stories/$(request.resource.data.storyId)).data.expiresAt is timestamp
+              && get(/databases/$(database)/documents/stories/$(request.resource.data.storyId)).data.expiresAt > request.time
+              && existsAfter(/databases/$(database)/documents/stories/$(request.resource.data.storyId)/reactions/$(request.auth.uid))
+              && getAfter(/databases/$(database)/documents/stories/$(request.resource.data.storyId)/reactions/$(request.auth.uid)).data.userId == request.auth.uid
+              && getAfter(/databases/$(database)/documents/stories/$(request.resource.data.storyId)/reactions/$(request.auth.uid)).data.emoji in ['❤️', '😂', '😮', '😢', '👍'])
             ||
             (request.resource.data.type == 'message'
               && request.resource.data.conversationId is string
