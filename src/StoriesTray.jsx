@@ -21,7 +21,7 @@ import { uploadToCloudinary } from './cloudinary';
 
 const STORY_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
-export default function StoriesTray({ user, profile, blockedUserIds = [] }) {
+export default function StoriesTray({ user, profile, blockedUserIds = [], openStoryId = '', onStoryOpened }) {
   const [stories, setStories] = useState([]);
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const [file, setFile] = useState(null);
@@ -111,6 +111,33 @@ export default function StoriesTray({ user, profile, blockedUserIds = [] }) {
     () => stories.filter((story) => !blockedUserIds.includes(story.authorId)),
     [stories, blockedUserIds]
   );
+
+  // Open a Story requested by a notification. Firestore rules enforce visibility.
+  useEffect(() => {
+    if (!openStoryId || !user?.uid) return undefined;
+    let active = true;
+    async function openRequestedStory() {
+      try {
+        const storySnapshot = await getDoc(doc(db, 'stories', openStoryId));
+        if (!storySnapshot.exists()) throw new Error('Story unavailable');
+        const story = { id: storySnapshot.id, ...storySnapshot.data() };
+        if (story.expiresAt?.toMillis?.() <= Date.now() || blockedUserIds.includes(story.authorId)) {
+          throw new Error('Story unavailable');
+        }
+        if (!active) return;
+        const next = [...stories.filter((item) => item.id !== story.id), story]
+          .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+        setStories(next);
+        setSelectedIndex(next.findIndex((item) => item.id === story.id));
+      } catch (openError) {
+        if (active) setNotice('This Story is unavailable, expired, or no longer visible to you.');
+      } finally {
+        if (active) onStoryOpened?.();
+      }
+    }
+    openRequestedStory();
+    return () => { active = false; };
+  }, [openStoryId, user?.uid, blockedUserIds, onStoryOpened, stories]);
 
   async function publishStory(event) {
     event.preventDefault();
