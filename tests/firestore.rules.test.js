@@ -277,7 +277,6 @@ test('friends-list visibility follows the owner setting and respects friendship 
   await seed('users/alice/friends/bob', { uid: 'bob', fullName: 'Bob', username: 'bob' });
   await seed('users/alice/friends/mallory', { uid: 'mallory', fullName: 'Mallory', username: 'mallory' });
   await seed('users/bob/friends/alice', { uid: 'alice' });
-  await seed('users/mallory/friends/alice', { uid: 'alice' });
 
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
   const bobDb = testEnv.authenticatedContext('bob').firestore();
