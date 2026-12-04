@@ -426,7 +426,7 @@ function App() {
           .filter((friendUid) => !blockedUserIds.includes(friendUid));
         const postsCollection = collection(db, 'posts');
         const feedQueries = [
-          query(postsCollection, where('audience', '==', 'Public'), where('authorId', '>=', ''), orderBy('authorId'), orderBy('createdAt', 'desc'), limit(60)),
+          query(postsCollection, where('audience', '==', 'Public'), orderBy('createdAt', 'desc'), limit(60)),
           query(postsCollection, where('authorId', '==', user.uid), orderBy('createdAt', 'desc'), limit(60)),
           ...friendIds.map((friendUid) => query(
             postsCollection,
