@@ -524,6 +524,31 @@ service cloud.firestore {
         && request.resource.data.expiresAt > request.time
         && request.resource.data.expiresAt <= request.time + duration.value(25, 'h');
 
+      // Reactions are separate owner-keyed documents. They never mutate
+      // the story itself, and every read/write rechecks its audience and expiry.
+      match /reactions/{reactionUid} {
+        function canReactToParentStory() {
+          let storyData = get(/databases/$(database)/documents/stories/$(storyId)).data;
+          return canViewStory(storyData.authorId, storyData.audience)
+            && storyData.expiresAt is timestamp
+            && storyData.expiresAt > request.time;
+        }
+
+        allow read: if activeMember() && canReactToParentStory();
+
+        allow create, update: if activeMember()
+          && reactionUid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['userId', 'emoji', 'createdAt'])
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.emoji in ['❤️', '😂', '😮', '😢', '👍']
+          && request.resource.data.createdAt == request.time
+          && canReactToParentStory();
+
+        allow delete: if activeMember()
+          && reactionUid == request.auth.uid
+          && canReactToParentStory();
+      }
+
       allow update: if false;
       allow delete: if activeMember()
         && resource.data.authorId == request.auth.uid;
