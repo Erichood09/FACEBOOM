@@ -12,6 +12,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  writeBatch,
   Timestamp,
   where
 } from 'firebase/firestore';
@@ -208,11 +209,36 @@ export default function StoriesTray({ user, profile, blockedUserIds = [] }) {
       if (existing?.emoji === emoji) {
         await deleteDoc(reactionRef);
       } else {
-        await setDoc(reactionRef, {
+        const reactionData = {
           userId: user.uid,
           emoji,
           createdAt: serverTimestamp()
-        });
+        };
+        if (!existing) {
+          const batch = writeBatch(db);
+          batch.set(reactionRef, reactionData);
+          const notificationRef = doc(collection(db, 'users', selectedStory.authorId, 'notifications'));
+          batch.set(notificationRef, {
+            type: 'story_reaction',
+            actorUid: user.uid,
+            recipientUid: selectedStory.authorId,
+            storyId: selectedStory.id,
+            actorName: profile?.fullName || user.displayName || 'FACEBOOM member',
+            actorUsername: profile?.username || '',
+            createdAt: serverTimestamp(),
+            readAt: null
+          });
+          try {
+            await batch.commit();
+          } catch (batchError) {
+            if (batchError?.code !== 'permission-denied') throw batchError;
+            // The recipient may have disabled Story alerts. Save the reaction
+            // without an alert, while keeping the privacy preference intact.
+            await setDoc(reactionRef, reactionData);
+          }
+        } else {
+          await setDoc(reactionRef, reactionData);
+        }
       }
     } catch (reactionError) {
       console.error('Save story reaction:', reactionError);
