@@ -382,6 +382,33 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Post visibility is captured at publish time. Until a trusted backend
+    // supports mutual-friend expansion, Friends of friends is conservatively
+    // limited to confirmed friends, matching the Stories privacy behavior.
+    function canViewPost(authorUid, audience) {
+      let authorFriendsPath = /databases/$(database)/documents/users/$(authorUid)/friends/$(request.auth.uid);
+      let viewerFriendsPath = /databases/$(database)/documents/users/$(request.auth.uid)/friends/$(authorUid);
+      return !blockedEither(request.auth.uid, authorUid)
+        && (
+          authorUid == request.auth.uid
+          || audience == 'Public'
+          || (
+            audience in ['Friends', 'Friends of friends']
+            && exists(authorFriendsPath)
+            && exists(viewerFriendsPath)
+          )
+        );
+    }
+
+    function canInteractWithPost(postId) {
+      let postPath = /databases/$(database)/documents/posts/$(postId);
+      let postData = get(postPath).data;
+      return canViewPost(
+        postData.authorId,
+        ('audience' in postData) ? postData.audience : 'Friends'
+      );
+    }
+
     // Story visibility is captured at publish time. Friends of friends is
     // conservatively restricted to confirmed friends until mutual-friend
     // discovery can be performed by a trusted backend.
@@ -452,13 +479,37 @@ service cloud.firestore {
 
     // POSTS
     match /posts/{postId} {
-      // Feed queries are filtered client-side; direct post links respect blocks.
+      // Direct reads enforce blocking and the full audience relationship.
+      // Feed queries are scoped to Public, the viewer's own posts, or a
+      // specific confirmed friend. Public feed queries cannot safely evaluate
+      // a per-author block lookup for an unconstrained authorId, so the client
+      // also filters blocked authors from the public feed.
       allow get: if activeMember()
-        && !blockedEither(request.auth.uid, resource.data.authorId);
-      allow list: if activeMember();
+        && canViewPost(
+          resource.data.authorId,
+          ('audience' in resource.data) ? resource.data.audience : 'Friends'
+        );
+
+      allow list: if activeMember()
+        && (
+          resource.data.authorId == request.auth.uid
+          || resource.data.audience == 'Public'
+          || (
+            resource.data.audience in ['Friends', 'Friends of friends']
+            && exists(/databases/$(database)/documents/users/$(resource.data.authorId)/friends/$(request.auth.uid))
+            && exists(/databases/$(database)/documents/users/$(request.auth.uid)/friends/$(resource.data.authorId))
+            && !blockedEither(request.auth.uid, resource.data.authorId)
+          )
+        );
 
       allow create: if activeMember()
-        && request.resource.data.authorId == request.auth.uid;
+        && request.resource.data.authorId == request.auth.uid
+        && request.resource.data.audience in ['Public', 'Friends', 'Friends of friends', 'Only me']
+        && request.resource.data.audience
+          == ((!exists(/databases/$(database)/documents/users/$(request.auth.uid)/settings/privacy)
+            || !('futurePosts' in get(/databases/$(database)/documents/users/$(request.auth.uid)/settings/privacy).data))
+            ? 'Friends'
+            : get(/databases/$(database)/documents/users/$(request.auth.uid)/settings/privacy).data.futurePosts);
 
       allow update: if false;
 
@@ -467,19 +518,12 @@ service cloud.firestore {
 
       // LIKES
       match /likes/{likeId} {
-        allow read: if activeMember()
-          && !blockedEither(
-            request.auth.uid,
-            get(/databases/$(database)/documents/posts/$(postId)).data.authorId
-          );
+        allow read: if activeMember() && canInteractWithPost(postId);
 
         allow create: if activeMember()
           && likeId == request.auth.uid
           && request.resource.data.userId == request.auth.uid
-          && !blockedEither(
-            request.auth.uid,
-            get(/databases/$(database)/documents/posts/$(postId)).data.authorId
-          );
+          && canInteractWithPost(postId);
 
         allow update: if false;
 
@@ -500,10 +544,7 @@ service cloud.firestore {
 
         allow create: if activeMember()
           && request.resource.data.authorId == request.auth.uid
-          && !blockedEither(
-            request.auth.uid,
-            get(/databases/$(database)/documents/posts/$(postId)).data.authorId
-          )
+          && canInteractWithPost(postId)
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 2000;

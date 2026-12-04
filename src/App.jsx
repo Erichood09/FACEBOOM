@@ -40,7 +40,8 @@ import {
   deleteDoc,
   serverTimestamp,
   runTransaction,
-  where
+  where,
+  limit
 } from 'firebase/firestore';
 
 function App() {
@@ -391,44 +392,78 @@ function App() {
     return () => { active = false; };
   }, [user]);
 
-  // LOAD NEWS FEED
+  // LOAD ONLY POSTS THAT THE CURRENT MEMBER IS AUTHORIZED TO READ.
+  // Firestore rules independently enforce the same audience constraints.
   useEffect(() => {
-    if (!user) return;
+    if (!user) { setPosts([]); return undefined; }
 
+    let active = true;
+    const unsubscribers = [];
+    const snapshots = new Map();
     setFeedLoading(true);
     setFeedError('');
 
-    const postsCollection = collection(db, 'posts');
-    // Firestore supports at most 30 values in a not-in filter. For typical
-    // block-list sizes, exclude blocked pairs before post data reaches the UI.
-    const postsQuery = blockedUserIds.length > 0 && blockedUserIds.length <= 30
-      ? query(postsCollection, where('authorId', 'not-in', blockedUserIds))
-      : query(postsCollection, orderBy('createdAt', 'desc'));
+    const publishFeed = () => {
+      if (!active) return;
+      const unique = new Map();
+      snapshots.forEach((snapshot) => snapshot.docs.forEach((item) => {
+        const postItem = { id: item.id, ...item.data() };
+        if (!blockedUserIds.includes(postItem.authorId)) unique.set(item.id, postItem);
+      }));
+      const loadedPosts = [...unique.values()].sort((a, b) => {
+        const time = (value) => value?.toMillis ? value.toMillis() : new Date(value || 0).getTime();
+        return time(b.createdAt) - time(a.createdAt);
+      });
+      setPosts(loadedPosts);
+      setFeedLoading(false);
+    };
 
-    const unsubscribe = onSnapshot(
-      postsQuery,
-      (snapshot) => {
-        const loadedPosts = snapshot.docs.map((item) => ({
-          id: item.id,
-          ...item.data()
-        })).sort((a, b) => {
-          const time = (value) => value?.toMillis
-            ? value.toMillis()
-            : new Date(value || 0).getTime();
-          return time(b.createdAt) - time(a.createdAt);
+    async function subscribeToAllowedPosts() {
+      try {
+        const friendsSnapshot = await getDocs(collection(db, 'users', user.uid, 'friends'));
+        if (!active) return;
+        const friendIds = friendsSnapshot.docs.map((item) => item.id)
+          .filter((friendUid) => !blockedUserIds.includes(friendUid));
+        const postsCollection = collection(db, 'posts');
+        const feedQueries = [
+          query(postsCollection, where('audience', '==', 'Public'), orderBy('createdAt', 'desc'), limit(60)),
+          query(postsCollection, where('authorId', '==', user.uid), orderBy('createdAt', 'desc'), limit(60)),
+          ...friendIds.map((friendUid) => query(
+            postsCollection,
+            where('authorId', '==', friendUid),
+            where('audience', 'in', ['Friends', 'Friends of friends']),
+            orderBy('createdAt', 'desc'),
+            limit(60)
+          ))
+        ];
+
+        feedQueries.forEach((postsQuery, index) => {
+          const unsubscribe = onSnapshot(postsQuery, (snapshot) => {
+            snapshots.set(index, snapshot);
+            publishFeed();
+          }, (err) => {
+            console.error('Authorized feed query failed:', err);
+            if (active) {
+              setFeedError('Some posts could not be loaded. Please refresh the page.');
+              setFeedLoading(false);
+            }
+          });
+          unsubscribers.push(unsubscribe);
         });
-
-        setPosts(loadedPosts);
-        setFeedLoading(false);
-      },
-      (err) => {
-        console.error('Feed error:', err);
-        setFeedError('Unable to load posts. Please check your connection.');
-        setFeedLoading(false);
+      } catch (err) {
+        console.error('Load post audience:', err);
+        if (active) {
+          setFeedError('Unable to load posts. Please check your connection.');
+          setFeedLoading(false);
+        }
       }
-    );
+    }
 
-    return () => unsubscribe();
+    subscribeToAllowedPosts();
+    return () => {
+      active = false;
+      unsubscribers.forEach((unsubscribe) => unsubscribe());
+    };
   }, [user, blockedUserIds]);
 
   // LOAD LIKES
@@ -781,6 +816,10 @@ function App() {
     setUploading(true);
 
     try {
+      const privacySnapshot = await getDoc(doc(db, 'users', user.uid, 'settings', 'privacy'));
+      const audience = privacySnapshot.exists()
+        ? (privacySnapshot.data().futurePosts || 'Friends')
+        : 'Friends';
       let uploadedMedia = null;
 
       if (mediaFile) {
@@ -793,6 +832,7 @@ function App() {
         authorUsername: profile.username || '',
         authorPhotoURL: profile.photoURL || '',
         text: post.trim(),
+        audience,
         createdAt: serverTimestamp()
       };
 

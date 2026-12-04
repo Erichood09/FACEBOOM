@@ -62,7 +62,7 @@ export default function SettingsPanel({ user, onBack }) {
     <div className="fb-settings-heading"><div><h2>Settings &amp; Privacy</h2><p>Choose who can see your information and contact you on FACEBOOM.</p></div><button type="button" className="fb-settings-back" onClick={onBack}>Back to Home</button></div>
     <form onSubmit={saveSettings}>
       <Section title="Posts and Stories">
-        <SelectSetting label="Who can see your future posts?" help="Default audience for new posts. You can still change the audience on an individual post." value={settings.futurePosts} options={audiences} onChange={v => update('futurePosts', v)} />
+        <SelectSetting label="Who can see your future posts?" help="This audience is saved with every new post. Changing it does not change posts you have already published." value={settings.futurePosts} options={audiences} onChange={v => update('futurePosts', v)} />
         <SelectSetting label="Who can see your Stories?" help="Audience for new 24-hour Stories." value={settings.storyAudience} options={audiences} onChange={v => update('storyAudience', v)} />
       </Section>
       <Section title="Profile and Timeline">
