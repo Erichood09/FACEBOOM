@@ -1441,6 +1441,7 @@ function App() {
           </button>
 
           <button
+            className="fb-nav-item"
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
@@ -1462,6 +1463,7 @@ function App() {
           </button>
 
           <button
+            className="fb-nav-item"
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
@@ -1481,6 +1483,7 @@ function App() {
           </button>
 
           <button
+            className="fb-nav-item"
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
@@ -1511,6 +1514,7 @@ function App() {
           </button>
 
           <button
+            className="fb-nav-item"
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
@@ -1527,10 +1531,11 @@ function App() {
               setEditingProfile(false);
             }}
           >
-            Wallet
+            ◉  Wallet
           </button>
 
           <button
+            className="fb-nav-item"
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
@@ -1547,10 +1552,11 @@ function App() {
               setEditingProfile(false);
             }}
           >
-            Messages
+            ✉  Messages
           </button>
 
           <button
+            className="fb-nav-item"
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
@@ -1569,6 +1575,7 @@ function App() {
           </button>
 
           <button
+            className="fb-nav-item"
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
@@ -1588,6 +1595,7 @@ function App() {
             ⚙  Settings          </button>
 
           <button
+            className="fb-nav-item"
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(true);
@@ -1602,7 +1610,7 @@ function App() {
               setEditingProfile(false);
             }}
           >
-            Community Guidelines
+            ⓘ  Guidelines
           </button>
 
           {isModerator && (
@@ -1622,7 +1630,7 @@ function App() {
                 setEditingProfile(false);
               }}
             >
-              Moderation
+              ⚑  Moderation
             </button>
           )}
 
