@@ -13,7 +13,8 @@ import {
   serverTimestamp,
   setDoc,
   Timestamp,
-  where
+  where,
+  writeBatch
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { uploadToCloudinary } from './cloudinary';
@@ -208,11 +209,24 @@ export default function StoriesTray({ user, profile, blockedUserIds = [] }) {
       if (existing?.emoji === emoji) {
         await deleteDoc(reactionRef);
       } else {
-        await setDoc(reactionRef, {
+        const batch = writeBatch(db);
+        batch.set(reactionRef, {
           userId: user.uid,
           emoji,
           createdAt: serverTimestamp()
         });
+        const notificationRef = doc(collection(db, 'users', selectedStory.authorId, 'notifications'));
+        batch.set(notificationRef, {
+          type: 'story_reaction',
+          actorUid: user.uid,
+          recipientUid: selectedStory.authorId,
+          storyId: selectedStory.id,
+          actorName: profile.fullName || user.displayName || 'FACEBOOM member',
+          actorUsername: profile.username || '',
+          createdAt: serverTimestamp(),
+          readAt: null
+        });
+        await batch.commit();
       }
     } catch (reactionError) {
       console.error('Save story reaction:', reactionError);
