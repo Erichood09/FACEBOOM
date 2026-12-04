@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import './App.css';
 import FriendsPanel from './FriendsPanel';
-import ✉  MessagesPanel from './MessagesPanel';
+import MessagesPanel from './MessagesPanel';
 import SafetyActions from './SafetyActions';
 import CommunityGuidelines from './CommunityGuidelines';
 import ShareActions from './ShareActions';
@@ -10,7 +10,7 @@ import LivePanel from './LivePanel';
 import NotificationsPanel from './NotificationsPanel';
 import StoriesTray from './StoriesTray';
 import SettingsPanel from './SettingsPanel';
-import ◉  WalletPanel from './WalletPanel';
+import WalletPanel from './WalletPanel';
 
 import { auth, db } from './firebase';
 import { uploadToCloudinary } from './cloudinary';
