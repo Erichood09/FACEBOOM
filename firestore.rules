@@ -385,7 +385,9 @@ service cloud.firestore {
       let ownerFriendsPath = /databases/$(database)/documents/users/$(ownerUid)/friends/$(request.auth.uid);
       let viewerFriendsPath = /databases/$(database)/documents/users/$(request.auth.uid)/friends/$(ownerUid);
       let audience = exists(settingsPath)
-        ? get(settingsPath).data.profileDetails
+        ? (('profileDetails' in get(settingsPath).data)
+          ? get(settingsPath).data.profileDetails
+          : 'Public')
         : 'Public';
       return !blockedEither(request.auth.uid, ownerUid)
         && (
