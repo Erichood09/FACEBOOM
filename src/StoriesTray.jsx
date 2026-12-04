@@ -151,6 +151,23 @@ export default function StoriesTray({ user, profile, blockedUserIds = [] }) {
     });
   }
 
+  useEffect(() => {
+    if (selectedIndex < 0) return undefined;
+    function handleViewerKeys(event) {
+      if (event.key === 'Escape') {
+        setSelectedIndex(-1);
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        moveViewer(1);
+      } else if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        moveViewer(-1);
+      }
+    }
+    window.addEventListener('keydown', handleViewerKeys);
+    return () => window.removeEventListener('keydown', handleViewerKeys);
+  }, [selectedIndex, visibleStories.length]);
+
   const selectedStory = visibleStories[selectedIndex];
 
   return (
