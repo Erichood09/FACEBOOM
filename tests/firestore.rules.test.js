@@ -125,6 +125,66 @@ test('missing notification preferences retain enabled defaults on existing setti
   await assertSucceeds(batch.commit());
 });
 
+test('post like and comment notifications must be committed atomically with the matching activity', async () => {
+  await seed('posts/like-post', { authorId: 'alice', audience: 'Public' });
+  await seed('posts/comment-post', { authorId: 'alice', audience: 'Public' });
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+
+  const likeBatch = writeBatch(bobDb);
+  likeBatch.set(doc(bobDb, 'posts/like-post/likes/bob'), {
+    userId: 'bob', createdAt: serverTimestamp(),
+  });
+  likeBatch.set(doc(bobDb, 'users/alice/notifications/like-alert'), {
+    type: 'post_like', actorUid: 'bob', recipientUid: 'alice',
+    actorName: 'Bob', actorUsername: 'bob', postId: 'like-post',
+    createdAt: serverTimestamp(), readAt: null,
+  });
+  await assertSucceeds(likeBatch.commit());
+
+  await assertFails(setDoc(doc(bobDb, 'users/alice/notifications/unmatched-like'), {
+    type: 'post_like', actorUid: 'bob', recipientUid: 'alice',
+    actorName: 'Bob', actorUsername: 'bob', postId: 'comment-post',
+    createdAt: serverTimestamp(), readAt: null,
+  }));
+
+  const commentBatch = writeBatch(bobDb);
+  commentBatch.set(doc(bobDb, 'posts/comment-post/comments/bob-comment'), {
+    authorId: 'bob', authorName: 'Bob', text: 'Hello', createdAt: serverTimestamp(),
+  });
+  commentBatch.set(doc(bobDb, 'users/alice/notifications/comment-alert'), {
+    type: 'post_comment', actorUid: 'bob', recipientUid: 'alice',
+    actorName: 'Bob', actorUsername: 'bob', postId: 'comment-post',
+    commentId: 'bob-comment', createdAt: serverTimestamp(), readAt: null,
+  });
+  await assertSucceeds(commentBatch.commit());
+
+  await assertFails(setDoc(doc(bobDb, 'users/alice/notifications/unmatched-comment'), {
+    type: 'post_comment', actorUid: 'bob', recipientUid: 'alice',
+    actorName: 'Bob', actorUsername: 'bob', postId: 'comment-post',
+    commentId: 'missing-comment', createdAt: serverTimestamp(), readAt: null,
+  }));
+});
+
+test('comments inherit the parent post audience and block restrictions', async () => {
+  await seed('posts/friends-post', { authorId: 'alice', audience: 'Friends' });
+  await seed('posts/friends-post/comments/alice-comment', {
+    authorId: 'alice', text: 'Friends-only comment', createdAt: new Date(),
+  });
+  await seed('users/alice/friends/bob', { uid: 'bob' });
+  await seed('users/bob/friends/alice', { uid: 'alice' });
+
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const malloryDb = testEnv.authenticatedContext('mallory').firestore();
+
+  await assertSucceeds(getDoc(doc(aliceDb, 'posts/friends-post/comments/alice-comment')));
+  await assertSucceeds(getDoc(doc(bobDb, 'posts/friends-post/comments/alice-comment')));
+  await assertFails(getDoc(doc(malloryDb, 'posts/friends-post/comments/alice-comment')));
+
+  await seed('users/alice/blocked/mallory', { uid: 'mallory' });
+  await assertFails(getDoc(doc(malloryDb, 'posts/friends-post/comments/alice-comment')));
+});
+
 test('a member can create only their own profile with their authenticated email', async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await deleteDoc(doc(context.firestore(), 'users/alice'));

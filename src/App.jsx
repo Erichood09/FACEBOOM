@@ -34,6 +34,7 @@ import {
   getDocs,
   collection,
   addDoc,
+  writeBatch,
   query,
   orderBy,
   onSnapshot,
@@ -879,45 +880,51 @@ function App() {
     }
   }
 
-  // LIKE OR UNLIKE A POST
+  // LIKE OR UNLIKE A POST. The like and its notification are committed together
+  // because Firestore rules require the notification to match the real activity.
   async function likePost(postId) {
     try {
-      const likeRef = doc(
-        db,
-        'posts',
-        postId,
-        'likes',
-        user.uid
-      );
-
+      const likeRef = doc(db, 'posts', postId, 'likes', user.uid);
       const existingLike = await getDoc(likeRef);
-
       if (existingLike.exists()) {
         await deleteDoc(likeRef);
-      } else {
-        await setDoc(likeRef, {
-          userId: user.uid,
-          createdAt: serverTimestamp()
-        });
-        const likedPost = posts.find((item) => item.id === postId);
-        if (likedPost?.authorId && likedPost.authorId !== user.uid) {
-          try {
-            await addDoc(collection(db, 'users', likedPost.authorId, 'notifications'), {
-              type: 'post_like',
-              actorUid: user.uid,
-              recipientUid: likedPost.authorId,
-              actorName: profile.fullName || 'FACEBOOM Member',
-              actorUsername: profile.username || '',
-              postId,
-              createdAt: serverTimestamp(),
-              readAt: null
-            });
-          } catch (notificationError) {
-            console.warn('Like notification could not be created:', notificationError);
-          }
-        }
+        return;
       }
 
+      const postSnapshot = await getDoc(doc(db, 'posts', postId));
+      if (!postSnapshot.exists()) throw new Error('This post is no longer available.');
+      const postData = postSnapshot.data();
+      const likeData = { userId: user.uid, createdAt: serverTimestamp() };
+      const batch = writeBatch(db);
+      batch.set(likeRef, likeData);
+      let notificationAdded = false;
+
+      if (postData.authorId && postData.authorId !== user.uid) {
+        const notificationRef = doc(collection(db, 'users', postData.authorId, 'notifications'));
+        batch.set(notificationRef, {
+          type: 'post_like',
+          actorUid: user.uid,
+          recipientUid: postData.authorId,
+          actorName: profile.fullName || 'FACEBOOM Member',
+          actorUsername: profile.username || '',
+          postId,
+          createdAt: serverTimestamp(),
+          readAt: null
+        });
+        notificationAdded = true;
+      }
+
+      try {
+        await batch.commit();
+      } catch (batchError) {
+        // A recipient may have disabled like alerts. Preserve the like without
+        // an alert rather than failing the member's primary action.
+        if (!notificationAdded || batchError?.code !== 'permission-denied') throw batchError;
+        const likeOnlyBatch = writeBatch(db);
+        likeOnlyBatch.set(likeRef, likeData);
+        await likeOnlyBatch.commit();
+        console.info('Like saved without a notification because the recipient settings did not allow the alert.');
+      }
     } catch (err) {
       console.error('Like error:', err);
       setFeedError('Unable to update your like. Please try again.');
@@ -929,78 +936,79 @@ function App() {
     if (!user || !postItem?.id) return;
     const savedRef = doc(db, 'users', user.uid, 'savedPosts', postItem.id);
     try {
-      if (savedPostIds.includes(postItem.id)) await deleteDoc(savedRef);
-      else await setDoc(savedRef, { postId: postItem.id, authorId: postItem.authorId || '', savedAt: serverTimestamp() });
+      if (savedPostIds.includes(postItem.id)) {
+        await deleteDoc(savedRef);
+      } else {
+        await setDoc(savedRef, {
+          postId: postItem.id,
+          authorId: postItem.authorId || '',
+          savedAt: serverTimestamp()
+        });
+      }
     } catch (err) {
       console.error('Save post error:', err);
       setFeedError('Unable to update your saved posts. Please try again.');
     }
   }
 
-  // ADD COMMENT
+  // ADD COMMENT. When appropriate, the comment and its notification are
+  // committed atomically so Firestore can verify the notification's source.
   async function addComment(postId) {
     const commentText = (commentInputs[postId] || '').trim();
 
     if (!commentText) {
-      setCommentErrors((previous) => ({
-        ...previous,
-        [postId]: 'Please write a comment first.'
-      }));
+      setCommentErrors((previous) => ({ ...previous, [postId]: 'Please write a comment first.' }));
       return;
     }
-
     if (commentText.length > 2000) {
-      setCommentErrors((previous) => ({
-        ...previous,
-        [postId]: 'Your comment cannot exceed 2,000 characters.'
-      }));
+      setCommentErrors((previous) => ({ ...previous, [postId]: 'Your comment cannot exceed 2,000 characters.' }));
       return;
     }
 
-    setCommentErrors((previous) => ({
-      ...previous,
-      [postId]: ''
-    }));
-
+    setCommentErrors((previous) => ({ ...previous, [postId]: '' }));
     try {
-      await addDoc(
-        collection(db, 'posts', postId, 'comments'),
-        {
-          authorId: user.uid,
-          authorName: profile.fullName || user.email,
-          authorUsername: profile.username || '',
-          text: commentText,
-          createdAt: serverTimestamp()
-        }
-      ).then(async (commentRef) => {
-        const commentedPost = posts.find((item) => item.id === postId);
-        if (commentedPost?.authorId && commentedPost.authorId !== user.uid) {
-          try {
-            await addDoc(collection(db, 'users', commentedPost.authorId, 'notifications'), {
-              type: 'post_comment',
-              actorUid: user.uid,
-              recipientUid: commentedPost.authorId,
-              actorName: profile.fullName || 'FACEBOOM Member',
-              actorUsername: profile.username || '',
-              postId,
-              commentId: commentRef.id,
-              createdAt: serverTimestamp(),
-              readAt: null
-            });
-          } catch (notificationError) {
-            console.warn('Comment notification could not be created:', notificationError);
-          }
-        }
-      });
+      const commentedPost = posts.find((item) => item.id === postId);
+      if (!commentedPost) throw new Error('This post is no longer available.');
+      const commentRef = doc(collection(db, 'posts', postId, 'comments'));
+      const commentData = {
+        authorId: user.uid,
+        authorName: profile.fullName || user.email,
+        authorUsername: profile.username || '',
+        text: commentText,
+        createdAt: serverTimestamp()
+      };
+      const batch = writeBatch(db);
+      batch.set(commentRef, commentData);
+      const notificationAdded = Boolean(commentedPost.authorId && commentedPost.authorId !== user.uid);
+      if (notificationAdded) {
+        const notificationRef = doc(collection(db, 'users', commentedPost.authorId, 'notifications'));
+        batch.set(notificationRef, {
+          type: 'post_comment',
+          actorUid: user.uid,
+          recipientUid: commentedPost.authorId,
+          actorName: profile.fullName || 'FACEBOOM Member',
+          actorUsername: profile.username || '',
+          postId,
+          commentId: commentRef.id,
+          createdAt: serverTimestamp(),
+          readAt: null
+        });
+      }
 
-      setCommentInputs((previous) => ({
-        ...previous,
-        [postId]: ''
-      }));
+      try {
+        await batch.commit();
+      } catch (batchError) {
+        // If the recipient disabled comment alerts, still publish the comment.
+        if (!notificationAdded || batchError?.code !== 'permission-denied') throw batchError;
+        const commentOnlyBatch = writeBatch(db);
+        commentOnlyBatch.set(commentRef, commentData);
+        await commentOnlyBatch.commit();
+        console.info('Comment saved without a notification because the recipient settings did not allow the alert.');
+      }
 
+      setCommentInputs((previous) => ({ ...previous, [postId]: '' }));
     } catch (err) {
       console.error('Comment error:', err);
-
       setCommentErrors((previous) => ({
         ...previous,
         [postId]: 'Unable to publish your comment. Please try again.'

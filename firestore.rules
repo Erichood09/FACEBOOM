@@ -588,11 +588,8 @@ service cloud.firestore {
 
       // COMMENTS
       match /comments/{commentId} {
-        allow read: if activeMember()
-          && !blockedEither(
-            request.auth.uid,
-            get(/databases/$(database)/documents/posts/$(postId)).data.authorId
-          );
+        // Comment visibility must never exceed the parent post's audience.
+        allow read: if activeMember() && canInteractWithPost(postId);
 
         allow create: if activeMember()
           && request.resource.data.authorId == request.auth.uid
