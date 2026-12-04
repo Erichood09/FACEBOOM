@@ -120,12 +120,70 @@ jobs:
           test -n "$FIREBASE_SERVICE_ACCOUNT_JSON"
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > "$credential_file"
           gcloud auth activate-service-account --key-file="$credential_file" --quiet
-          access_token="$(gcloud auth print-access-token)"
-          curl --fail --silent --show-error \
-            -X POST "https://firestore.googleapis.com/v1/projects/faceboom-46273/databases/(default)/collectionGroups/stories/indexes" \
-            -H "Authorization: Bearer $access_token" \
-            -H "Content-Type: application/json" \
-            --data-binary '{"queryScope":"COLLECTION","fields":[{"fieldPath":"authorId","order":"ASCENDING"},{"fieldPath":"audience","order":"ASCENDING"}]}'
+          export FIRESTORE_ACCESS_TOKEN="$(gcloud auth print-access-token)"
+
+          # Deploy every composite index from firestore.indexes.json. A 409 is
+          # expected when an identical index already exists; verify its fields
+          # before treating that response as success.
+          python <<'PY'
+          import json
+          import os
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+
+          project = "faceboom-46273"
+          database = "(default)"
+          token = os.environ["FIRESTORE_ACCESS_TOKEN"]
+          base = f"https://firestore.googleapis.com/v1/projects/{project}/databases/{database}"
+          with open("firestore.indexes.json", encoding="utf-8") as source:
+              config = json.load(source)
+
+          def request(url, method="GET", payload=None):
+              data = None if payload is None else json.dumps(payload).encode()
+              req = urllib.request.Request(
+                  url, data=data, method=method,
+                  headers={"Authorization": f"Bearer {token}",
+                           "Content-Type": "application/json"}
+              )
+              try:
+                  with urllib.request.urlopen(req, timeout=60) as response:
+                      body = response.read()
+                      return response.status, json.loads(body) if body else {}
+              except urllib.error.HTTPError as error:
+                  body = error.read().decode(errors="replace")
+                  if error.code == 409:
+                      return 409, body
+                  raise RuntimeError(f"Firestore API returned HTTP {error.code}: {body}") from error
+
+          def normalized_fields(fields):
+              return [(field["fieldPath"], field.get("order") or field.get("arrayConfig"))
+                      for field in fields if field["fieldPath"] != "__name__"]
+
+          for definition in config.get("indexes", []):
+              collection = definition["collectionGroup"]
+              url = f"{base}/collectionGroups/{urllib.parse.quote(collection, safe='')}/indexes"
+              payload = {
+                  "queryScope": definition["queryScope"],
+                  "fields": definition["fields"]
+              }
+              status, result = request(url, "POST", payload)
+              if status == 409:
+                  page = request(url)[1]
+                  existing = page.get("indexes", [])
+                  expected = normalized_fields(payload["fields"])
+                  match = next((index for index in existing
+                                if index.get("queryScope") == payload["queryScope"]
+                                and normalized_fields(index.get("fields", [])) == expected), None)
+                  if not match:
+                      raise RuntimeError(
+                          f"Firestore reported a duplicate {collection} index, "
+                          "but no matching index was found in the index list."
+                      )
+                  print(f"Already exists: {collection} {expected}")
+              else:
+                  print(f"Created: {collection} {normalized_fields(payload['fields'])}")
+          PY
 
       - name: Deploy Firebase Hosting
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
