@@ -165,6 +165,17 @@ export default function FriendsPanel({ user, profile, onBack }) {
     && !blockedByUserIds.includes(friend.uid || friend.id)
   );
 
+  const searchTerm = searchText.trim().toLowerCase();
+  const filteredFriends = visibleFriends.filter((friend) =>
+    `${friend.fullName || ''} ${friend.username || ''} ${friend.country || ''}`.toLowerCase().includes(searchTerm)
+  );
+  const filteredIncoming = incoming.filter((request) =>
+    `${request.fromName || ''} ${request.fromUsername || ''}`.toLowerCase().includes(searchTerm)
+  );
+  const filteredOutgoing = outgoing.filter((request) =>
+    `${request.toName || ''} ${request.toUsername || ''}`.toLowerCase().includes(searchTerm)
+  );
+
   function isFriend(uid) {
     return friends.some((friend) => friend.uid === uid || friend.id === uid);
   }
@@ -466,21 +477,22 @@ export default function FriendsPanel({ user, profile, onBack }) {
       {activeTab === 'requests' && (
         <div className="fb-people-list">
           <h3>Received Requests ({incoming.length})</h3>
-          {incoming.map((request) => personCard({
+          <input className="fb-search-input" type="search" aria-label="Search friend requests" placeholder="Search requests..." value={searchText} onChange={(event) => setSearchText(event.target.value)} />
+          {filteredIncoming.map((request) => personCard({
             uid: request.fromUid,
             fullName: request.fromName,
             username: request.fromUsername,
             photoURL: request.fromPhotoURL,
             country: request.fromCountry
           }, 'request'))}
-          {incoming.length === 0 && <p className="fb-empty-state">You have no new friend requests.</p>}
+          {filteredIncoming.length === 0 && <p className="fb-empty-state">{incoming.length === 0 ? 'You have no new friend requests.' : 'No received requests match your search.'}</p>}
           <h3 className="fb-subheading">Sent Requests ({outgoing.length})</h3>
-          {outgoing.map((request) => personCard({
+          {filteredOutgoing.map((request) => personCard({
             uid: request.toUid,
             fullName: request.toName,
             username: request.toUsername
           }, 'sent'))}
-          {outgoing.length === 0 && <p className="fb-empty-state">You have no pending sent requests.</p>}
+          {filteredOutgoing.length === 0 && <p className="fb-empty-state">{outgoing.length === 0 ? 'You have no pending sent requests.' : 'No sent requests match your search.'}</p>}
         </div>
       )}
 
@@ -496,7 +508,8 @@ export default function FriendsPanel({ user, profile, onBack }) {
 
       {activeTab === 'friends' && (
         <div className="fb-people-list">
-          {visibleFriends.map((friend) => (
+          <input className="fb-search-input" type="search" aria-label="Search friends" placeholder="Search your friends..." value={searchText} onChange={(event) => setSearchText(event.target.value)} />
+          {filteredFriends.map((friend) => (
             <div className="fb-person-card" key={friend.uid || friend.id}>
               {friend.photoURL ? (
                 <img className="fb-person-avatar" src={friend.photoURL} alt="" />
@@ -524,7 +537,7 @@ export default function FriendsPanel({ user, profile, onBack }) {
               </div>
             </div>
           ))}
-          {friends.length === 0 && <p className="fb-empty-state">Your accepted friends will appear here.</p>}
+          {filteredFriends.length === 0 && <p className="fb-empty-state">{visibleFriends.length === 0 ? 'Your accepted friends will appear here.' : 'No friends match your search.'}</p>}
         </div>
       )}
     </section>
