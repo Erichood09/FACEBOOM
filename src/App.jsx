@@ -1626,6 +1626,7 @@ function App() {
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(true);
+              setShowSettings(false);
               setShowProfile(false);
               setShowNotifications(false);
               setShowWallet(false);
