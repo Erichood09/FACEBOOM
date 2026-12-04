@@ -195,7 +195,10 @@ test('post audience is enforced for direct reads and scoped feed queries', async
   await assertSucceeds(getDoc(doc(malloryDb, 'posts/public-post')));
   await assertSucceeds(getDocs(query(
     collection(malloryDb, 'posts'),
-    where('audience', '==', 'Public')
+    where('audience', '==', 'Public'),
+    where('authorId', '>=', ''),
+    orderBy('authorId'),
+    orderBy('createdAt', 'desc')
   )));
 
   await seed('users/alice/settings/privacy', { futurePosts: 'Only me' });
