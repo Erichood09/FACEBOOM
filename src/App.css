@@ -1050,3 +1050,23 @@ body { background: var(--fb-page); color: var(--fb-text); }
   .fb-feed-filter-row { padding-bottom: 2px; }
   .fb-feed-filter-row button { min-height: 38px; }
 }
+
+
+/* Searchable inbox polish */
+.fb-inbox-panel .fb-search-input {
+  min-height: 40px;
+  background: #f7f8fa;
+  font-size: 13px;
+}
+.fb-inbox-panel h3 { color: #1c1e21; font-size: 16px; }
+.fb-inbox-panel button strong { display: block; margin-bottom: 4px; }
+.fb-inbox-panel button span { line-height: 1.35; }
+.fb-inbox-panel button:focus-visible,
+.fb-inbox-panel input:focus-visible {
+  outline: 2px solid var(--fb-blue);
+  outline-offset: 2px;
+}
+@media(max-width:680px) {
+  .fb-inbox-panel { max-height: 48vh; overflow-y: auto; }
+  .fb-inbox-panel .fb-search-input { position: sticky; top: 0; z-index: 2; }
+}
