@@ -41,7 +41,7 @@ function formatNotificationTime(timestamp) {
   }).format(date);
 }
 
-export default function NotificationsPanel({ user, onBack }) {
+export default function NotificationsPanel({ user, onBack, onOpenNotification }) {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -168,11 +168,24 @@ export default function NotificationsPanel({ user, onBack }) {
               <time dateTime={item.createdAt?.toDate ? item.createdAt.toDate().toISOString() : undefined} style={{ display: 'block', color: '#65676b', fontSize: 12, marginBottom: 8 }}>
                 {formatNotificationTime(item.createdAt)}
               </time>
-              {!item.readAt && (
-                <button type="button" onClick={() => markRead(item)} disabled={busyId === item.id} style={{ border: 0, background: 'transparent', color: '#1877f2', padding: 0, cursor: 'pointer' }}>
-                  {busyId === item.id ? 'Updating...' : 'Mark as read'}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!item.readAt) await markRead(item);
+                    onOpenNotification?.(item);
+                  }}
+                  disabled={busyId === item.id}
+                  style={{ border: 0, background: 'transparent', color: '#1877f2', padding: 0, cursor: 'pointer', fontWeight: 600 }}
+                >
+                  {busyId === item.id ? 'Updating...' : 'View'}
                 </button>
-              )}
+                {!item.readAt && (
+                  <button type="button" onClick={() => markRead(item)} disabled={busyId === item.id} style={{ border: 0, background: 'transparent', color: '#1877f2', padding: 0, cursor: 'pointer' }}>
+                    Mark as read
+                  </button>
+                )}
+              </div>
             </article>
           ))}
         </div>
