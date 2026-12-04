@@ -479,12 +479,27 @@ service cloud.firestore {
 
     // POSTS
     match /posts/{postId} {
-      // Reads must be scoped to a query that proves the requested audience.
-      // Older posts without an audience are treated as Friends-only.
-      allow get, list: if activeMember()
+      // Direct reads enforce blocking and the full audience relationship.
+      // Feed queries are scoped to Public, the viewer's own posts, or a
+      // specific confirmed friend. Public feed queries cannot safely evaluate
+      // a per-author block lookup for an unconstrained authorId, so the client
+      // also filters blocked authors from the public feed.
+      allow get: if activeMember()
         && canViewPost(
           resource.data.authorId,
           ('audience' in resource.data) ? resource.data.audience : 'Friends'
+        );
+
+      allow list: if activeMember()
+        && (
+          resource.data.authorId == request.auth.uid
+          || resource.data.audience == 'Public'
+          || (
+            resource.data.audience in ['Friends', 'Friends of friends']
+            && exists(/databases/$(database)/documents/users/$(resource.data.authorId)/friends/$(request.auth.uid))
+            && exists(/databases/$(database)/documents/users/$(request.auth.uid)/friends/$(resource.data.authorId))
+            && !blockedEither(request.auth.uid, resource.data.authorId)
+          )
         );
 
       allow create: if activeMember()
