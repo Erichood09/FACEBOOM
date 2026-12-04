@@ -1615,6 +1615,7 @@ function App() {
 
           {isModerator && (
             <button
+              className="fb-nav-item"
               style={headerButtonStyle}
               onClick={() => {
                 setShowGuidelines(false);
