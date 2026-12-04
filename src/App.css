@@ -1440,3 +1440,76 @@ body { background: var(--fb-page); color: var(--fb-text); }
   .fb-post-like-count { flex: 1 0 100%; padding: 4px 8px; }
   .fb-post-action-row .fb-post-delete { flex: 1 1 100%; }
 }
+
+
+/* News Feed author header and post-body hierarchy */
+.fb-post-card {
+  overflow: hidden;
+  background: #fff;
+  border-color: #e1e4e8;
+}
+.fb-post-header {
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #f0f2f5;
+}
+.fb-post-avatar {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  border: 1px solid #e4e6eb;
+}
+.fb-post-author {
+  flex: 1 1 auto;
+  gap: 3px;
+  line-height: 1.25;
+}
+.fb-post-author strong {
+  font-size: 15px;
+  line-height: 1.25;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.fb-post-author span {
+  color: #65676b;
+  font-size: 12px;
+}
+.fb-post-author small {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #65676b;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.fb-post-card > p {
+  margin: 10px 0 14px;
+  color: #1c1e21;
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.fb-post-card img,
+.fb-post-card video {
+  max-width: 100%;
+}
+.fb-post-card [aria-label="Post actions"] {
+  border-top: 1px solid #f0f2f5;
+  padding-top: 8px;
+}
+@media (max-width: 600px) {
+  .fb-post-header {
+    gap: 10px;
+    margin-bottom: 10px;
+    padding-bottom: 9px;
+  }
+  .fb-post-avatar {
+    width: 44px;
+    height: 44px;
+    flex-basis: 44px;
+  }
+  .fb-post-author strong { font-size: 14px; }
+  .fb-post-card > p { font-size: 14px; line-height: 1.48; }
+}
