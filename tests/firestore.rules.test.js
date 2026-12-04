@@ -189,6 +189,7 @@ test('profile details respect the owner audience while the public directory rema
   await seed('publicProfiles/alice', {
     uid: 'alice', fullName: 'Alice', username: 'alice', photoURL: '', coverPhotoURL: '',
   });
+  await seed('users/alice/settings/privacy', { profileDetails: 'Friends' });
   await seed('profileDetails/alice', {
     country: 'Nigeria', bio: 'Private details', audience: 'Friends', updatedAt: new Date(),
   });
