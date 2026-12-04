@@ -13,11 +13,11 @@ const defaults = {
 const audiences = ['Public', 'Friends', 'Friends of friends', 'Only me'];
 const contactOptions = ['Everyone', 'Friends', 'Friends of friends', 'No one'];
 
-function SelectSetting({ label, help, value, options, onChange }) {
-  return <div className="fb-setting-row"><div className="fb-setting-copy"><strong>{label}</strong>{help && <p>{help}</p>}</div><select aria-label={label} value={value} onChange={e => onChange(e.target.value)}>{options.map(option => <option key={option}>{option}</option>)}</select></div>;
+function SelectSetting({ label, help, value, options, onChange, disabled = false }) {
+  return <div className="fb-setting-row"><div className="fb-setting-copy"><strong>{label}</strong>{help && <p>{help}</p>}</div><select aria-label={label} value={value} disabled={disabled} onChange={e => onChange(e.target.value)}>{options.map(option => <option key={option}>{option}</option>)}</select></div>;
 }
-function ToggleSetting({ label, help, checked, onChange }) {
-  return <label className="fb-setting-row fb-setting-toggle"><span className="fb-setting-copy"><strong>{label}</strong>{help && <p>{help}</p>}</span><input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} /></label>;
+function ToggleSetting({ label, help, checked, onChange, disabled = false }) {
+  return <label className="fb-setting-row fb-setting-toggle"><span className="fb-setting-copy"><strong>{label}</strong>{help && <p>{help}</p>}</span><input type="checkbox" checked={checked} disabled={disabled} onChange={e => onChange(e.target.checked)} /></label>;
 }
 function Section({ title, children }) {
   return <section className="fb-settings-section"><h3>{title}</h3>{children}</section>;
@@ -72,30 +72,30 @@ export default function SettingsPanel({ user, onBack }) {
         <SelectSetting label="Who can see your Stories?" help="Audience for new 24-hour Stories." value={settings.storyAudience} options={audiences} onChange={v => update('storyAudience', v)} />
       </Section>
       <Section title="Profile and Timeline">
-        <SelectSetting label="Who can see your friends list?" value={settings.friendsList} options={audiences} onChange={v => update('friendsList', v)} />
-        <SelectSetting label="Who can see your profile details?" help="Your name and username remain visible so people can identify your account." value={settings.profileDetails} options={audiences} onChange={v => update('profileDetails', v)} />
-        <SelectSetting label="Who can see posts you're tagged in on your profile?" value={settings.taggedPosts} options={audiences} onChange={v => update('taggedPosts', v)} />
-        <SelectSetting label="Who can post on your timeline?" value={settings.whoCanPostOnTimeline} options={['Friends', 'Only me']} onChange={v => update('whoCanPostOnTimeline', v)} />
-        <ToggleSetting label="Review posts you're tagged in before they appear on your profile" help="Approve tagged posts before they appear on your profile." checked={settings.timelineReview} onChange={v => update('timelineReview', v)} />
-        <ToggleSetting label="Review tags people add to your posts" checked={settings.tagReview} onChange={v => update('tagReview', v)} />
+        <SelectSetting label="Who can see your friends list?" help="Friend-list visibility choices are not active yet. Your friends list is currently visible only to you." value={settings.friendsList} options={audiences} disabled onChange={v => update('friendsList', v)} />
+        <SelectSetting label="Who can see your profile details?" help="Profile-detail audience controls are not active yet. Basic public profile fields remain visible to signed-in members." value={settings.profileDetails} options={audiences} disabled onChange={v => update('profileDetails', v)} />
+        <SelectSetting label="Who can see posts you're tagged in on your profile?" help="Tagged-post visibility is not available until tagged posts are supported." value={settings.taggedPosts} options={audiences} disabled onChange={v => update('taggedPosts', v)} />
+        <SelectSetting label="Who can post on your timeline?" help="Visitor posts on profiles are not currently supported, so this setting has no effect yet." value={settings.whoCanPostOnTimeline} options={['Friends', 'Only me']} disabled onChange={v => update('whoCanPostOnTimeline', v)} />
+        <ToggleSetting label="Review posts you're tagged in before they appear on your profile" help="Tagged-post review is not implemented yet." checked={settings.timelineReview} disabled onChange={v => update('timelineReview', v)} />
+        <ToggleSetting label="Review tags people add to your posts" help="Tag approval is not implemented yet." checked={settings.tagReview} disabled onChange={v => update('tagReview', v)} />
       </Section>
       <Section title="How People Find and Contact You">
         <SelectSetting label="Who can send you friend requests?" help="Choose Everyone or No one. Friends-of-friends matching will be added when secure mutual-friend lookup is available." value={settings.whoCanSendRequests} options={['Everyone', 'No one']} onChange={v => update('whoCanSendRequests', v)} />
         <SelectSetting label="Who can send you a message?" help="Choose who may start a new private conversation with you." value={settings.whoCanMessage} options={contactOptions} onChange={v => update('whoCanMessage', v)} />
-        <SelectSetting label="Who can find you using your email address?" value={settings.emailLookup} options={audiences} onChange={v => update('emailLookup', v)} />
-        <SelectSetting label="Who can find you using your phone number?" value={settings.phoneLookup} options={audiences} onChange={v => update('phoneLookup', v)} />
-        <ToggleSetting label="Allow external search engines to link to your profile" checked={settings.searchEngineLink} onChange={v => update('searchEngineLink', v)} />
+        <SelectSetting label="Who can find you using your email address?" help="Email-based member discovery is not supported; the directory does not expose email addresses." value={settings.emailLookup} options={audiences} disabled onChange={v => update('emailLookup', v)} />
+        <SelectSetting label="Who can find you using your phone number?" help="Phone-based member discovery is not supported; the directory does not expose phone numbers." value={settings.phoneLookup} options={audiences} disabled onChange={v => update('phoneLookup', v)} />
+        <ToggleSetting label="Allow external search engines to link to your profile" help="External search-engine indexing is not configured for member profiles yet." checked={settings.searchEngineLink} disabled onChange={v => update('searchEngineLink', v)} />
       </Section>
       <Section title="Privacy and Activity">
-        <ToggleSetting label="Show when you're active" help="When off, other members won't see your active status." checked={settings.activeStatus} onChange={v => update('activeStatus', v)} />
+        <ToggleSetting label="Show when you're active" help="Online presence is not implemented yet, so this setting cannot currently change what others see." checked={settings.activeStatus} disabled onChange={v => update('activeStatus', v)} />
         <ToggleSetting label="Show read receipts" help="When off, message senders won't be told that you have read their messages." checked={settings.readReceipts} onChange={v => update('readReceipts', v)} />
       </Section>
       <Section title="Notifications">
         <ToggleSetting label="Friend requests" checked={settings.notifyFriendRequests} onChange={v => update('notifyFriendRequests', v)} />
-        <ToggleSetting label="Private messages" checked={settings.notifyMessages} onChange={v => update('notifyMessages', v)} />
+        <ToggleSetting label="Private messages" help="In-app message notifications are not generated yet, so this preference has no effect." checked={settings.notifyMessages} disabled onChange={v => update('notifyMessages', v)} />
         <ToggleSetting label="Comments on your posts" checked={settings.notifyComments} onChange={v => update('notifyComments', v)} />
         <ToggleSetting label="Likes on your posts" checked={settings.notifyLikes} onChange={v => update('notifyLikes', v)} />
-        <ToggleSetting label="Story activity" checked={settings.notifyStories} onChange={v => update('notifyStories', v)} />
+        <ToggleSetting label="Story activity" help="Story activity notifications are not generated yet, so this preference has no effect." checked={settings.notifyStories} disabled onChange={v => update('notifyStories', v)} />
       </Section>
       {message && <p className="fb-settings-success" role="status">{message}</p>}
       {error && <p className="fb-settings-error" role="alert">{error}</p>}
