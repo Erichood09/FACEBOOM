@@ -385,7 +385,7 @@ function App() {
     setSharedProfileLoading(true);
     setSharedProfileError('');
     getDoc(doc(db, 'publicProfiles', profileUid))
-      .then((snapshot) => {
+      .then(async (snapshot) => {
         if (!active) return;
         if (snapshot.exists()) {
           let visibleDetails = {};
