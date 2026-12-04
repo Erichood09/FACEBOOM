@@ -1440,3 +1440,46 @@ body { background: var(--fb-page); color: var(--fb-text); }
   .fb-post-like-count { flex: 1 0 100%; padding: 4px 8px; }
   .fb-post-action-row .fb-post-delete { flex: 1 1 100%; }
 }
+
+
+/* Navigation state and compact mobile overflow */
+.fb-top-nav { min-width: 0; align-items: center; }
+.fb-nav-item {
+  position: relative;
+  white-space: nowrap;
+  min-height: 42px;
+  border-radius: 8px !important;
+  transition: background-color .18s ease, color .18s ease, box-shadow .18s ease;
+}
+.fb-nav-item.active {
+  color: #1877f2 !important;
+  background: #e7f3ff !important;
+  box-shadow: inset 0 -2px 0 #1877f2;
+}
+.fb-nav-item:focus-visible, .fb-nav-logout:focus-visible {
+  outline: 2px solid #1877f2 !important;
+  outline-offset: 2px;
+}
+@media (max-width: 760px) {
+  .fb-topbar { align-items: flex-start !important; gap: 8px !important; }
+  .fb-top-nav {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+    max-width: 100%;
+    padding: 4px 2px 8px !important;
+    gap: 5px !important;
+  }
+  .fb-top-nav::-webkit-scrollbar { display: none; }
+  .fb-nav-item, .fb-nav-logout {
+    flex: 0 0 auto;
+    min-height: 42px;
+    padding: 9px 12px !important;
+    font-size: 13px !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) { .fb-nav-item { transition: none; } }
