@@ -49,19 +49,28 @@ service cloud.firestore {
     // retain the enabled defaults used by the Settings screen.
     function notificationAllowed(recipientUid, notificationType) {
       let settingsPath = /databases/$(database)/documents/users/$(recipientUid)/settings/privacy;
-      return !exists(settingsPath)
-        || (
-          (notificationType == 'friend_request'
-            && get(settingsPath).data.notifyFriendRequests == true)
-          || (notificationType == 'friend_accept'
-            && get(settingsPath).data.notifyFriendRequests == true)
-          || (notificationType == 'message'
-            && get(settingsPath).data.notifyMessages == true)
-          || (notificationType == 'post_like'
-            && get(settingsPath).data.notifyLikes == true)
-          || (notificationType == 'post_comment'
-            && get(settingsPath).data.notifyComments == true)
-        );
+      return (
+        (notificationType in ['friend_request', 'friend_accept']
+          && (!exists(settingsPath)
+            || !('notifyFriendRequests' in get(settingsPath).data)
+            || get(settingsPath).data.notifyFriendRequests == true))
+        || (notificationType == 'message'
+          && (!exists(settingsPath)
+            || !('notifyMessages' in get(settingsPath).data)
+            || get(settingsPath).data.notifyMessages == true))
+        || (notificationType == 'post_like'
+          && (!exists(settingsPath)
+            || !('notifyLikes' in get(settingsPath).data)
+            || get(settingsPath).data.notifyLikes == true))
+        || (notificationType == 'post_comment'
+          && (!exists(settingsPath)
+            || !('notifyComments' in get(settingsPath).data)
+            || get(settingsPath).data.notifyComments == true))
+        || (notificationType == 'story'
+          && (!exists(settingsPath)
+            || !('notifyStories' in get(settingsPath).data)
+            || get(settingsPath).data.notifyStories == true))
+      );
     }
 
     function isModerator() {

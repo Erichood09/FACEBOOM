@@ -109,6 +109,22 @@ test('recipient notification preferences suppress friend-request alerts', async 
   await assertSucceeds(makeBatch().commit());
 });
 
+test('missing notification preferences retain enabled defaults on existing settings documents', async () => {
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  await seed('users/bob/settings/privacy', { futurePosts: 'Friends' });
+
+  const batch = writeBatch(aliceDb);
+  batch.set(doc(aliceDb, 'friendRequests/alice_bob'), {
+    fromUid: 'alice', toUid: 'bob', status: 'pending', createdAt: serverTimestamp(),
+  });
+  batch.set(doc(aliceDb, 'users/bob/notifications/alice_bob'), {
+    type: 'friend_request', actorUid: 'alice', recipientUid: 'bob',
+    requestId: 'alice_bob', actorName: 'Alice', actorUsername: 'alice',
+    createdAt: serverTimestamp(), readAt: null,
+  });
+  await assertSucceeds(batch.commit());
+});
+
 test('a member can create only their own profile with their authenticated email', async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await deleteDoc(doc(context.firestore(), 'users/alice'));
