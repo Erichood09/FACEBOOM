@@ -954,3 +954,21 @@ body { background: var(--fb-page); color: var(--fb-text); }
 .fb-auth-card button[type="submit"] { min-height:44px; border-radius:8px !important; }
 .fb-profile-card { border:1px solid var(--fb-line); border-radius:10px !important; box-shadow:0 1px 2px rgba(0,0,0,.05) !important; }
 @media(max-width:600px) { .fb-auth-page { align-items:flex-start !important; padding:18px 12px !important; } .fb-auth-card { padding:20px !important; margin:auto 0; } .fb-auth-card h1 { font-size:29px; } }
+
+/* Consistent cards for Live, Wallet and community information */
+.fb-live-panel, .fb-wallet-panel {
+  color:#1c1e21;
+}
+.fb-live-panel > div, .fb-wallet-panel > div {
+  border-radius:10px;
+}
+.fb-guidelines-page {
+  max-width:760px !important; margin:18px auto !important;
+  padding:18px !important; border:1px solid var(--fb-line);
+  border-radius:10px; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.05);
+}
+.fb-guidelines-page h1, .fb-guidelines-page h2 { color:#1c1e21 !important; }
+@media(max-width:760px) {
+  .fb-guidelines-page { width:calc(100% - 20px); padding:14px !important; }
+  .fb-live-panel, .fb-wallet-panel { width:100%; }
+}
