@@ -919,7 +919,7 @@ function App() {
       } catch (batchError) {
         // A recipient may have disabled like alerts. Preserve the like without
         // an alert rather than failing the member's primary action.
-        if (!notificationAdded) throw batchError;
+        if (!notificationAdded || batchError?.code !== 'permission-denied') throw batchError;
         const likeOnlyBatch = writeBatch(db);
         likeOnlyBatch.set(likeRef, likeData);
         await likeOnlyBatch.commit();
@@ -999,7 +999,7 @@ function App() {
         await batch.commit();
       } catch (batchError) {
         // If the recipient disabled comment alerts, still publish the comment.
-        if (!notificationAdded) throw batchError;
+        if (!notificationAdded || batchError?.code !== 'permission-denied') throw batchError;
         const commentOnlyBatch = writeBatch(db);
         commentOnlyBatch.set(commentRef, commentData);
         await commentOnlyBatch.commit();
