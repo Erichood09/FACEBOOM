@@ -273,6 +273,37 @@ test('profile details respect the owner audience while the public directory rema
   await assertSucceeds(getDoc(doc(malloryDb, 'profileDetails/alice')));
 });
 
+test('friends-list visibility follows the owner setting and respects friendship and blocks', async () => {
+  await seed('users/alice/friends/bob', { uid: 'bob', fullName: 'Bob', username: 'bob' });
+  await seed('users/alice/friends/mallory', { uid: 'mallory', fullName: 'Mallory', username: 'mallory' });
+  await seed('users/bob/friends/alice', { uid: 'alice' });
+  await seed('users/mallory/friends/alice', { uid: 'alice' });
+
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const malloryDb = testEnv.authenticatedContext('mallory').firestore();
+
+  // Missing settings default to private; the owner can still see their own list.
+  await assertSucceeds(getDocs(collection(aliceDb, 'users/alice/friends')));
+  await assertFails(getDoc(doc(bobDb, 'users/alice/friends/bob')));
+
+  await seed('users/alice/settings/privacy', { friendsList: 'Public' });
+  await assertSucceeds(getDoc(doc(malloryDb, 'users/alice/friends/bob')));
+  await assertSucceeds(getDocs(collection(malloryDb, 'users/alice/friends')));
+
+  await seed('users/alice/settings/privacy', { friendsList: 'Friends' });
+  await assertSucceeds(getDoc(doc(bobDb, 'users/alice/friends/bob')));
+  await assertFails(getDoc(doc(malloryDb, 'users/alice/friends/bob')));
+
+  await seed('users/alice/settings/privacy', { friendsList: 'Only me' });
+  await assertFails(getDoc(doc(bobDb, 'users/alice/friends/bob')));
+  await assertSucceeds(getDoc(doc(aliceDb, 'users/alice/friends/bob')));
+
+  await seed('users/alice/settings/privacy', { friendsList: 'Public' });
+  await seed('users/alice/blocked/mallory', { uid: 'mallory' });
+  await assertFails(getDoc(doc(malloryDb, 'users/alice/friends/bob')));
+});
+
 test('post audience is enforced for direct reads and scoped feed queries', async () => {
   await seed('users/alice/settings/privacy', { futurePosts: 'Friends' });
   await seed('users/alice/friends/bob', { uid: 'bob' });
