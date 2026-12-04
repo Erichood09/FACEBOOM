@@ -972,3 +972,22 @@ body { background: var(--fb-page); color: var(--fb-text); }
   .fb-guidelines-page { width:calc(100% - 20px); padding:14px !important; }
   .fb-live-panel, .fb-wallet-panel { width:100%; }
 }
+
+/* Mobile app-like primary navigation dock */
+@media (max-width:760px) {
+  .fb-topbar { position:sticky !important; top:0; padding:8px 12px !important; }
+  .fb-top-nav {
+    position:fixed; z-index:150; left:0; right:0; bottom:0;
+    width:100%; height:60px; display:flex; align-items:center;
+    justify-content:flex-start; gap:4px !important;
+    padding:5px 8px calc(5px + env(safe-area-inset-bottom)) !important;
+    overflow-x:auto; overflow-y:hidden; background:#fff;
+    border-top:1px solid #dfe3e8; box-shadow:0 -2px 8px rgba(0,0,0,.08);
+  }
+  .fb-nav-item, .fb-nav-logout {
+    min-width:68px; min-height:46px; padding:6px 8px !important;
+    border-radius:8px !important; font-size:11px !important;
+  }
+  .fb-main-content { padding-bottom:72px !important; }
+  .fb-stories { scroll-margin-top:76px; }
+}
