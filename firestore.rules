@@ -189,7 +189,7 @@ service cloud.firestore {
 
       // FRIENDS SUBCOLLECTION
       match /friends/{friendUid} {
-        allow read: if ownsUser(userId) && activeMember();
+        allow read: if activeMember() && canViewFriendsList(userId);
 
         allow create, update: if activeMember()
           && (request.auth.uid == userId || request.auth.uid == friendUid)
@@ -385,6 +385,28 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['postId', 'authorId', 'savedAt']);
       allow update: if false;
       allow delete: if ownsUser(userId) && activeMember();
+    }
+
+    // Friends-list visibility is enforced on every friend document read.
+    // Friends of friends is conservatively limited to confirmed friends until
+    // a trusted mutual-friend lookup is available.
+    function canViewFriendsList(ownerUid) {
+      let settingsPath = /databases/$(database)/documents/users/$(ownerUid)/settings/privacy;
+      let ownerFriendsPath = /databases/$(database)/documents/users/$(ownerUid)/friends/$(request.auth.uid);
+      let viewerFriendsPath = /databases/$(database)/documents/users/$(request.auth.uid)/friends/$(ownerUid);
+      let audience = exists(settingsPath)
+        ? (('friendsList' in get(settingsPath).data)
+          ? get(settingsPath).data.friendsList
+          : 'Only me')
+        : 'Only me';
+      return !blockedEither(request.auth.uid, ownerUid)
+        && (
+          request.auth.uid == ownerUid
+          || audience == 'Public'
+          || (audience in ['Friends', 'Friends of friends']
+            && exists(ownerFriendsPath)
+            && exists(viewerFriendsPath))
+        );
     }
 
     // Profile details are stored separately from the searchable public directory.
