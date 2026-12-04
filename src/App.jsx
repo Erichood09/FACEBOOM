@@ -1968,11 +1968,17 @@ function App() {
               <h2>Create a Post</h2>
 
               <textarea
+                className="fb-composer-input"
                 style={textareaStyle}
                 placeholder="What's on your mind?"
                 value={post}
                 onChange={(e) => setPost(e.target.value)}
+                aria-label="Write a post"
               />
+              <div className="fb-composer-meta">
+                <span>Share an update with your friends</span>
+                <span>{post.length} characters</span>
+              </div>
 
               {/* PHOTO AND VIDEO SELECTOR */}
               <div style={mediaSelectorStyle}>
@@ -2026,7 +2032,7 @@ function App() {
                   opacity: uploading ? 0.6 : 1
                 }}
                 onClick={createPost}
-                disabled={uploading}
+                disabled={uploading || (!post.trim() && !mediaFile)}
               >
                 {uploading ? 'Uploading and Publishing...' : 'Publish Post'}
               </button>
