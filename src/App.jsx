@@ -1707,7 +1707,7 @@ function App() {
               contentId={sharedProfile.uid}
             />
             {sharedProfile.country && <p><strong>Country:</strong> {sharedProfile.country}</p>}
-            <div style={bioStyle}>
+            <div className="fb-profile-bio" style={bioStyle}>
               <strong>About Me</strong>
               <p>{sharedProfile.bio || 'This member has not added a biography.'}</p>
             </div>
@@ -1740,10 +1740,15 @@ function App() {
             onBack={() => setShowFriends(false)}
           />
         ) : showProfile ? (
-          <div className="fb-profile-card" style={cardStyle}>
-            <h2 style={{ color: '#1877f2' }}>My Profile</h2>
+          <div className="fb-profile-card fb-profile-page" style={cardStyle}>
+            <div className="fb-profile-page-heading">
+              <div>
+                <h2>My Profile</h2>
+                <p>Manage your profile and how people connect with you</p>
+              </div>
+            </div>
 
-            <div style={{ margin: '14px 0', padding: 12, background: '#f7f8fa', borderRadius: 8, textAlign: 'left' }}>
+            <div className="fb-profile-facebook-status" style={{ margin: '14px 0', padding: 12, background: '#f7f8fa', borderRadius: 8, textAlign: 'left' }}>
               <strong>Facebook login</strong>
               {user.providerData.some((item) => item.providerId === 'facebook.com') ? (
                 <p style={{ color: '#188038', marginTop: 6 }}>Your Facebook account is connected to this FACEBOOM account.</p>
@@ -1768,33 +1773,41 @@ function App() {
               <p>Loading your profile...</p>
             ) : (
               <>
-                <div
-                  style={{
-                    ...coverPhotoStyle,
-                    backgroundImage: `url(${coverPhotoPreview || profile.coverPhotoURL || ''})`
-                  }}
-                >
-                  {!coverPhotoPreview && !profile.coverPhotoURL && (
-                    <span style={coverPlaceholderStyle}>Your cover photo</span>
-                  )}
-                </div>
-
-                {profilePhotoPreview || profile.photoURL ? (
-                  <img
-                    src={profilePhotoPreview || profile.photoURL}
-                    alt="Profile"
-                    style={profileImageStyle}
-                  />
-                ) : (
-                  <div style={avatarStyle}>
-                    {(profile.fullName || user.email || 'U')
-                      .charAt(0)
-                      .toUpperCase()}
+                <section className="fb-profile-hero" aria-label="Profile header">
+                  <div
+                    className="fb-profile-cover"
+                    style={{
+                      ...coverPhotoStyle,
+                      backgroundImage: `url(${coverPhotoPreview || profile.coverPhotoURL || ''})`
+                    }}
+                  >
+                    {!coverPhotoPreview && !profile.coverPhotoURL && (
+                      <span style={coverPlaceholderStyle}>Add a cover photo to personalize your profile</span>
+                    )}
                   </div>
-                )}
+                  <div className="fb-profile-identity">
+                    {profilePhotoPreview || profile.photoURL ? (
+                      <img
+                        className="fb-profile-avatar-image"
+                        src={profilePhotoPreview || profile.photoURL}
+                        alt="Profile"
+                        style={profileImageStyle}
+                      />
+                    ) : (
+                      <div className="fb-profile-avatar-fallback" style={avatarStyle}>
+                        {(profile.fullName || user.email || 'U').charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                    <div className="fb-profile-identity-copy">
+                      <h2>{profile.fullName || 'Your Name'}</h2>
+                      <p>@{profile.username || 'username'}</p>
+                      <span>{profile.country || 'Add your country'}</span>
+                    </div>
+                  </div>
+                </section>
 
                 {editingProfile ? (
-                  <form onSubmit={saveProfile}>
+                  <form className="fb-profile-edit-form" onSubmit={saveProfile}>
                     <label style={labelStyle}>Full Name</label>
 
                     <input
@@ -1889,15 +1902,10 @@ function App() {
                   </form>
                 ) : (
                   <>
-                    <h2>{profile.fullName || 'Your Name'}</h2>
-
-                    <p style={{ color: '#1877f2' }}>
-                      @{profile.username || 'username'}
-                    </p>
-
-                    <p><strong>Country:</strong> {profile.country}</p>
-
-                    <p><strong>Email:</strong> {user.email}</p>
+                    <div className="fb-profile-info-grid">
+                      <div><span>Country</span><strong>{profile.country || 'Not added'}</strong></div>
+                      <div><span>Email</span><strong>{user.email || 'Not available'}</strong></div>
+                    </div>
 
                     <div style={bioStyle}>
                       <strong>About Me</strong>
@@ -1907,6 +1915,7 @@ function App() {
                     </div>
 
                     <button
+                      className="fb-profile-edit-button"
                       style={primaryButtonStyle}
                       onClick={() => {
                         setProfileMessage('');
@@ -1916,7 +1925,7 @@ function App() {
                     >
                       Edit Profile
                     </button>
-                    <div style={{ marginTop: 14 }}>
+                    <div className="fb-profile-share-section" style={{ marginTop: 14 }}>
                       <h3 style={{ marginBottom: 8 }}>Share your profile</h3>
                       <ShareActions
                         title={`${profile.fullName || 'A FACEBOOM member'} on FACEBOOM`}
@@ -1924,7 +1933,7 @@ function App() {
                         url={`${window.location.origin}${window.location.pathname}?profile=${user.uid}`}
                       />
                     </div>
-                    <div style={{ marginTop: 18 }}>
+                    <div className="fb-profile-share-section" style={{ marginTop: 18 }}>
                       <h3 style={{ marginBottom: 8 }}>Invite friends to FACEBOOM</h3>
                       <p style={{ marginBottom: 8, color: '#606770' }}>Share your personal invitation link with friends.</p>
                       <ShareActions
