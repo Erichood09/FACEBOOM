@@ -92,10 +92,10 @@ export default function SettingsPanel({ user, onBack }) {
       </Section>
       <Section title="Notifications">
         <ToggleSetting label="Friend requests" checked={settings.notifyFriendRequests} onChange={v => update('notifyFriendRequests', v)} />
-        <ToggleSetting label="Private messages" checked={settings.notifyMessages} onChange={v => update('notifyMessages', v)} />
+        <ToggleSetting label="Private messages" help="In-app message notifications are not generated yet, so this preference has no effect." checked={settings.notifyMessages} disabled onChange={v => update('notifyMessages', v)} />
         <ToggleSetting label="Comments on your posts" checked={settings.notifyComments} onChange={v => update('notifyComments', v)} />
         <ToggleSetting label="Likes on your posts" checked={settings.notifyLikes} onChange={v => update('notifyLikes', v)} />
-        <ToggleSetting label="Story activity" checked={settings.notifyStories} onChange={v => update('notifyStories', v)} />
+        <ToggleSetting label="Story activity" help="Story activity notifications are not generated yet, so this preference has no effect." checked={settings.notifyStories} disabled onChange={v => update('notifyStories', v)} />
       </Section>
       {message && <p className="fb-settings-success" role="status">{message}</p>}
       {error && <p className="fb-settings-error" role="alert">{error}</p>}
