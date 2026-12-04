@@ -10,6 +10,7 @@ import LivePanel from './LivePanel';
 import NotificationsPanel from './NotificationsPanel';
 import StoriesTray from './StoriesTray';
 import SettingsPanel from './SettingsPanel';
+import SharedProfileFriends from './SharedProfileFriends';
 import WalletPanel from './WalletPanel';
 
 import { auth, db } from './firebase';
@@ -1768,6 +1769,7 @@ function App() {
               <strong>About Me</strong>
               <p>{sharedProfile.bio || 'This member has not added a biography.'}</p>
             </div>
+            <SharedProfileFriends user={user} profileUid={sharedProfile.uid} />
             <ShareActions
               title={`${sharedProfile.fullName || 'FACEBOOM Member'} on FACEBOOM`}
               text={`Connect with ${sharedProfile.fullName || 'this member'} on FACEBOOM.`}
