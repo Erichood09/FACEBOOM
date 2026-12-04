@@ -1979,6 +1979,18 @@ function App() {
             <section className="fb-composer-card" style={cardStyle}>
               <h2>Create a Post</h2>
 
+              <div className="fb-composer-identity">
+                {profile.photoURL ? (
+                  <img src={profile.photoURL} alt="" loading="lazy" />
+                ) : (
+                  <span aria-hidden="true">{(profile.fullName || user.email || 'F').charAt(0).toUpperCase()}</span>
+                )}
+                <div>
+                  <strong>{profile.fullName || 'FACEBOOM Member'}</strong>
+                  <small>Share an update with your friends</small>
+                </div>
+              </div>
+
               <textarea
                 className="fb-composer-input"
                 style={textareaStyle}
