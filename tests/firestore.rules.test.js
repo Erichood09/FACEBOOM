@@ -998,3 +998,71 @@ test('message read receipts can only be recorded by the recipient when enabled',
   }));
   await assertFails(updateDoc(messageRefForBob, { text: 'Changed message text' }));
 });
+
+test('story reactions are limited to active viewers of an unexpired story and one reaction per member', async () => {
+  await seed('stories/story-alice', {
+    authorId: 'alice',
+    authorName: 'Alice',
+    authorUsername: 'alice',
+    authorPhotoURL: '',
+    mediaUrl: 'https://res.cloudinary.com/example/image/upload/story.jpg',
+    mediaType: 'image',
+    caption: '',
+    audience: 'Friends',
+    createdAt: new Date(),
+    expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+  });
+  await seed('users/alice/friends/bob', { uid: 'bob' });
+  await seed('users/bob/friends/alice', { uid: 'alice' });
+
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const malloryDb = testEnv.authenticatedContext('mallory').firestore();
+  const bobReaction = doc(bobDb, 'stories/story-alice/reactions/bob');
+
+  await assertSucceeds(setDoc(bobReaction, {
+    userId: 'bob',
+    emoji: '❤️',
+    createdAt: serverTimestamp(),
+  }));
+  await assertSucceeds(getDoc(bobReaction));
+  await assertSucceeds(setDoc(bobReaction, {
+    userId: 'bob',
+    emoji: '👍',
+    createdAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(malloryDb, 'stories/story-alice/reactions/mallory'), {
+    userId: 'mallory',
+    emoji: '😂',
+    createdAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(aliceDb, 'stories/story-alice/reactions/alice'), {
+    userId: 'alice',
+    emoji: '👍',
+    createdAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(bobDb, 'stories/story-alice/reactions/bob'), {
+    userId: 'mallory',
+    emoji: '🔥',
+    createdAt: serverTimestamp(),
+  }));
+  await assertSucceeds(deleteDoc(bobReaction));
+
+  await seed('stories/expired-story', {
+    authorId: 'alice',
+    authorName: 'Alice',
+    authorUsername: 'alice',
+    authorPhotoURL: '',
+    mediaUrl: 'https://res.cloudinary.com/example/image/upload/story.jpg',
+    mediaType: 'image',
+    caption: '',
+    audience: 'Public',
+    createdAt: new Date(Date.now() - 48 * 60 * 60 * 1000),
+    expiresAt: new Date(Date.now() - 24 * 60 * 60 * 1000),
+  });
+  await assertFails(setDoc(doc(malloryDb, 'stories/expired-story/reactions/mallory'), {
+    userId: 'mallory',
+    emoji: '❤️',
+    createdAt: serverTimestamp(),
+  }));
+});

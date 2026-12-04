@@ -1897,3 +1897,36 @@ body { background: var(--fb-page); color: var(--fb-text); }
   .fb-composer-identity img,
   .fb-composer-identity > span { width: 42px; height: 42px; flex-basis: 42px; }
 }
+
+
+/* STORY REACTIONS */
+.fb-story-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 4px;
+}
+
+.fb-story-reactions button {
+  min-width: 48px;
+  min-height: 40px;
+  padding: 7px 10px;
+  border: 1px solid #d8dee8;
+  border-radius: 22px;
+  background: #f0f2f5;
+  color: #1c1e21;
+  cursor: pointer;
+  font-size: 16px;
+}
+
+.fb-story-reactions button:hover,
+.fb-story-reactions button.active {
+  border-color: #1877f2;
+  background: #e7f3ff;
+}
+
+.fb-story-reactions button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}

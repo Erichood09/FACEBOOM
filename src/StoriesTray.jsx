@@ -11,6 +11,7 @@ import {
   orderBy,
   query,
   serverTimestamp,
+  setDoc,
   Timestamp,
   where
 } from 'firebase/firestore';
@@ -29,6 +30,8 @@ export default function StoriesTray({ user, profile, blockedUserIds = [] }) {
   const [notice, setNotice] = useState('');
   const storyFileInput = useRef(null);
   const [previewUrl, setPreviewUrl] = useState('');
+  const [storyReactions, setStoryReactions] = useState([]);
+  const [savingReaction, setSavingReaction] = useState(false);
 
   useEffect(() => {
     if (!file) {
@@ -182,6 +185,49 @@ export default function StoriesTray({ user, profile, blockedUserIds = [] }) {
 
   const selectedStory = visibleStories[selectedIndex];
 
+  useEffect(() => {
+    setStoryReactions([]);
+    if (!selectedStory?.id || !user?.uid) return undefined;
+    return onSnapshot(
+      collection(db, 'stories', selectedStory.id, 'reactions'),
+      (snapshot) => setStoryReactions(snapshot.docs.map((item) => ({ id: item.id, ...item.data() }))),
+      (loadError) => {
+        console.error('Load story reactions:', loadError);
+        setError('Story reactions could not be loaded.');
+      }
+    );
+  }, [selectedStory?.id, user?.uid]);
+
+  async function toggleStoryReaction(emoji) {
+    if (!selectedStory || savingReaction || selectedStory.authorId === user.uid) return;
+    setSavingReaction(true);
+    setError('');
+    try {
+      const reactionRef = doc(db, 'stories', selectedStory.id, 'reactions', user.uid);
+      const existing = storyReactions.find((reaction) => reaction.id === user.uid);
+      if (existing?.emoji === emoji) {
+        await deleteDoc(reactionRef);
+      } else {
+        await setDoc(reactionRef, {
+          userId: user.uid,
+          emoji,
+          createdAt: serverTimestamp()
+        });
+      }
+    } catch (reactionError) {
+      console.error('Save story reaction:', reactionError);
+      setError('Your reaction could not be saved. Please try again.');
+    } finally {
+      setSavingReaction(false);
+    }
+  }
+
+  const myStoryReaction = storyReactions.find((reaction) => reaction.id === user.uid);
+  const reactionCounts = storyReactions.reduce((counts, reaction) => {
+    counts[reaction.emoji] = (counts[reaction.emoji] || 0) + 1;
+    return counts;
+  }, {});
+
   return (
     <section className="fb-stories" aria-label="Stories">
       <div className="fb-stories-heading">
@@ -287,6 +333,23 @@ export default function StoriesTray({ user, profile, blockedUserIds = [] }) {
               <img src={selectedStory.mediaUrl} alt="FACEBOOM story" />
             )}
             {selectedStory.caption && <p>{selectedStory.caption}</p>}
+            {selectedStory.authorId !== user.uid && (
+              <div className="fb-story-reactions" aria-label="React to this story">
+                {['❤️', '😂', '😮', '😢', '👍'].map((emoji) => (
+                  <button
+                    key={emoji}
+                    type="button"
+                    className={myStoryReaction?.emoji === emoji ? 'active' : ''}
+                    onClick={() => toggleStoryReaction(emoji)}
+                    disabled={savingReaction}
+                    aria-pressed={myStoryReaction?.emoji === emoji}
+                    aria-label={`React with ${emoji}`}
+                  >
+                    {emoji}{reactionCounts[emoji] ? ` ${reactionCounts[emoji]}` : ''}
+                  </button>
+                ))}
+              </div>
+            )}
             {selectedStory.authorId === user.uid && (
               <button type="button" className="fb-story-delete" onClick={() => deleteOwnStory(selectedStory)}>
                 Delete story
