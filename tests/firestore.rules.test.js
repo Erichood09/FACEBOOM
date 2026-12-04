@@ -168,14 +168,49 @@ test('a member can read a public profile unless either member has blocked the ot
   await assertFails(getDoc(doc(aliceDb, 'publicProfiles/bob')));
 });
 
-test('a blocked member cannot directly open another member post', async () => {
-  await seed('posts/post-1', { authorId: 'bob', text: 'Hello' });
-
+test('post audience is enforced for direct reads and scoped feed queries', async () => {
+  await seed('users/alice/settings/privacy', { futurePosts: 'Friends' });
+  await seed('users/alice/friends/bob', { uid: 'bob' });
+  await seed('users/bob/friends/alice', { uid: 'alice' });
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
-  await assertSucceeds(getDoc(doc(aliceDb, 'posts/post-1')));
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const malloryDb = testEnv.authenticatedContext('mallory').firestore();
 
-  await seed('users/alice/blocked/bob', { uid: 'bob' });
-  await assertFails(getDoc(doc(aliceDb, 'posts/post-1')));
+  await assertSucceeds(setDoc(doc(aliceDb, 'posts/friends-post'), {
+    authorId: 'alice', text: 'Friends only', audience: 'Friends', createdAt: serverTimestamp(),
+  }));
+  await assertSucceeds(getDoc(doc(bobDb, 'posts/friends-post')));
+  await assertFails(getDoc(doc(malloryDb, 'posts/friends-post')));
+  await assertSucceeds(getDocs(query(
+    collection(bobDb, 'posts'),
+    where('authorId', '==', 'alice'),
+    where('audience', 'in', ['Friends', 'Friends of friends'])
+  )));
+  await assertFails(getDocs(collection(malloryDb, 'posts')));
+
+  await seed('users/alice/settings/privacy', { futurePosts: 'Public' });
+  await assertSucceeds(setDoc(doc(aliceDb, 'posts/public-post'), {
+    authorId: 'alice', text: 'Public', audience: 'Public', createdAt: serverTimestamp(),
+  }));
+  await assertSucceeds(getDoc(doc(malloryDb, 'posts/public-post')));
+  await assertSucceeds(getDocs(query(
+    collection(malloryDb, 'posts'),
+    where('audience', '==', 'Public')
+  )));
+
+  await seed('users/alice/settings/privacy', { futurePosts: 'Only me' });
+  await assertSucceeds(setDoc(doc(aliceDb, 'posts/private-post'), {
+    authorId: 'alice', text: 'Private', audience: 'Only me', createdAt: serverTimestamp(),
+  }));
+  await assertFails(getDoc(doc(bobDb, 'posts/private-post')));
+});
+
+test('post creation cannot forge a wider audience than the saved privacy setting', async () => {
+  await seed('users/alice/settings/privacy', { futurePosts: 'Only me' });
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  await assertFails(setDoc(doc(aliceDb, 'posts/forged-public-post'), {
+    authorId: 'alice', text: 'Forged', audience: 'Public', createdAt: serverTimestamp(),
+  }));
 });
 
 test('the inbox query works from the owner path and is denied to other members', async () => {
@@ -231,6 +266,8 @@ test('blocking either participant denies conversation and message-history reads'
 test('blocking prevents new likes and comments on the other member posts', async () => {
   await seed('posts/post-2', { authorId: 'bob', text: 'Post' });
   await seed('posts/post-3', { authorId: 'bob', text: 'Another post' });
+  await seed('users/alice/friends/bob', { uid: 'bob' });
+  await seed('users/bob/friends/alice', { uid: 'alice' });
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
 
   await assertSucceeds(setDoc(doc(aliceDb, 'posts/post-2/likes/alice'), {
@@ -561,6 +598,7 @@ test('suspended members cannot create posts or update their profile, while expir
   await assertSucceeds(setDoc(doc(aliceDb, 'posts/after-expiry'), {
     authorId: 'alice',
     text: 'Access restored after expiry',
+    audience: 'Friends',
   }));
 });
 
