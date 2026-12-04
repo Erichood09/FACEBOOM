@@ -931,6 +931,26 @@ function App() {
     }
   }
 
+  // Save or remove a post from this member's private bookmarks.
+  async function toggleSavedPost(postItem) {
+    if (!user || !postItem?.id) return;
+    const savedRef = doc(db, 'users', user.uid, 'savedPosts', postItem.id);
+    try {
+      if (savedPostIds.includes(postItem.id)) {
+        await deleteDoc(savedRef);
+      } else {
+        await setDoc(savedRef, {
+          postId: postItem.id,
+          authorId: postItem.authorId || '',
+          savedAt: serverTimestamp()
+        });
+      }
+    } catch (err) {
+      console.error('Save post error:', err);
+      setFeedError('Unable to update your saved posts. Please try again.');
+    }
+  }
+
   // ADD COMMENT. When appropriate, the comment and its notification are
   // committed atomically so Firestore can verify the notification's source.
   async function addComment(postId) {
