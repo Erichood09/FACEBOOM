@@ -125,6 +125,7 @@ function App() {
   const [commentsByPost, setCommentsByPost] = useState({});
   const [commentInputs, setCommentInputs] = useState({});
   const [commentErrors, setCommentErrors] = useState({});
+  const [expandedComments, setExpandedComments] = useState({});
 
   // AUTHENTICATION
   useEffect(() => {
@@ -2199,6 +2200,18 @@ function App() {
                   )}
 
                   {/* COMMENTS */}
+                  <button
+                    type="button"
+                    className="fb-comments-toggle"
+                    aria-expanded={Boolean(expandedComments[item.id])}
+                    onClick={() => setExpandedComments((previous) => ({
+                      ...previous,
+                      [item.id]: !previous[item.id]
+                    }))}
+                  >
+                    {expandedComments[item.id] ? 'Hide comments' : `View comments (${comments.length})`}
+                  </button>
+                  {expandedComments[item.id] && (
                   <div style={commentsSectionStyle}>
                     <h3 style={{ marginTop: 0 }}>
                       Comments ({comments.length})
@@ -2284,6 +2297,7 @@ function App() {
                       Post Comment
                     </button>
                   </div>
+                  )}
                 </article>
               );
             })}

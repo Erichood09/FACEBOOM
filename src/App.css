@@ -1321,3 +1321,24 @@ body { background: var(--fb-page); color: var(--fb-text); }
   .fb-composer-input { min-height:86px; font-size:16px; }
   .fb-composer-meta { font-size:10px; }
 }
+
+/* Feed comments: keep posts compact until a reader opens the discussion */
+.fb-comments-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 40px;
+  margin: 8px 0 2px;
+  padding: 8px 12px;
+  border: 1px solid var(--fb-line, #e4e6eb);
+  border-radius: 8px;
+  background: var(--fb-card, #fff);
+  color: var(--fb-blue, #1877f2);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.fb-comments-toggle:hover { background: var(--fb-soft, #f0f2f5); }
+.fb-comments-toggle:focus-visible { outline: 2px solid #1877f2; outline-offset: 2px; }
