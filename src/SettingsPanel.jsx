@@ -33,7 +33,13 @@ export default function SettingsPanel({ user, onBack }) {
   useEffect(() => {
     let active = true;
     getDoc(doc(db, 'users', user.uid, 'settings', 'privacy')).then(snapshot => {
-      if (active) setSettings({ ...defaults, ...(snapshot.exists() ? snapshot.data() : {}) });
+      if (active) {
+        const loadedSettings = { ...defaults, ...(snapshot.exists() ? snapshot.data() : {}) };
+        // Friends-of-friends matching needs a trusted mutual-friend lookup.
+        // Until that exists, migrate the old choice to the safer No one setting.
+        if (loadedSettings.whoCanSendRequests !== 'Everyone') loadedSettings.whoCanSendRequests = 'No one';
+        setSettings(loadedSettings);
+      }
     }).catch(err => {
       console.error('Load privacy settings:', err);
       if (active) setError('Unable to load settings. Please check your connection.');
@@ -74,7 +80,7 @@ export default function SettingsPanel({ user, onBack }) {
         <ToggleSetting label="Review tags people add to your posts" checked={settings.tagReview} onChange={v => update('tagReview', v)} />
       </Section>
       <Section title="How People Find and Contact You">
-        <SelectSetting label="Who can send you friend requests?" value={settings.whoCanSendRequests} options={['Everyone', 'Friends of friends']} onChange={v => update('whoCanSendRequests', v)} />
+        <SelectSetting label="Who can send you friend requests?" help="Choose Everyone or No one. Friends-of-friends matching will be added when secure mutual-friend lookup is available." value={settings.whoCanSendRequests} options={['Everyone', 'No one']} onChange={v => update('whoCanSendRequests', v)} />
         <SelectSetting label="Who can send you a message?" help="Choose who may start a new private conversation with you." value={settings.whoCanMessage} options={contactOptions} onChange={v => update('whoCanMessage', v)} />
         <SelectSetting label="Who can find you using your email address?" value={settings.emailLookup} options={audiences} onChange={v => update('emailLookup', v)} />
         <SelectSetting label="Who can find you using your phone number?" value={settings.phoneLookup} options={audiences} onChange={v => update('phoneLookup', v)} />
