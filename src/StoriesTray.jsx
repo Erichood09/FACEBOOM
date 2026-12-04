@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   addDoc,
   collection,
@@ -27,6 +27,18 @@ export default function StoriesTray({ user, profile, blockedUserIds = [] }) {
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const storyFileInput = useRef(null);
+  const [previewUrl, setPreviewUrl] = useState('');
+
+  useEffect(() => {
+    if (!file) {
+      setPreviewUrl('');
+      return undefined;
+    }
+    const objectUrl = URL.createObjectURL(file);
+    setPreviewUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [file]);
 
   useEffect(() => {
     let active = true;
@@ -188,14 +200,27 @@ export default function StoriesTray({ user, profile, blockedUserIds = [] }) {
           </label>
           <input
             id="fb-story-file"
+            ref={storyFileInput}
             type="file"
             accept="image/*,video/mp4,video/quicktime"
-            onChange={(event) => setFile(event.target.files?.[0] || null)}
+            onChange={(event) => {
+              setFile(event.target.files?.[0] || null);
+              event.target.value = '';
+              setError('');
+              setNotice('');
+            }}
             hidden
           />
           {file && (
             <div className="fb-story-upload-form">
-              <span>{file.name}</span>
+              <div className="fb-story-preview" aria-label="Story preview">
+                {file.type.startsWith('video/') ? (
+                  <video src={previewUrl} controls muted playsInline />
+                ) : (
+                  <img src={previewUrl} alt="Preview of your story" />
+                )}
+              </div>
+              <span aria-live="polite">{file.name}</span>
               <input
                 aria-label="Story caption"
                 value={caption}
@@ -203,10 +228,14 @@ export default function StoriesTray({ user, profile, blockedUserIds = [] }) {
                 onChange={(event) => setCaption(event.target.value)}
                 placeholder="Add a caption..."
               />
+              <small className="fb-story-caption-count">{caption.length}/240</small>
               <button type="submit" disabled={publishing}>
                 {publishing ? 'Uploading...' : 'Share story'}
               </button>
-              <button type="button" className="fb-story-cancel" onClick={() => setFile(null)}>
+              <button type="button" className="fb-story-cancel" onClick={() => {
+                setFile(null);
+                if (storyFileInput.current) storyFileInput.current.value = '';
+              }}>
                 Cancel
               </button>
             </div>
