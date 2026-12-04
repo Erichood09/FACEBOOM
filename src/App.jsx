@@ -2166,51 +2166,40 @@ function App() {
                     </div>
                   )}
 
-                  <ShareActions
-                    title={`FACEBOOM post by ${item.authorName || 'a member'}`}
-                    text={item.text || 'See this photo or video on FACEBOOM.'}
-                    url={`${window.location.origin}${window.location.pathname}?post=${item.id}`}
-                  />
+                  <div className="fb-post-interaction">
+                    <ShareActions
+                      title={`FACEBOOM post by ${item.authorName || 'a member'}`}
+                      text={item.text || 'See this photo or video on FACEBOOM.'}
+                      url={`${window.location.origin}${window.location.pathname}?post=${item.id}`}
+                    />
 
-                  <hr style={dividerStyle} />
+                    <div className="fb-post-action-row" aria-label="Post actions">
+                      <button type="button" className="fb-post-action" style={likeButtonStyle} onClick={() => likePost(item.id)} aria-pressed={Boolean(likes.likedByMe)}>
+                        {likes.likedByMe ? '❤️ Liked' : '👍 Like'}
+                      </button>
+                      <button type="button" className="fb-post-action" style={likeButtonStyle} onClick={() => toggleSavedPost(item)} aria-pressed={savedPostIds.includes(item.id)}>
+                        {savedPostIds.includes(item.id) ? '★ Saved' : '☆ Save'}
+                      </button>
+                      <span className="fb-post-like-count" aria-live="polite">{likes.count} Likes</span>
+                      {item.authorId === user.uid && (
+                        <button type="button" className="fb-post-action fb-post-delete" style={deleteButtonStyle} onClick={() => deletePost(item.id)}>
+                          Delete Post
+                        </button>
+                      )}
+                    </div>
 
-                  <button type="button" style={likeButtonStyle} onClick={() => toggleSavedPost(item)} aria-pressed={savedPostIds.includes(item.id)}>
-                    {savedPostIds.includes(item.id) ? '★ Saved' : '☆ Save'}
-                  </button>
-
-                  {/* LIKE BUTTON */}
-                  <button
-                    style={likeButtonStyle}
-                    onClick={() => likePost(item.id)}
-                  >
-                    {likes.likedByMe ? '❤️ Liked' : '👍 Like'}
-                  </button>
-
-                  <span style={{ marginLeft: 10, color: '#666' }}>
-                    {likes.count} Likes
-                  </span>
-
-                  {item.authorId === user.uid && (
+                    {/* COMMENTS */}
                     <button
-                      style={deleteButtonStyle}
-                      onClick={() => deletePost(item.id)}
+                      type="button"
+                      className="fb-comments-toggle"
+                      aria-expanded={Boolean(expandedComments[item.id])}
+                      onClick={() => setExpandedComments((previous) => ({
+                        ...previous,
+                        [item.id]: !previous[item.id]
+                      }))}
                     >
-                      Delete Post
+                      {expandedComments[item.id] ? 'Hide comments' : `View comments (${comments.length})`}
                     </button>
-                  )}
-
-                  {/* COMMENTS */}
-                  <button
-                    type="button"
-                    className="fb-comments-toggle"
-                    aria-expanded={Boolean(expandedComments[item.id])}
-                    onClick={() => setExpandedComments((previous) => ({
-                      ...previous,
-                      [item.id]: !previous[item.id]
-                    }))}
-                  >
-                    {expandedComments[item.id] ? 'Hide comments' : `View comments (${comments.length})`}
-                  </button>
                   {expandedComments[item.id] && (
                   <div style={commentsSectionStyle}>
                     <h3 style={{ marginTop: 0 }}>
