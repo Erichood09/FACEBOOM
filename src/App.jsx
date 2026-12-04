@@ -1438,7 +1438,8 @@ function App() {
 
         <nav className="fb-top-nav" aria-label="Main navigation" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button
-            className="fb-nav-item"
+            className={`fb-nav-item ${!(showGuidelines || showSettings || showProfile || showNotifications || showWallet || showFriends || showMessages || showModerator || showLive || showSavedPosts) ? "active" : ""}`}
+            aria-current={!(showGuidelines || showSettings || showProfile || showNotifications || showWallet || showFriends || showMessages || showModerator || showLive || showSavedPosts) ? "page" : undefined}
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
@@ -1458,7 +1459,8 @@ function App() {
           </button>
 
           <button
-            className="fb-nav-item"
+            className={`fb-nav-item ${showProfile ? "active" : ""}`}
+            aria-current={showProfile ? "page" : undefined}
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
@@ -1480,7 +1482,8 @@ function App() {
           </button>
 
           <button
-            className="fb-nav-item"
+            className={`fb-nav-item ${showFriends ? "active" : ""}`}
+            aria-current={showFriends ? "page" : undefined}
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
@@ -1500,7 +1503,8 @@ function App() {
           </button>
 
           <button
-            className="fb-nav-item"
+            className={`fb-nav-item ${showNotifications ? "active" : ""}`}
+            aria-current={showNotifications ? "page" : undefined}
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
@@ -1520,7 +1524,8 @@ function App() {
             ♢  Alerts {unreadNotificationCount > 0 ? `(${unreadNotificationCount})` : ''}
           </button>
 
-          <button className="fb-nav-item" style={headerButtonStyle} onClick={() => {
+          <button className={`fb-nav-item ${showSavedPosts ? "active" : ""}`}
+            aria-current={showSavedPosts ? "page" : undefined} style={headerButtonStyle} onClick={() => {
             setShowGuidelines(false); setShowSettings(false); setShowProfile(false);
             setShowNotifications(false); setShowWallet(false); setShowFriends(false);
             setShowMessages(false); setShowModerator(false); setShowLive(false);
@@ -1531,7 +1536,8 @@ function App() {
           </button>
 
           <button
-            className="fb-nav-item"
+            className={`fb-nav-item ${showWallet ? "active" : ""}`}
+            aria-current={showWallet ? "page" : undefined}
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
@@ -1552,7 +1558,8 @@ function App() {
           </button>
 
           <button
-            className="fb-nav-item"
+            className={`fb-nav-item ${showMessages ? "active" : ""}`}
+            aria-current={showMessages ? "page" : undefined}
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
@@ -1573,7 +1580,8 @@ function App() {
           </button>
 
           <button
-            className="fb-nav-item"
+            className={`fb-nav-item ${showLive ? "active" : ""}`}
+            aria-current={showLive ? "page" : undefined}
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
@@ -1592,7 +1600,8 @@ function App() {
           </button>
 
           <button
-            className="fb-nav-item"
+            className={`fb-nav-item ${showSettings ? "active" : ""}`}
+            aria-current={showSettings ? "page" : undefined}
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
@@ -1612,7 +1621,8 @@ function App() {
             ⚙  Settings          </button>
 
           <button
-            className="fb-nav-item"
+            className={`fb-nav-item ${showGuidelines ? "active" : ""}`}
+            aria-current={showGuidelines ? "page" : undefined}
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(true);
@@ -1632,7 +1642,8 @@ function App() {
 
           {isModerator && (
             <button
-              className="fb-nav-item"
+              className={`fb-nav-item ${showModerator ? "active" : ""}`}
+            aria-current={showModerator ? "page" : undefined}
               style={headerButtonStyle}
               onClick={() => {
                 setShowGuidelines(false);
