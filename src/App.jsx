@@ -87,6 +87,7 @@ function App() {
   const [showModerator, setShowModerator] = useState(false);
   const [showLive, setShowLive] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [pendingStoryId, setPendingStoryId] = useState('');
   const [showSavedPosts, setShowSavedPosts] = useState(false);
   const [savedPostIds, setSavedPostIds] = useState([]);
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
@@ -1225,6 +1226,49 @@ function App() {
     }
   }
 
+  // Open the content associated with a notification after marking it read.
+  async function openNotification(item) {
+    if (!item) return;
+    setShowGuidelines(false); setShowSettings(false); setShowProfile(false);
+    setShowNotifications(false); setShowWallet(false); setShowFriends(false);
+    setShowMessages(false); setShowModerator(false); setShowLive(false);
+    setShowSavedPosts(false); setSharedProfile(null); setSharedProfileError('');
+    setSharedPostId(''); setPendingStoryId('');
+
+    if ((item.type === 'post_like' || item.type === 'post_comment') && item.postId) {
+      setSharedPostId(item.postId); setFeedFilter('all'); setFeedSearch('');
+      window.history.replaceState({}, '', `${window.location.pathname}?post=${encodeURIComponent(item.postId)}`);
+      return;
+    }
+    if ((item.type === 'story_reaction' || item.type === 'story_reply' || item.type === 'story') && item.storyId) {
+      setPendingStoryId(item.storyId);
+      window.history.replaceState({}, '', window.location.pathname);
+      return;
+    }
+    if (item.type === 'message') { setShowMessages(true); return; }
+    if (item.type === 'friend_request' || item.type === 'friend_accept') { setShowFriends(true); return; }
+    if (item.actorUid) {
+      if (item.actorUid === user.uid) { setShowProfile(true); return; }
+      setSharedProfileLoading(true); setSharedProfileError('');
+      try {
+        const profileSnapshot = await getDoc(doc(db, 'publicProfiles', item.actorUid));
+        if (!profileSnapshot.exists()) { setSharedProfileError('This member profile is not available.'); return; }
+        let visibleDetails = {};
+        try {
+          const detailsSnapshot = await getDoc(doc(db, 'profileDetails', item.actorUid));
+          if (detailsSnapshot.exists()) {
+            const details = detailsSnapshot.data();
+            visibleDetails = { country: details.country || '', bio: details.bio || '' };
+          }
+        } catch { /* Private details remain hidden when profile settings restrict them. */ }
+        setSharedProfile({ uid: item.actorUid, ...profileSnapshot.data(), ...visibleDetails });
+        window.history.replaceState({}, '', `${window.location.pathname}?profile=${encodeURIComponent(item.actorUid)}`);
+      } catch (openError) {
+        console.error('Open notification profile:', openError);
+        setSharedProfileError('This member profile could not be opened.');
+      } finally { setSharedProfileLoading(false); }
+    } else { setShowFriends(true); }
+  }
   // FORMAT DATE
   function formatDate(timestamp) {
     if (!timestamp) return 'Just now';
@@ -1733,7 +1777,7 @@ function App() {
         ) : showWallet ? (
           <WalletPanel user={user} onBack={() => setShowWallet(false)} />
         ) : showNotifications ? (
-          <NotificationsPanel user={user} onBack={() => setShowNotifications(false)} />
+          <NotificationsPanel user={user} onBack={() => setShowNotifications(false)} onOpenNotification={openNotification} />
         ) : showModerator && isModerator ? (
           <ModeratorPanel user={user} onBack={() => setShowModerator(false)} />
         ) : showLive ? (
@@ -1966,7 +2010,7 @@ function App() {
           </div>
         ) : (
           <>
-            <StoriesTray user={user} profile={profile} blockedUserIds={blockedUserIds} />
+            <StoriesTray user={user} profile={profile} blockedUserIds={blockedUserIds} openStoryId={pendingStoryId} onStoryOpened={() => setPendingStoryId('')} />
 
             <section className="fb-feed-welcome" style={cardStyle}>
               <h2>Welcome to FACEBOOM!</h2>
