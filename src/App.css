@@ -1614,3 +1614,70 @@ body { background: var(--fb-page); color: var(--fb-text); }
   .fb-composer-card label,
   .fb-composer-card button { min-height: 44px; }
 }
+
+
+/* Private messages: responsive inbox and chat surfaces */
+.fb-messages-panel {
+  min-width: 0;
+}
+.fb-message-layout {
+  grid-template-columns: minmax(220px, .82fr) minmax(0, 1.6fr) !important;
+  gap: 12px !important;
+}
+.fb-inbox-panel,
+.fb-chat-panel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fb-inbox-panel h3,
+.fb-chat-panel h3 {
+  color: #1c1e21;
+  font-size: 16px;
+  font-weight: 750;
+}
+.fb-inbox-panel button {
+  min-height: 54px;
+  margin-bottom: 6px;
+  text-align: left;
+  line-height: 1.35;
+}
+.fb-inbox-panel button:focus-visible,
+.fb-chat-panel button:focus-visible,
+.fb-chat-panel input:focus-visible,
+.fb-search-input:focus-visible {
+  outline: 2px solid #1877f2;
+  outline-offset: 2px;
+}
+.fb-chat-panel {
+  min-height: 440px;
+}
+.fb-chat-panel form {
+  gap: 8px;
+}
+.fb-chat-panel form input {
+  min-width: 0;
+  min-height: 42px;
+}
+.fb-chat-panel form button {
+  min-height: 42px;
+  padding-inline: 16px;
+}
+@media (max-width: 720px) {
+  .fb-message-layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .fb-inbox-panel {
+    max-height: 360px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .fb-chat-panel {
+    min-height: 380px !important;
+  }
+}
+@media (max-width: 480px) {
+  .fb-messages-panel { padding: 12px !important; }
+  .fb-inbox-panel,
+  .fb-chat-panel { padding: 12px !important; }
+  .fb-chat-panel form button { padding-inline: 12px; }
+}
