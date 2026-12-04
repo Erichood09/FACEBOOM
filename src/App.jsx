@@ -113,6 +113,8 @@ function App() {
   const [feedLoading, setFeedLoading] = useState(false);
   const [feedError, setFeedError] = useState('');
   const [postError, setPostError] = useState('');
+  const [feedFilter, setFeedFilter] = useState('all');
+  const [feedSearch, setFeedSearch] = useState('');
 
   // PHOTO AND VIDEO STATES
   const [mediaFile, setMediaFile] = useState(null);
@@ -1410,6 +1412,20 @@ function App() {
     );
   }
 
+  const visibleFeedPosts = posts.filter((item) => {
+    if (blockedUserIds.includes(item.authorId)) return false;
+    if (sharedPostId && item.id !== sharedPostId) return false;
+    if (showSavedPosts && !savedPostIds.includes(item.id)) return false;
+    if (!showSavedPosts) {
+      if (feedFilter === 'mine' && item.authorId !== user.uid) return false;
+      if (feedFilter === 'photos' && (!item.mediaUrl || item.mediaType === 'video')) return false;
+      if (feedFilter === 'videos' && item.mediaType !== 'video') return false;
+    }
+    const term = feedSearch.trim().toLowerCase();
+    if (term && !`${item.text || ''} ${item.authorName || ''} ${item.authorUsername || ''}`.toLowerCase().includes(term)) return false;
+    return true;
+  });
+
   // MAIN HOMEPAGE
   return (
     <div className="fb-app-shell" style={homePageStyle}>
@@ -2010,6 +2026,37 @@ function App() {
             {/* NEWS FEED */}
             <h2 className="fb-feed-heading" style={{ color: '#1877f2' }}>{showSavedPosts ? 'Saved Posts' : 'News Feed'}</h2>
 
+            {!showSavedPosts && !sharedPostId && (
+              <section className="fb-feed-tools" aria-label="Feed filters">
+                <div className="fb-feed-filter-row" role="group" aria-label="Filter posts">
+                  {[
+                    ['all', 'All posts'],
+                    ['mine', 'My posts'],
+                    ['photos', 'Photos'],
+                    ['videos', 'Videos']
+                  ].map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className={feedFilter === value ? 'active' : ''}
+                      aria-pressed={feedFilter === value}
+                      onClick={() => setFeedFilter(value)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <input
+                  className="fb-feed-search"
+                  type="search"
+                  value={feedSearch}
+                  onChange={(event) => setFeedSearch(event.target.value)}
+                  placeholder="Search posts or people..."
+                  aria-label="Search posts or people"
+                />
+              </section>
+            )}
+
             {feedError && (
               <p style={errorStyle}>{feedError}</p>
             )}
@@ -2032,13 +2079,13 @@ function App() {
 
             {feedLoading && <p>Loading posts...</p>}
 
-            {!feedLoading && !posts.some((item) => !blockedUserIds.includes(item.authorId) && (!sharedPostId || item.id === sharedPostId) && (!showSavedPosts || savedPostIds.includes(item.id))) && (
+            {!feedLoading && visibleFeedPosts.length === 0 && (
               <div style={cardStyle}>
                 <p>{showSavedPosts ? 'You have not saved any posts yet. Select Save on a post to keep it here.' : 'No posts yet. Be the first to publish!'}</p>
               </div>
             )}
 
-            {posts.filter((item) => !blockedUserIds.includes(item.authorId) && (!sharedPostId || item.id === sharedPostId) && (!showSavedPosts || savedPostIds.includes(item.id))).map((item) => {
+            {visibleFeedPosts.map((item) => {
               const likes = postLikes[item.id] || {
                 count: 0,
                 likedByMe: false
