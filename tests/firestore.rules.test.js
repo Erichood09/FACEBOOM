@@ -165,6 +165,26 @@ test('post like and comment notifications must be committed atomically with the 
   }));
 });
 
+test('comments inherit the parent post audience and block restrictions', async () => {
+  await seed('posts/friends-post', { authorId: 'alice', audience: 'Friends' });
+  await seed('posts/friends-post/comments/alice-comment', {
+    authorId: 'alice', text: 'Friends-only comment', createdAt: new Date(),
+  });
+  await seed('users/alice/friends/bob', { uid: 'bob' });
+  await seed('users/bob/friends/alice', { uid: 'alice' });
+
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const malloryDb = testEnv.authenticatedContext('mallory').firestore();
+
+  await assertSucceeds(getDoc(doc(aliceDb, 'posts/friends-post/comments/alice-comment')));
+  await assertSucceeds(getDoc(doc(bobDb, 'posts/friends-post/comments/alice-comment')));
+  await assertFails(getDoc(doc(malloryDb, 'posts/friends-post/comments/alice-comment')));
+
+  await seed('users/alice/blocked/mallory', { uid: 'mallory' });
+  await assertFails(getDoc(doc(malloryDb, 'posts/friends-post/comments/alice-comment')));
+});
+
 test('a member can create only their own profile with their authenticated email', async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await deleteDoc(doc(context.firestore(), 'users/alice'));
