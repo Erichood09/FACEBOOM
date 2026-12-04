@@ -1381,3 +1381,62 @@ body { background: var(--fb-page); color: var(--fb-text); }
 @media(prefers-reduced-motion: reduce) {
   .fb-wallet-panel button { transition: none; }
 }
+
+
+/* Compact, touch-friendly News Feed post action bar */
+.fb-post-interaction {
+  margin-top: 10px;
+  border-top: 1px solid var(--fb-line, #e4e6eb);
+}
+.fb-post-action-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 8px 0;
+}
+.fb-post-action-row .fb-post-action {
+  flex: 1 1 100px;
+  min-width: 0;
+  min-height: 42px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fb-text, #1c1e21);
+  font-weight: 600;
+  cursor: pointer;
+}
+.fb-post-action-row .fb-post-action:hover { background: var(--fb-hover, #f0f2f5); }
+.fb-post-action-row .fb-post-action:focus-visible,
+.fb-post-interaction .fb-comments-toggle:focus-visible {
+  outline: 2px solid #1877f2;
+  outline-offset: 2px;
+}
+.fb-post-like-count {
+  flex: 0 1 auto;
+  padding: 8px 10px;
+  color: var(--fb-muted, #65676b);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.fb-post-action-row .fb-post-delete { flex: 0 1 auto; }
+.fb-post-interaction .fb-comments-toggle {
+  width: 100%;
+  min-height: 42px;
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--fb-soft, #f0f2f5);
+  color: var(--fb-text, #1c1e21);
+  font-weight: 600;
+  text-align: left;
+}
+@media (max-width: 480px) {
+  .fb-post-action-row { gap: 4px; }
+  .fb-post-action-row .fb-post-action { flex-basis: calc(50% - 4px); }
+  .fb-post-like-count { flex: 1 0 100%; padding: 4px 8px; }
+  .fb-post-action-row .fb-post-delete { flex: 1 1 100%; }
+}
