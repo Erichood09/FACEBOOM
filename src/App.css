@@ -1239,3 +1239,64 @@ body { background: var(--fb-page); color: var(--fb-text); }
   .fb-settings-actions { margin: 12px -13px -13px; padding: 10px 13px max(10px, env(safe-area-inset-bottom)); }
   .fb-settings-actions button { flex: 1 1 auto; min-height: 44px; }
 }
+
+
+/* Live and Wallet panels: consistent lightweight social-app layout */
+.fb-live-panel,
+.fb-wallet-panel {
+  width: 100%;
+  color: var(--fb-text, #1c1e21);
+}
+.fb-live-panel { max-width: 820px; margin: 0 auto; }
+.fb-live-panel > div,
+.fb-wallet-panel > div {
+  border: 1px solid var(--fb-line, #e4e6eb);
+  border-radius: 12px !important;
+  box-shadow: 0 1px 2px rgba(0,0,0,.04) !important;
+}
+.fb-live-panel h2,
+.fb-wallet-panel h2 { font-size: 21px; letter-spacing: -.2px; }
+.fb-live-panel h3,
+.fb-wallet-panel h3 { font-size: 16px; }
+.fb-live-panel button,
+.fb-wallet-panel button {
+  min-height: 40px;
+  border-radius: 8px;
+  transition: filter .15s ease, background-color .15s ease;
+}
+.fb-live-panel button:hover:not(:disabled),
+.fb-wallet-panel button:hover:not(:disabled) { filter: brightness(.97); }
+.fb-live-panel button:focus-visible,
+.fb-wallet-panel button:focus-visible,
+.fb-live-panel input:focus-visible,
+.fb-live-panel select:focus-visible,
+.fb-wallet-panel input:focus-visible,
+.fb-wallet-panel select:focus-visible {
+  outline: 2px solid var(--fb-blue, #1877f2);
+  outline-offset: 2px;
+}
+.fb-live-panel input,
+.fb-live-panel select { min-height: 42px; box-sizing: border-box; }
+.fb-live-panel form,
+.fb-live-panel [style*="background: rgb(247, 248, 250)"] { min-width: 0; }
+.fb-wallet-panel { max-width: 760px; margin-inline: auto; }
+.fb-wallet-panel > div { padding: 16px !important; }
+.fb-wallet-panel > div:first-of-type > div {
+  border-radius: 10px !important;
+}
+@media(max-width:600px) {
+  .fb-live-panel { padding: 0 2px; }
+  .fb-live-panel > div { padding: 13px !important; }
+  .fb-live-panel h2,
+  .fb-wallet-panel h2 { font-size: 19px; }
+  .fb-live-panel button,
+  .fb-wallet-panel button { min-height: 44px; }
+  .fb-live-panel form { display: flex; flex-wrap: wrap; }
+  .fb-live-panel form input { min-width: 0; flex: 1 1 100%; }
+  .fb-live-panel form select { width: 100%; margin-right: 0 !important; }
+  .fb-wallet-panel > div { padding: 13px !important; }
+  .fb-wallet-panel > div:first-of-type > div:last-child > div:last-child {
+    font-size: 27px !important;
+    overflow-wrap: anywhere;
+  }
+}
