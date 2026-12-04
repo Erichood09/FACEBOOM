@@ -12,6 +12,35 @@ import {
 } from 'firebase/firestore';
 import { db } from './firebase';
 
+const FILTERS = [
+  { id: 'all', label: 'All' },
+  { id: 'unread', label: 'Unread' },
+  { id: 'friends', label: 'Friends' },
+  { id: 'posts', label: 'Posts' },
+  { id: 'messages', label: 'Messages' },
+  { id: 'stories', label: 'Stories' }
+];
+
+function notificationGroup(type) {
+  if (type === 'friend_request' || type === 'friend_accept') return 'friends';
+  if (type === 'post_like' || type === 'post_comment') return 'posts';
+  if (type === 'message') return 'messages';
+  if (type === 'story_reply' || type === 'story_reaction') return 'stories';
+  return 'other';
+}
+
+function formatNotificationTime(timestamp) {
+  if (!timestamp) return 'Time unavailable';
+  const date = typeof timestamp.toDate === 'function'
+    ? timestamp.toDate()
+    : new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return 'Time unavailable';
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short'
+  }).format(date);
+}
+
 export default function NotificationsPanel({ user, onBack }) {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -54,9 +83,11 @@ export default function NotificationsPanel({ user, onBack }) {
   }
 
   const unreadCount = notifications.filter((item) => !item.readAt).length;
-  const visibleNotifications = activeFilter === 'unread'
-    ? notifications.filter((item) => !item.readAt)
-    : notifications;
+  const visibleNotifications = notifications.filter((item) => {
+    if (activeFilter === 'unread') return !item.readAt;
+    if (activeFilter === 'all') return true;
+    return notificationGroup(item.type) === activeFilter;
+  });
 
   async function markAllRead() {
     const unread = notifications.filter((item) => !item.readAt);
@@ -78,6 +109,7 @@ export default function NotificationsPanel({ user, onBack }) {
       setMarkingAll(false);
     }
   }
+
   const notificationText = (item) => ({
     friend_request: 'sent you a friend request.',
     friend_accept: 'accepted your friend request.',
@@ -87,12 +119,19 @@ export default function NotificationsPanel({ user, onBack }) {
     story_reply: 'replied to your Story.',
     story_reaction: 'reacted to your Story.'
   }[item.type] || 'sent you a notification.');
+
+  const emptyMessage = activeFilter === 'unread'
+    ? 'You are all caught up.'
+    : activeFilter === 'all'
+      ? 'You have no notifications yet. Friend requests will appear here.'
+      : `No ${activeFilter} notifications yet.`;
+
   return (
     <section className="fb-notifications-panel" style={{ background: '#fff', border: '1px solid #ddd', borderRadius: 10, padding: 18 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <div>
           <h2 style={{ color: '#1877f2', margin: '4px 0' }}>Notifications</h2>
-          <p style={{ color: '#666', margin: '4px 0 12px' }}>{unreadCount} unread</p>
+          <p style={{ color: '#666', margin: '4px 0 12px' }}>{unreadCount} unread · Latest 50</p>
         </div>
         <div className="fb-notification-heading-actions">
           <button type="button" onClick={markAllRead} disabled={unreadCount === 0 || markingAll}>
@@ -102,18 +141,33 @@ export default function NotificationsPanel({ user, onBack }) {
         </div>
       </div>
       <div className="fb-notification-filters" role="group" aria-label="Notification filter">
-        <button type="button" className={activeFilter === 'all' ? 'active' : ''} aria-pressed={activeFilter === 'all'} onClick={() => setActiveFilter('all')}>All</button>
-        <button type="button" className={activeFilter === 'unread' ? 'active' : ''} aria-pressed={activeFilter === 'unread'} onClick={() => setActiveFilter('unread')}>Unread {unreadCount > 0 ? `(${unreadCount})` : ''}</button>
+        {FILTERS.map((filter) => (
+          <button
+            key={filter.id}
+            type="button"
+            className={activeFilter === filter.id ? 'active' : ''}
+            aria-pressed={activeFilter === filter.id}
+            onClick={() => setActiveFilter(filter.id)}
+          >
+            {filter.label}{filter.id === 'unread' && unreadCount > 0 ? ` (${unreadCount})` : ''}
+          </button>
+        ))}
       </div>
       {error && <p role="alert" style={{ color: '#b42318' }}>{error}</p>}
       {loading ? <p>Loading notifications...</p> : visibleNotifications.length === 0 ? (
-        <p className="fb-notification-empty">{activeFilter === 'unread' ? 'You are all caught up.' : 'You have no notifications yet. Friend requests will appear here.'}</p>
+        <p className="fb-notification-empty">{emptyMessage}</p>
       ) : (
         <div className="fb-notification-list">
           {visibleNotifications.map((item) => (
             <article className="fb-notification-item" key={item.id} style={{ border: '1px solid #e5e7eb', borderRadius: 8, padding: 12, background: item.readAt ? '#fff' : '#eef5ff' }}>
-              <strong>{item.actorName || 'A FACEBOOM member'}</strong>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+                <strong>{item.actorName || 'A FACEBOOM member'}</strong>
+                {!item.readAt && <span aria-label="Unread notification" title="Unread" style={{ width: 9, height: 9, flex: '0 0 9px', marginTop: 5, borderRadius: '50%', background: '#1877f2' }} />}
+              </div>
               <p style={{ margin: '6px 0' }}>{notificationText(item)}</p>
+              <time dateTime={item.createdAt?.toDate ? item.createdAt.toDate().toISOString() : undefined} style={{ display: 'block', color: '#65676b', fontSize: 12, marginBottom: 8 }}>
+                {formatNotificationTime(item.createdAt)}
+              </time>
               {!item.readAt && (
                 <button type="button" onClick={() => markRead(item)} disabled={busyId === item.id} style={{ border: 0, background: 'transparent', color: '#1877f2', padding: 0, cursor: 'pointer' }}>
                   {busyId === item.id ? 'Updating...' : 'Mark as read'}
