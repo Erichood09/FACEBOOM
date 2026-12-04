@@ -1863,3 +1863,37 @@ body { background: var(--fb-page); color: var(--fb-text); }
 @media(prefers-reduced-motion:reduce) {
   .fb-settings-panel * { scroll-behavior:auto !important; transition:none !important; }
 }
+
+
+/* News Feed composer identity row */
+.fb-composer-identity {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 2px 0 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #f0f2f5;
+}
+.fb-composer-identity img,
+.fb-composer-identity > span {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.fb-composer-identity > span {
+  display: grid;
+  place-items: center;
+  background: #e7f3ff;
+  color: #1877f2;
+  font-size: 17px;
+  font-weight: 750;
+}
+.fb-composer-identity div { display: grid; gap: 3px; min-width: 0; }
+.fb-composer-identity strong { color: #1c1e21; font-size: 14px; }
+.fb-composer-identity small { color: #65676b; font-size: 12px; }
+@media (max-width: 600px) {
+  .fb-composer-identity img,
+  .fb-composer-identity > span { width: 42px; height: 42px; flex-basis: 42px; }
+}
