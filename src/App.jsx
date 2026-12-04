@@ -1251,8 +1251,8 @@ function App() {
   // LOGIN AND REGISTRATION
   if (!user) {
     return (
-      <div style={authPageStyle}>
-        <div style={authCardStyle}>
+      <div className="fb-auth-page" style={authPageStyle}>
+        <div className="fb-auth-card" style={authCardStyle}>
           <h1 style={{ color: '#1877f2' }}>FACEBOOM</h1>
 
           <p>Connect with friends and the world around you.</p>
@@ -1723,7 +1723,7 @@ function App() {
             onBack={() => setShowFriends(false)}
           />
         ) : showProfile ? (
-          <div style={cardStyle}>
+          <div className="fb-profile-card" style={cardStyle}>
             <h2 style={{ color: '#1877f2' }}>My Profile</h2>
 
             <div style={{ margin: '14px 0', padding: 12, background: '#f7f8fa', borderRadius: 8, textAlign: 'left' }}>
