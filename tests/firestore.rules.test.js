@@ -333,6 +333,34 @@ test('blocking prevents new friend requests and new messages', async () => {
   }));
 });
 
+test('friend-request audience settings are enforced for incoming requests', async () => {
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+
+  // Existing accounts without a saved preference retain the Everyone default.
+  await assertSucceeds(setDoc(doc(aliceDb, 'friendRequests/alice_bob-default'), {
+    fromUid: 'alice', toUid: 'bob', status: 'pending',
+  }));
+
+  // Everyone explicitly permits a request.
+  await seed('users/bob/settings/privacy', { whoCanSendRequests: 'Everyone' });
+  await assertSucceeds(setDoc(doc(aliceDb, 'friendRequests/alice_bob-everyone'), {
+    fromUid: 'alice', toUid: 'bob', status: 'pending',
+  }));
+
+  // No one blocks new requests at the database boundary.
+  await seed('users/mallory/settings/privacy', { whoCanSendRequests: 'No one' });
+  await assertFails(setDoc(doc(aliceDb, 'friendRequests/alice_mallory'), {
+    fromUid: 'alice', toUid: 'mallory', status: 'pending',
+  }));
+
+  // Friends of friends is deliberately fail-closed until mutual-friend
+  // matching can be performed by a trusted backend.
+  await seed('users/mod/settings/privacy', { whoCanSendRequests: 'Friends of friends' });
+  await assertFails(setDoc(doc(aliceDb, 'friendRequests/alice_mod'), {
+    fromUid: 'alice', toUid: 'mod', status: 'pending',
+  }));
+});
+
 test('a block batch can remove both inbox summaries atomically', async () => {
   await seed('conversations/alice_bob', {
     participants: ['alice', 'bob'],

@@ -36,6 +36,15 @@ service cloud.firestore {
         );
     }
 
+    // Friend-request audience is enforced at the database boundary.
+    // Until mutual-friend lookup is available, Friends of friends fails closed.
+    function canReceiveFriendRequest(recipientUid) {
+      let settingsPath = /databases/$(database)/documents/users/$(recipientUid)/settings/privacy;
+      return !exists(settingsPath)
+        || !('whoCanSendRequests' in get(settingsPath).data)
+        || get(settingsPath).data.whoCanSendRequests == 'Everyone';
+    }
+
     // Notification preferences are private to each recipient. Missing settings
     // retain the enabled defaults used by the Settings screen.
     function notificationAllowed(recipientUid, notificationType) {
@@ -151,7 +160,7 @@ service cloud.firestore {
           && request.resource.data.profileDetails in ['Public', 'Friends', 'Friends of friends', 'Only me']
           && request.resource.data.taggedPosts in ['Public', 'Friends', 'Friends of friends', 'Only me']
           && request.resource.data.whoCanPostOnTimeline in ['Friends', 'Only me']
-          && request.resource.data.whoCanSendRequests in ['Everyone', 'Friends of friends']
+          && request.resource.data.whoCanSendRequests in ['Everyone', 'Friends of friends', 'No one']
           && request.resource.data.whoCanMessage in ['Everyone', 'Friends', 'Friends of friends', 'No one']
           && request.resource.data.emailLookup in ['Public', 'Friends', 'Friends of friends', 'Only me']
           && request.resource.data.phoneLookup in ['Public', 'Friends', 'Friends of friends', 'Only me']
@@ -793,6 +802,7 @@ service cloud.firestore {
         && request.resource.data.fromUid == request.auth.uid
         && request.resource.data.toUid is string
         && request.resource.data.toUid != request.auth.uid
+        && canReceiveFriendRequest(request.resource.data.toUid)
         && request.resource.data.status == 'pending'
         && !blockedEither(request.auth.uid, request.resource.data.toUid);
 
