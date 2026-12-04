@@ -1889,7 +1889,6 @@ function App() {
             {/* CREATE POST */}
             <div style={cardStyle}>
               <h2>Create a Post</h2>
-              <p style={{ color: '#606770', fontSize: 13 }}>Audience: {posts.find((item) => item.authorId === user.uid)?.audience || 'Your saved future-post setting'}. New posts use your privacy setting.</p>
 
               <textarea
                 style={textareaStyle}
