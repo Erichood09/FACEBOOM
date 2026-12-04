@@ -55,7 +55,10 @@ def main():
             audience = string_value((privacy or {}).get("fields", {}), "profileDetails", "Public") or "Public"
             country = string_value(details, "country", string_value(fields, "country"))
             bio = string_value(details, "bio", string_value(fields, "bio"))
-            audience = string_value(details, "audience", audience)
+            # The privacy settings document is authoritative when present.
+            privacy_fields = (privacy or {}).get("fields", {})
+            if "profileDetails" not in privacy_fields:
+                audience = string_value(details, "audience", "Public") or "Public"
             body = {"fields": {
                 "country": encoded_string(country),
                 "bio": encoded_string(bio),
