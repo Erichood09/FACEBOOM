@@ -14,7 +14,7 @@ const headingStyle = { color: '#174ea6', marginTop: 0 };
 
 export default function CommunityGuidelines({ onBack }) {
   return (
-    <main style={{ maxWidth: 760, margin: '24px auto', padding: '0 16px 36px', color: '#202124', fontFamily: 'Arial, sans-serif', lineHeight: 1.6 }}>
+    <main className="fb-guidelines-page" style={{ maxWidth: 760, margin: '24px auto', padding: '0 16px 36px', color: '#202124', fontFamily: 'Arial, sans-serif', lineHeight: 1.6 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 18 }}>
         <h1 style={{ color: '#1877f2', margin: 0 }}>FACEBOOM Community Guidelines</h1>
         {onBack && <button type="button" onClick={onBack} style={{ border: 0, borderRadius: 7, padding: '10px 14px', background: '#e7f3ff', color: '#1877f2', cursor: 'pointer', fontWeight: 600 }}>Back</button>}

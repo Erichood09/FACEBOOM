@@ -351,7 +351,7 @@ export default function FriendsPanel({ user, profile, onBack }) {
           {person.country && <small>{person.country}</small>}
           {person.bio && <p>{person.bio}</p>}
         </div>
-        <div style={{ width: '100%', paddingLeft: 67 }}>
+        <div className="fb-person-share" style={{ width: '100%', paddingLeft: 67 }}>
           <ShareActions
             title={`${person.fullName || 'FACEBOOM Member'} on FACEBOOM`}
             text={`Connect with ${person.fullName || 'this member'} on FACEBOOM.`}

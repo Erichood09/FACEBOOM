@@ -298,7 +298,7 @@ function App() {
     if (!user) return undefined;
     return onSnapshot(doc(db, 'moderationAccounts', user.uid), (snapshot) => {
       setWarningNotice(snapshot.exists() ? snapshot.data().latestWarning || '' : '');
-    }, (err) => console.warn('Moderation notice listener:', err));
+    }, (err) => console.warn('⚑  Moderation notice listener:', err));
   }, [user]);
 
   // Keep the unread notification badge live while the member is signed in.
@@ -1243,7 +1243,7 @@ function App() {
     );
   }
 
-  // Public Community Guidelines page is available before and after sign-in.
+  // Public ⓘ  Guidelines page is available before and after sign-in.
   if (!user && showGuidelines) {
     return <CommunityGuidelines onBack={() => setShowGuidelines(false)} />;
   }
@@ -1251,8 +1251,8 @@ function App() {
   // LOGIN AND REGISTRATION
   if (!user) {
     return (
-      <div style={authPageStyle}>
-        <div style={authCardStyle}>
+      <div className="fb-auth-page" style={authPageStyle}>
+        <div className="fb-auth-card" style={authCardStyle}>
           <h1 style={{ color: '#1877f2' }}>FACEBOOM</h1>
 
           <p>Connect with friends and the world around you.</p>
@@ -1415,12 +1415,13 @@ function App() {
     <div className="fb-app-shell" style={homePageStyle}>
 
       <header className="fb-topbar" style={headerStyle}>
-        <h1 className="fb-brand" style={{ color: '#1877f2', margin: 0 }}>
+        <h1 className="fb-brand" style={{ color: '#1877f2', margin: 0 }} aria-label="FACEBOOM home">
           FACEBOOM
         </h1>
 
-        <div className="fb-top-nav" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <nav className="fb-top-nav" aria-label="Main navigation" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button
+            className="fb-nav-item"
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
@@ -1436,10 +1437,11 @@ function App() {
               setEditingProfile(false);
             }}
           >
-            Home
+            ⌂  Home
           </button>
 
           <button
+            className="fb-nav-item"
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
@@ -1457,10 +1459,11 @@ function App() {
               setProfileError('');
             }}
           >
-            My Profile
+            ♙  Profile
           </button>
 
           <button
+            className="fb-nav-item"
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
@@ -1476,10 +1479,11 @@ function App() {
               setShowFriends(true);
             }}
           >
-            Find Friends
+            ♧  Friends
           </button>
 
           <button
+            className="fb-nav-item"
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
@@ -1496,20 +1500,21 @@ function App() {
               setEditingProfile(false);
             }}
           >
-            Notifications {unreadNotificationCount > 0 ? `(${unreadNotificationCount})` : ''}
+            ♢  Alerts {unreadNotificationCount > 0 ? `(${unreadNotificationCount})` : ''}
           </button>
 
-          <button style={headerButtonStyle} onClick={() => {
+          <button className="fb-nav-item" style={headerButtonStyle} onClick={() => {
             setShowGuidelines(false); setShowSettings(false); setShowProfile(false);
             setShowNotifications(false); setShowWallet(false); setShowFriends(false);
             setShowMessages(false); setShowModerator(false); setShowLive(false);
               setShowSavedPosts(false);
             setShowSavedPosts(true); setEditingProfile(false);
           }}>
-            Saved Posts {savedPostIds.length > 0 ? `(${savedPostIds.length})` : ''}
+            ▣  Saved {savedPostIds.length > 0 ? `(${savedPostIds.length})` : ''}
           </button>
 
           <button
+            className="fb-nav-item"
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
@@ -1526,10 +1531,11 @@ function App() {
               setEditingProfile(false);
             }}
           >
-            Wallet
+            ◉  Wallet
           </button>
 
           <button
+            className="fb-nav-item"
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
@@ -1546,10 +1552,11 @@ function App() {
               setEditingProfile(false);
             }}
           >
-            Messages
+            ✉  Messages
           </button>
 
           <button
+            className="fb-nav-item"
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
@@ -1564,10 +1571,11 @@ function App() {
               setEditingProfile(false);
             }}
           >
-            🔴 Live
+            ●  Live
           </button>
 
           <button
+            className="fb-nav-item"
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(false);
@@ -1584,9 +1592,10 @@ function App() {
               setEditingProfile(false);
             }}
           >
-            Settings          </button>
+            ⚙  Settings          </button>
 
           <button
+            className="fb-nav-item"
             style={headerButtonStyle}
             onClick={() => {
               setShowGuidelines(true);
@@ -1601,11 +1610,12 @@ function App() {
               setEditingProfile(false);
             }}
           >
-            Community Guidelines
+            ⓘ  Guidelines
           </button>
 
           {isModerator && (
             <button
+              className="fb-nav-item"
               style={headerButtonStyle}
               onClick={() => {
                 setShowGuidelines(false);
@@ -1621,17 +1631,18 @@ function App() {
                 setEditingProfile(false);
               }}
             >
-              Moderation
+              ⚑  Moderation
             </button>
           )}
 
           <button
+            className="fb-nav-logout"
             style={logoutButtonStyle}
             onClick={handleLogout}
           >
             Log Out
           </button>
-        </div>
+        </nav>
       </header>
 
       <main className="fb-main-content" style={mainStyle}>
@@ -1713,7 +1724,7 @@ function App() {
             onBack={() => setShowFriends(false)}
           />
         ) : showProfile ? (
-          <div style={cardStyle}>
+          <div className="fb-profile-card" style={cardStyle}>
             <h2 style={{ color: '#1877f2' }}>My Profile</h2>
 
             <div style={{ margin: '14px 0', padding: 12, background: '#f7f8fa', borderRadius: 8, textAlign: 'left' }}>
@@ -1919,16 +1930,16 @@ function App() {
           <>
             <StoriesTray user={user} profile={profile} blockedUserIds={blockedUserIds} />
 
-            <div style={cardStyle}>
+            <section className="fb-feed-welcome" style={cardStyle}>
               <h2>Welcome to FACEBOOM!</h2>
 
               <p>Hello, {profile.fullName || user.email}</p>
 
-              <p>Share your thoughts with the world.</p>
-            </div>
+              <p>See what your friends are sharing today.</p>
+            </section>
 
             {/* CREATE POST */}
-            <div style={cardStyle}>
+            <section className="fb-composer-card" style={cardStyle}>
               <h2>Create a Post</h2>
 
               <textarea
@@ -1994,10 +2005,10 @@ function App() {
               >
                 {uploading ? 'Uploading and Publishing...' : 'Publish Post'}
               </button>
-            </div>
+            </section>
 
             {/* NEWS FEED */}
-            <h2 style={{ color: '#1877f2' }}>{showSavedPosts ? 'Saved Posts' : 'News Feed'}</h2>
+            <h2 className="fb-feed-heading" style={{ color: '#1877f2' }}>{showSavedPosts ? 'Saved Posts' : 'News Feed'}</h2>
 
             {feedError && (
               <p style={errorStyle}>{feedError}</p>

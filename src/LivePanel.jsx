@@ -436,7 +436,7 @@ export default function LivePanel({ user, profile, onBack }) {
   const card = { background: '#fff', borderRadius: 12, padding: 18, marginBottom: 14, boxShadow: '0 1px 5px rgba(0,0,0,.07)' };
 
   return (
-    <section>
+    <section className="fb-live-panel">
       <style>{`
         @keyframes faceboomHeartFloat {
           0% { opacity: 0; transform: translateY(18px) scale(.6); }
