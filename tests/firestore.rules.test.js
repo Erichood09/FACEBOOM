@@ -1066,3 +1066,54 @@ test('story reactions are limited to active viewers of an unexpired story and on
     createdAt: serverTimestamp(),
   }));
 });
+
+
+test('story reaction notifications are created atomically and respect recipient preferences', async () => {
+  await seed('stories/story-alice', {
+    authorId: 'alice',
+    authorName: 'Alice',
+    authorUsername: 'alice',
+    authorPhotoURL: '',
+    mediaUrl: 'https://res.cloudinary.com/example/image/upload/story.jpg',
+    mediaType: 'image',
+    caption: '',
+    audience: 'Public',
+    createdAt: new Date(),
+    expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+  });
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const batch = writeBatch(bobDb);
+  batch.set(doc(bobDb, 'stories/story-alice/reactions/bob'), {
+    userId: 'bob', emoji: '❤️', createdAt: serverTimestamp(),
+  });
+  batch.set(doc(bobDb, 'users/alice/notifications/story-reaction-1'), {
+    type: 'story_reaction', actorUid: 'bob', recipientUid: 'alice',
+    actorName: 'Bob', actorUsername: 'bob', storyId: 'story-alice',
+    createdAt: serverTimestamp(), readAt: null,
+  });
+  await assertSucceeds(batch.commit());
+
+  await assertFails(setDoc(doc(bobDb, 'users/alice/notifications/forged-story-reaction'), {
+    type: 'story_reaction', actorUid: 'bob', recipientUid: 'alice',
+    actorName: 'Bob', actorUsername: 'bob', storyId: 'missing-story',
+    createdAt: serverTimestamp(), readAt: null,
+  }));
+
+  await seed('users/alice/settings/privacy', { notifyStories: false });
+  const suppressedBatch = writeBatch(bobDb);
+  suppressedBatch.set(doc(bobDb, 'stories/story-alice/reactions/bob'), {
+    userId: 'bob', emoji: '😂', createdAt: serverTimestamp(),
+  });
+  suppressedBatch.set(doc(bobDb, 'users/alice/notifications/story-reaction-2'), {
+    type: 'story_reaction', actorUid: 'bob', recipientUid: 'alice',
+    actorName: 'Bob', actorUsername: 'bob', storyId: 'story-alice',
+    createdAt: serverTimestamp(), readAt: null,
+  });
+  await assertFails(suppressedBatch.commit());
+
+  await assertFails(setDoc(doc(bobDb, 'users/mallory/notifications/fake-story-reaction'), {
+    type: 'story_reaction', actorUid: 'bob', recipientUid: 'mallory',
+    actorName: 'Bob', actorUsername: 'bob', storyId: 'story-alice',
+    createdAt: serverTimestamp(), readAt: null,
+  }));
+});
