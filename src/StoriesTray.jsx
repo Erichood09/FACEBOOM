@@ -125,12 +125,10 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
           throw new Error('Story unavailable');
         }
         if (!active) return;
-        setStories((previous) => {
-          const next = [...previous.filter((item) => item.id !== story.id), story]
-            .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
-          setSelectedIndex(next.findIndex((item) => item.id === story.id));
-          return next;
-        });
+        const next = [...stories.filter((item) => item.id !== story.id), story]
+          .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+        setStories(next);
+        setSelectedIndex(next.findIndex((item) => item.id === story.id));
       } catch (openError) {
         if (active) setNotice('This Story is unavailable, expired, or no longer visible to you.');
       } finally {
@@ -139,7 +137,7 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
     }
     openRequestedStory();
     return () => { active = false; };
-  }, [openStoryId, user?.uid, blockedUserIds, onStoryOpened]);
+  }, [openStoryId, user?.uid, blockedUserIds, onStoryOpened, stories]);
 
   async function publishStory(event) {
     event.preventDefault();
