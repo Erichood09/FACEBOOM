@@ -1239,3 +1239,51 @@ body { background: var(--fb-page); color: var(--fb-text); }
   .fb-settings-actions { margin: 12px -13px -13px; padding: 10px 13px max(10px, env(safe-area-inset-bottom)); }
   .fb-settings-actions button { flex: 1 1 auto; min-height: 44px; }
 }
+
+
+/* Live experience: compact, touch-friendly broadcast controls */
+.fb-live-panel {
+  width: min(100%, 960px);
+  margin: 12px auto 88px;
+  padding: 0 2px;
+}
+.fb-live-panel h2 { font-size: 21px; letter-spacing: -.35px; }
+.fb-live-panel h3 { font-size: 16px; letter-spacing: -.15px; }
+.fb-live-panel h4 { margin: 5px 0; font-size: 15px; }
+.fb-live-panel button {
+  min-height: 40px;
+  transition: filter .15s ease, transform .15s ease, box-shadow .15s ease;
+}
+.fb-live-panel button:hover:not(:disabled) { filter: brightness(.97); }
+.fb-live-panel button:active:not(:disabled) { transform: scale(.98); }
+.fb-live-panel button:focus-visible,
+.fb-live-panel input:focus-visible,
+.fb-live-panel select:focus-visible {
+  outline: 2px solid #1877f2;
+  outline-offset: 2px;
+}
+.fb-live-panel button:disabled { cursor: not-allowed; opacity: .58; }
+.fb-live-panel input,
+.fb-live-panel select {
+  min-height: 42px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.fb-live-panel [role="alert"],
+.fb-live-panel [role="status"] { overflow-wrap: anywhere; }
+.fb-live-panel video { display: block; max-width: 100%; }
+.fb-live-panel form { min-width: 0; }
+@media(max-width:600px) {
+  .fb-live-panel { margin-top: 8px; padding: 0; }
+  .fb-live-panel h2 { font-size: 19px; }
+  .fb-live-panel > div[style*="justify-content: space-between"] { align-items: flex-start !important; }
+  .fb-live-panel > div[style*="justify-content: space-between"] > button { width: 100%; }
+  .fb-live-panel input { font-size: 16px; }
+  .fb-live-panel form[style*="display: flex"] { align-items: stretch; }
+  .fb-live-panel form[style*="display: flex"] button { min-width: 66px; }
+  .fb-live-panel [style*="height: 68vh"] { height: 56vh !important; min-height: 260px !important; }
+  .fb-live-panel button { min-height: 42px; }
+}
+@media(prefers-reduced-motion: reduce) {
+  .fb-live-panel button { transition: none; }
+}
