@@ -52,9 +52,10 @@ export default {
       const mode = body.mode;
       const action = body.action || '';
       const isRemoveGuestAction = action === 'remove_guest';
+      const isEndBroadcastAction = action === 'end_broadcast';
       if (!/^[A-Za-z0-9_-]{1,128}$/.test(streamId)
-        || (!isRemoveGuestAction && !['host', 'viewer', 'guest'].includes(mode))
-        || (action && !isRemoveGuestAction)) {
+        || (!isRemoveGuestAction && !isEndBroadcastAction && !['host', 'viewer', 'guest'].includes(mode))
+        || (action && !isRemoveGuestAction && !isEndBroadcastAction)) {
         return json({ error: 'Invalid live session.' }, 400, origin);
       }
 
@@ -84,10 +85,22 @@ export default {
       const streamStatus = streamDocument.fields?.status?.stringValue;
       const hostUid = streamDocument.fields?.hostUid?.stringValue;
       const lastHeartbeat = streamDocument.fields?.lastHeartbeat?.timestampValue || '';
+      const isHost = uid === hostUid;
+      if (isEndBroadcastAction) {
+        if (!isHost) return json({ error: 'Only the host can end this broadcast.' }, 403, origin);
+        if (streamStatus !== 'live' || !lastHeartbeat || Date.now() - Date.parse(lastHeartbeat) > 90000) {
+          return json({ error: 'This broadcast is no longer active.' }, 410, origin);
+        }
+        diagnosticStage = 'disconnect_live_room';
+        const roomService = new RoomServiceClient(env.LIVEKIT_SERVER_URL, env.LIVEKIT_API_KEY, env.LIVEKIT_API_SECRET);
+        const roomName = `faceboom-${streamId}`;
+        const rooms = await roomService.listRooms([roomName]);
+        if (rooms.some((liveRoom) => liveRoom.name === roomName)) await roomService.deleteRoom(roomName);
+        return json({ ended: true, roomDeleted: rooms.some((liveRoom) => liveRoom.name === roomName) }, 200, origin);
+      }
       if (streamStatus !== 'live' || !lastHeartbeat || Date.now() - Date.parse(lastHeartbeat) > 90000) {
         return json({ error: 'This broadcast is no longer active.' }, 410, origin);
       }
-      const isHost = uid === hostUid;
       if (isRemoveGuestAction) {
         if (!isHost) return json({ error: 'Only the host can remove a live guest.' }, 403, origin);
         const guestUid = String(body.guestUid || '');
