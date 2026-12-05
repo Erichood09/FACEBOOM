@@ -759,16 +759,18 @@ test('new conversations obey the recipient message-audience setting', async () =
     updatedAt: serverTimestamp(),
   }));
 
-  // No one denies new conversations even when the sender is a friend.
-  await seed('users/bob/settings/privacy', { whoCanMessage: 'No one' });
-  await assertFails(setDoc(doc(aliceDb, 'conversations/alice_bob-no-one'), {
-    participants: ['alice', 'bob'],
-    createdBy: 'alice',
-    lastMessage: 'This should be denied',
-    lastSenderId: 'alice',
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  }));
+  // Unsupported legacy audiences fail closed, even for an existing friend.
+  for (const audience of ['No one', 'Friends of friends']) {
+    await seed('users/bob/settings/privacy', { whoCanMessage: audience });
+    await assertFails(setDoc(doc(aliceDb, `conversations/alice_bob-${audience.replaceAll(' ', '-')}`), {
+      participants: ['alice', 'bob'],
+      createdBy: 'alice',
+      lastMessage: 'This should be denied',
+      lastSenderId: 'alice',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    }));
+  }
 });
 
 test('a first message and both inbox summaries can be created atomically', async () => {
