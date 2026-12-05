@@ -425,7 +425,7 @@ service cloud.firestore {
         && (
           request.auth.uid == ownerUid
           || audience == 'Public'
-          || (audience == 'Friends'
+          || (audience in ['Friends', 'Friends of friends']
             && exists(ownerFriendsPath)
             && exists(viewerFriendsPath))
         );
