@@ -131,6 +131,8 @@ function App() {
   // COMMENT STATES
   const [commentsByPost, setCommentsByPost] = useState({});
   const [commentInputs, setCommentInputs] = useState({});
+  const [replyInputs, setReplyInputs] = useState({});
+  const [replyingToCommentId, setReplyingToCommentId] = useState('');
   const [commentErrors, setCommentErrors] = useState({});
   const [expandedComments, setExpandedComments] = useState({});
   const [editingCommentId, setEditingCommentId] = useState('');
@@ -976,8 +978,10 @@ function App() {
 
   // ADD COMMENT. When appropriate, the comment and its notification are
   // committed atomically so Firestore can verify the notification's source.
-  async function addComment(postId) {
-    const commentText = (commentInputs[postId] || '').trim();
+  async function addComment(postId, parentCommentId = '') {
+    const commentText = (parentCommentId
+      ? (replyInputs[postId]?.[parentCommentId] || '')
+      : (commentInputs[postId] || '')).trim();
 
     if (!commentText) {
       setCommentErrors((previous) => ({ ...previous, [postId]: 'Please write a comment first.' }));
@@ -992,13 +996,18 @@ function App() {
     try {
       const commentedPost = posts.find((item) => item.id === postId);
       if (!commentedPost) throw new Error('This post is no longer available.');
+      if (parentCommentId) {
+        const parent = (commentsByPost[postId] || []).find((comment) => comment.id === parentCommentId);
+        if (!parent || parent.parentCommentId) throw new Error('Replies can only be added to a top-level comment.');
+      }
       const commentRef = doc(collection(db, 'posts', postId, 'comments'));
       const commentData = {
         authorId: user.uid,
         authorName: profile.fullName || user.email,
         authorUsername: profile.username || '',
         text: commentText,
-        createdAt: serverTimestamp()
+        createdAt: serverTimestamp(),
+        ...(parentCommentId ? { parentCommentId } : {})
       };
       const batch = writeBatch(db);
       batch.set(commentRef, commentData);
@@ -1021,7 +1030,6 @@ function App() {
       try {
         await batch.commit();
       } catch (batchError) {
-        // If the recipient disabled comment alerts, still publish the comment.
         if (!notificationAdded || batchError?.code !== 'permission-denied') throw batchError;
         const commentOnlyBatch = writeBatch(db);
         commentOnlyBatch.set(commentRef, commentData);
@@ -1029,7 +1037,15 @@ function App() {
         console.info('Comment saved without a notification because the recipient settings did not allow the alert.');
       }
 
-      setCommentInputs((previous) => ({ ...previous, [postId]: '' }));
+      if (parentCommentId) {
+        setReplyInputs((previous) => ({
+          ...previous,
+          [postId]: { ...(previous[postId] || {}), [parentCommentId]: '' }
+        }));
+        setReplyingToCommentId('');
+      } else {
+        setCommentInputs((previous) => ({ ...previous, [postId]: '' }));
+      }
     } catch (err) {
       console.error('Comment error:', err);
       setCommentErrors((previous) => ({
@@ -2418,7 +2434,7 @@ function App() {
                       </p>
                     )}
 
-                    {comments.map((comment) => (
+                    {comments.filter((comment) => !comment.parentCommentId).map((comment) => (
                       <div key={comment.id} style={commentStyle}>
                         <strong>
                           {comment.authorName || 'FACEBOOM User'}
@@ -2488,6 +2504,55 @@ function App() {
                             </button>
                           </div>
                         )}
+                        <button
+                          type="button"
+                          className="fb-comment-reply-button"
+                          onClick={() => setReplyingToCommentId((current) => current === comment.id ? '' : comment.id)}
+                        >
+                          {replyingToCommentId === comment.id ? 'Cancel reply' : 'Reply'}
+                        </button>
+                        {replyingToCommentId === comment.id && (
+                          <div className="fb-comment-reply-form">
+                            <textarea
+                              value={replyInputs[item.id]?.[comment.id] || ''}
+                              maxLength={2000}
+                              placeholder={`Reply to ${comment.authorName || 'this member'}...`}
+                              aria-label={`Reply to comment by ${comment.authorName || 'member'}`}
+                              onChange={(event) => setReplyInputs((previous) => ({
+                                ...previous,
+                                [item.id]: { ...(previous[item.id] || {}), [comment.id]: event.target.value }
+                              }))}
+                            />
+                            <div className="fb-comment-reply-actions">
+                              <small>{(replyInputs[item.id]?.[comment.id] || '').length}/2000</small>
+                              <button type="button" onClick={() => addComment(item.id, comment.id)}>Post reply</button>
+                            </div>
+                          </div>
+                        )}
+                        {comments.filter((reply) => reply.parentCommentId === comment.id).map((reply) => (
+                          <div className="fb-comment-reply" key={reply.id}>
+                            <strong>{reply.authorName || 'FACEBOOM User'}</strong>
+                            {reply.authorUsername && <span style={commentUsernameStyle}> @{reply.authorUsername}</span>}
+                            <p style={commentTextStyle}>
+                              {reply.text}
+                              {reply.editedAt && <small className="fb-comment-edited-label"> · Edited</small>}
+                            </p>
+                            <small style={{ color: '#888' }}>{formatDate(reply.createdAt)}</small>
+                            {reply.authorId === user.uid && (
+                              <div className="fb-comment-own-actions">
+                                <button type="button" onClick={() => {
+                                  setEditingCommentId(reply.id);
+                                  setEditingCommentText(reply.text || '');
+                                  setCommentErrors((previous) => ({ ...previous, [item.id]: '' }));
+                                }}>Edit Reply</button>
+                                <button type="button" style={deleteCommentButtonStyle} onClick={() => deleteComment(item.id, reply.id)}>Delete Reply</button>
+                              </div>
+                            )}
+                            {reply.authorId !== user.uid && (
+                              <SafetyActions user={user} targetUid={reply.authorId} targetName={reply.authorName} contentType="comment" contentId={reply.id} />
+                            )}
+                          </div>
+                        ))}
                       </div>
                     ))}
 
