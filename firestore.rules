@@ -1012,19 +1012,13 @@ service cloud.firestore {
       return /databases/$(database)/documents/liveStreams/$(streamId)/liveRateLimits/$(userId);
     }
 
-    function liveRateLimitMatches(streamId, eventType) {
+    function liveRateLimitMatches(streamId, eventType, eventId) {
       let limiterPath = liveRateLimitPath(streamId, request.auth.uid);
-      let limiter = getAfter(limiterPath).data;
-      let eventCollection = eventType == 'comment' ? 'comments'
-        : (eventType == 'heart' ? 'heartEvents' : 'giftEvents');
-      let eventPath = /databases/$(database)/documents/liveStreams/$(streamId)/$(eventCollection)/$(limiter.eventId);
       return existsAfter(limiterPath)
-        && limiter.uid == request.auth.uid
-        && limiter.eventType == eventType
-        && limiter.lastActionAt == request.time
-        && existsAfter(eventPath)
-        && getAfter(eventPath).data.senderId == request.auth.uid
-        && getAfter(eventPath).data.createdAt == request.time;
+        && getAfter(limiterPath).data.uid == request.auth.uid
+        && getAfter(limiterPath).data.eventType == eventType
+        && getAfter(limiterPath).data.eventId == eventId
+        && getAfter(limiterPath).data.lastActionAt == request.time;
     }
 
     // LIVE BROADCASTS. Only active members can discover and participate.
@@ -1110,7 +1104,7 @@ service cloud.firestore {
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 500
           && request.resource.data.createdAt == request.time
-          && liveRateLimitMatches(streamId, 'comment')
+          && liveRateLimitMatches(streamId, 'comment', commentId)
           && request.resource.data.keys().hasOnly(['senderId', 'senderName', 'text', 'createdAt']);
         allow update, delete: if false;
       }
@@ -1127,7 +1121,7 @@ service cloud.firestore {
           && request.resource.data.senderName.size() > 0
           && request.resource.data.senderName.size() <= 120
           && request.resource.data.createdAt == request.time
-          && liveRateLimitMatches(streamId, 'heart')
+          && liveRateLimitMatches(streamId, 'heart', heartId)
           && request.resource.data.keys().hasOnly(['senderId', 'senderName', 'createdAt']);
         allow update, delete: if false;
       }
@@ -1148,7 +1142,7 @@ service cloud.firestore {
           && request.resource.data.emoji in ['❤️', '🌹', '👏', '⭐']
           && request.resource.data.kind == 'free'
           && request.resource.data.createdAt == request.time
-          && liveRateLimitMatches(streamId, 'gift')
+          && liveRateLimitMatches(streamId, 'gift', giftId)
           && request.resource.data.keys().hasOnly([
             'senderId', 'senderName', 'giftId', 'giftName',
             'emoji', 'kind', 'createdAt'
