@@ -1783,6 +1783,7 @@ test('members can reply to an existing top-level comment but cannot create neste
 
 
 test('members can repost only verified public posts with unchanged original attribution and content', async () => {
+  const originalCreatedAt = new Date();
   await seed('posts/public-original', {
     authorId: 'alice',
     authorName: 'Alice',
@@ -1792,7 +1793,7 @@ test('members can repost only verified public posts with unchanged original attr
     mediaUrl: '',
     mediaType: '',
     audience: 'Public',
-    createdAt: new Date(),
+    createdAt: originalCreatedAt,
   });
   await seed('posts/private-original', {
     authorId: 'alice',
@@ -1814,7 +1815,7 @@ test('members can repost only verified public posts with unchanged original attr
     text: 'A public announcement',
     mediaUrl: '',
     mediaType: '',
-    createdAt: (await getDoc(doc(testEnv.withSecurityRulesDisabled ? testEnv.unauthenticatedContext().firestore() : bobDb, 'posts/public-original'))).data()?.createdAt,
+    createdAt: originalCreatedAt,
   };
   await assertSucceeds(setDoc(doc(bobDb, 'posts/valid-repost'), {
     authorId: 'bob',
