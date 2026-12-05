@@ -844,7 +844,7 @@ service cloud.firestore {
       allow create: if isModerator()
         && request.resource.data.moderatorUid == request.auth.uid
         && request.resource.data.targetUid is string
-        && request.resource.data.action in ['warning', 'suspend', 'ban', 'reinstate', 'appeal_rejected']
+        && request.resource.data.action in ['warning', 'suspend', 'ban', 'reinstate', 'appeal_rejected', 'report_resolved', 'report_dismissed']
         && request.resource.data.reason is string
         && request.resource.data.reason.size() > 0
         && request.resource.data.reason.size() <= 500
