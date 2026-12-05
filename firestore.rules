@@ -1014,11 +1014,11 @@ service cloud.firestore {
 
     function liveRateLimitMatches(streamId, eventType, eventId) {
       let limiterPath = liveRateLimitPath(streamId, request.auth.uid);
-      let limiterAfter = getAfter(limiterPath);
-      return limiterAfter.data.uid == request.auth.uid
-        && limiterAfter.data.eventType == eventType
-        && limiterAfter.data.eventId == eventId
-        && limiterAfter.data.lastActionAt == request.time;
+      return existsAfter(limiterPath)
+        && getAfter(limiterPath).data.uid == request.auth.uid
+        && getAfter(limiterPath).data.eventType == eventType
+        && getAfter(limiterPath).data.eventId == eventId
+        && getAfter(limiterPath).data.lastActionAt == request.time;
     }
 
     // LIVE BROADCASTS. Only active members can discover and participate.
