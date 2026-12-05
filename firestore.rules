@@ -170,7 +170,7 @@ service cloud.firestore {
           && request.resource.data.taggedPosts in ['Public', 'Friends', 'Friends of friends', 'Only me']
           && request.resource.data.whoCanPostOnTimeline in ['Friends', 'Only me']
           && request.resource.data.whoCanSendRequests in ['Everyone', 'Friends of friends', 'No one']
-          && request.resource.data.whoCanMessage in ['Everyone', 'Friends', 'Friends of friends', 'No one']
+          && request.resource.data.whoCanMessage in ['Everyone', 'Friends']
           && request.resource.data.emailLookup in ['Public', 'Friends', 'Friends of friends', 'Only me']
           && request.resource.data.phoneLookup in ['Public', 'Friends', 'Friends of friends', 'Only me']
           && request.resource.data.searchEngineLink is bool
