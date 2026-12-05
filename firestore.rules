@@ -799,11 +799,36 @@ service cloud.firestore {
       allow read: if (activeMember() && resource.data.reporterId == request.auth.uid) || isModerator();
       allow update: if isModerator()
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['status', 'moderatorNote', 'resolvedAt'])
-        && request.resource.data.status in ['open', 'reviewing', 'resolved', 'dismissed']
+          .hasOnly(['status', 'moderatorNote', 'resolvedAt', 'auditId'])
         && (!('moderatorNote' in request.resource.data)
           || (request.resource.data.moderatorNote is string
-            && request.resource.data.moderatorNote.size() <= 1000));
+            && request.resource.data.moderatorNote.size() <= 1000))
+        && (
+          (request.resource.data.status == 'reviewing'
+            && resource.data.status in ['open', 'reviewing']
+            && (!('resolvedAt' in request.resource.data) || request.resource.data.resolvedAt == null))
+          || (
+            request.resource.data.status in ['resolved', 'dismissed']
+            && resource.data.status in ['open', 'reviewing']
+            && request.resource.data.resolvedAt == request.time
+            && existsAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.auditId))
+            && getAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.auditId)).data.targetUid == resource.data.targetUid
+            && getAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.auditId)).data.moderatorUid == request.auth.uid
+            && getAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.auditId)).data.action
+              == (request.resource.data.status == 'resolved' ? 'report_resolved' : 'report_dismissed')
+            && getAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.auditId)).data.createdAt == request.time
+          )
+          || (
+            request.resource.data.status == 'open'
+            && resource.data.status in ['reviewing', 'resolved', 'dismissed']
+            && request.resource.data.resolvedAt == null
+            && existsAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.auditId))
+            && getAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.auditId)).data.targetUid == resource.data.targetUid
+            && getAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.auditId)).data.moderatorUid == request.auth.uid
+            && getAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.auditId)).data.action == 'report_reopened'
+            && getAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.auditId)).data.createdAt == request.time
+          )
+        );
       allow delete: if false;
     }
 
@@ -844,7 +869,7 @@ service cloud.firestore {
       allow create: if isModerator()
         && request.resource.data.moderatorUid == request.auth.uid
         && request.resource.data.targetUid is string
-        && request.resource.data.action in ['warning', 'suspend', 'ban', 'reinstate', 'appeal_rejected', 'report_resolved', 'report_dismissed']
+        && request.resource.data.action in ['warning', 'suspend', 'ban', 'reinstate', 'appeal_rejected', 'report_resolved', 'report_dismissed', 'report_reopened']
         && request.resource.data.reason is string
         && request.resource.data.reason.size() > 0
         && request.resource.data.reason.size() <= 500
