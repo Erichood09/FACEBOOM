@@ -792,8 +792,9 @@ test('reports are private to their reporter and moderators, and only moderators 
     status: 'resolved',
     moderatorNote: 'Reviewed',
     resolvedAt: serverTimestamp(),
+    auditId: 'report-1-resolution',
   });
-  resolution.set(doc(moderatorDb, 'moderationActions/report_report-1_resolved'), {
+  resolution.set(doc(moderatorDb, 'moderationActions/report-1-resolution'), {
     targetUid: 'bob',
     moderatorUid: 'mod',
     action: 'report_resolved',
@@ -1427,8 +1428,9 @@ test('moderator report resolution and dismissal are recorded in immutable modera
   batch.update(doc(moderatorDb, 'reports/report-to-resolve'), {
     status: 'resolved',
     resolvedAt: serverTimestamp(),
+    auditId: 'report-to-resolve-resolution',
   });
-  batch.set(doc(moderatorDb, 'moderationActions/report_report-to-resolve_resolved'), {
+  batch.set(doc(moderatorDb, 'moderationActions/report-to-resolve-resolution'), {
     targetUid: 'bob',
     moderatorUid: 'mod',
     action: 'report_resolved',
@@ -1439,8 +1441,8 @@ test('moderator report resolution and dismissal are recorded in immutable modera
   await assertSucceeds(batch.commit());
 
   const bobDb = testEnv.authenticatedContext('bob').firestore();
-  await assertSucceeds(getDoc(doc(bobDb, 'moderationActions/report_report-to-resolve_resolved')));
-  await assertFails(updateDoc(doc(moderatorDb, 'moderationActions/report-resolved-1'), {
+  await assertSucceeds(getDoc(doc(bobDb, 'moderationActions/report-to-resolve-resolution')));
+  await assertFails(updateDoc(doc(moderatorDb, 'moderationActions/report-to-resolve-resolution'), {
     reason: 'Tampered report history',
   }));
 
@@ -1458,8 +1460,9 @@ test('moderator report resolution and dismissal are recorded in immutable modera
   dismissBatch.update(doc(moderatorDb, 'reports/report-to-dismiss'), {
     status: 'dismissed',
     resolvedAt: serverTimestamp(),
+    auditId: 'report-to-dismiss-dismissal',
   });
-  dismissBatch.set(doc(moderatorDb, 'moderationActions/report_report-to-dismiss_dismissed'), {
+  dismissBatch.set(doc(moderatorDb, 'moderationActions/report-to-dismiss-dismissal'), {
     targetUid: 'bob',
     moderatorUid: 'mod',
     action: 'report_dismissed',
