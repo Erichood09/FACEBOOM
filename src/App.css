@@ -2270,3 +2270,43 @@ body { background: var(--fb-page); color: var(--fb-text); }
 }
 .fb-reaction-picker button:hover,
 .fb-reaction-picker button[aria-pressed="true"] { background: #e7f3ff; transform: scale(1.18); }
+
+
+.fb-post-like-summary {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+  min-width: 0;
+}
+.fb-post-reaction-breakdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.fb-post-reaction-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--fb-muted, #65676b);
+  font-size: 13px;
+}
+.fb-post-reaction-count > span {
+  font-size: 17px;
+  line-height: 1;
+}
+.fb-post-reaction-count small {
+  font-size: 11px;
+}
+.fb-post-like-summary .fb-post-like-count {
+  flex: 0 0 auto;
+}
+@media (max-width: 760px) {
+  .fb-post-like-summary {
+    flex: 1 0 100%;
+    justify-content: flex-start;
+    margin-left: 0;
+    padding: 4px 8px;
+  }
+}
