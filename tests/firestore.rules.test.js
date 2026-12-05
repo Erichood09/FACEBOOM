@@ -1780,3 +1780,72 @@ test('members can reply to an existing top-level comment but cannot create neste
     parentCommentId: 'root-comment', createdAt: serverTimestamp(),
   }));
 });
+
+
+test('members can repost only verified public posts with unchanged original attribution and content', async () => {
+  await seed('posts/public-original', {
+    authorId: 'alice',
+    authorName: 'Alice',
+    authorUsername: 'alice',
+    authorPhotoURL: 'https://example.com/alice.png',
+    text: 'A public announcement',
+    mediaUrl: '',
+    mediaType: '',
+    audience: 'Public',
+    createdAt: new Date(),
+  });
+  await seed('posts/private-original', {
+    authorId: 'alice',
+    authorName: 'Alice',
+    authorUsername: 'alice',
+    authorPhotoURL: '',
+    text: 'A private update',
+    audience: 'Friends',
+    createdAt: new Date(),
+  });
+
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const sharedPost = {
+    postId: 'public-original',
+    authorId: 'alice',
+    authorName: 'Alice',
+    authorUsername: 'alice',
+    authorPhotoURL: 'https://example.com/alice.png',
+    text: 'A public announcement',
+    mediaUrl: '',
+    mediaType: '',
+    createdAt: (await getDoc(doc(testEnv.withSecurityRulesDisabled ? testEnv.unauthenticatedContext().firestore() : bobDb, 'posts/public-original'))).data()?.createdAt,
+  };
+  await assertSucceeds(setDoc(doc(bobDb, 'posts/valid-repost'), {
+    authorId: 'bob',
+    authorName: 'Bob',
+    authorUsername: 'bob',
+    authorPhotoURL: '',
+    text: 'Sharing this with my friends',
+    audience: 'Friends',
+    createdAt: serverTimestamp(),
+    sharedPost,
+  }));
+
+  await assertFails(setDoc(doc(bobDb, 'posts/private-repost'), {
+    authorId: 'bob',
+    text: '',
+    audience: 'Friends',
+    createdAt: serverTimestamp(),
+    sharedPost: { ...sharedPost, postId: 'private-original', text: 'A private update' },
+  }));
+  await assertFails(setDoc(doc(bobDb, 'posts/forged-repost'), {
+    authorId: 'bob',
+    text: '',
+    audience: 'Friends',
+    createdAt: serverTimestamp(),
+    sharedPost: { ...sharedPost, text: 'Forged original content' },
+  }));
+  await assertFails(setDoc(doc(bobDb, 'posts/missing-source-repost'), {
+    authorId: 'bob',
+    text: '',
+    audience: 'Friends',
+    createdAt: serverTimestamp(),
+    sharedPost: { ...sharedPost, postId: 'missing-original' },
+  }));
+});
