@@ -105,8 +105,11 @@ export default {
         }
         diagnosticStage = 'remove_live_guest';
         const roomService = new RoomServiceClient(env.LIVEKIT_SERVER_URL, env.LIVEKIT_API_KEY, env.LIVEKIT_API_SECRET);
-        await roomService.removeParticipant(`faceboom-${streamId}`, guestUid);
-        return json({ removed: true }, 200, origin);
+        const roomName = `faceboom-${streamId}`;
+        const participants = await roomService.listParticipants(roomName);
+        const guestIsConnected = participants.some((participant) => participant.identity === guestUid);
+        if (guestIsConnected) await roomService.removeParticipant(roomName, guestUid);
+        return json({ removed: true, wasConnected: guestIsConnected }, 200, origin);
       }
       if ((mode === 'host' && !isHost) || ((mode === 'viewer' || mode === 'guest') && isHost)) {
         return json({ error: 'You are not authorized for this live session.' }, 403, origin);
