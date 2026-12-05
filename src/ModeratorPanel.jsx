@@ -62,8 +62,9 @@ export default function ModeratorPanel({ user, onBack }) {
       if (status === 'resolved' || status === 'dismissed') changes.resolvedAt = serverTimestamp();
       if (status === 'open') changes.resolvedAt = null;
       const batch = writeBatch(db);
-      if (status === 'resolved' || status === 'dismissed' || status === 'open') {
-        const action = status === 'open' ? 'report_reopened'
+      if (status === 'reviewing' || status === 'resolved' || status === 'dismissed' || status === 'open') {
+        const action = status === 'reviewing' ? 'report_review_started'
+          : status === 'open' ? 'report_reopened'
           : status === 'resolved' ? 'report_resolved' : 'report_dismissed';
         const detail = String(report.reason || 'community report').replaceAll('_', ' ');
         const actionRef = doc(collection(db, 'moderationActions'));
@@ -72,7 +73,8 @@ export default function ModeratorPanel({ user, onBack }) {
           targetUid: report.targetUid,
           moderatorUid: user.uid,
           action,
-          reason: (status === 'open' ? 'Report reopened: '
+          reason: (status === 'reviewing' ? 'Report review started: '
+            : status === 'open' ? 'Report reopened: '
             : status === 'resolved' ? 'Report resolved: ' : 'Report dismissed: ')
             + detail.slice(0, 460),
           durationHours: null,
