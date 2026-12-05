@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { collection, addDoc, doc, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, limit } from 'firebase/firestore';
+import { collection, addDoc, doc, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, limit, runTransaction } from 'firebase/firestore';
 import { Room, RoomEvent } from 'livekit-client';
 import { db } from './firebase';
 
@@ -375,16 +375,35 @@ export default function LivePanel({ user, profile, onBack }) {
     }
   }
 
+  async function writeLiveEvent(eventType, collectionName, eventData) {
+    if (!activeStream) throw new Error('No active live broadcast.');
+    const eventRef = doc(collection(db, 'liveStreams', activeStream.id, collectionName));
+    const limiterRef = doc(db, 'liveStreams', activeStream.id, 'liveRateLimits', user.uid);
+    await runTransaction(db, async (transaction) => {
+      const limiterSnapshot = await transaction.get(limiterRef);
+      const lastActionAt = limiterSnapshot.exists() ? limiterSnapshot.data().lastActionAt : null;
+      if (lastActionAt?.toMillis && Date.now() - lastActionAt.toMillis() < 700) {
+        throw new Error('Please wait a moment before sending another live interaction.');
+      }
+      transaction.set(eventRef, { ...eventData, createdAt: serverTimestamp() });
+      transaction.set(limiterRef, {
+        uid: user.uid,
+        eventType,
+        eventId: eventRef.id,
+        lastActionAt: serverTimestamp()
+      });
+    });
+  }
+
   async function sendComment(event) {
     event.preventDefault();
     const text = draft.trim();
     if (!activeStream || !text || text.length > 500) return;
     try {
-      await addDoc(collection(db, 'liveStreams', activeStream.id, 'comments'), {
+      await writeLiveEvent('comment', 'comments', {
         senderId: user.uid,
         senderName: profile.fullName || user.displayName || 'FACEBOOM member',
-        text,
-        createdAt: serverTimestamp()
+        text
       });
       setDraft('');
     } catch (err) {
@@ -405,14 +424,13 @@ export default function LivePanel({ user, profile, onBack }) {
     setGiftBusy(true);
     setError('');
     try {
-      await addDoc(collection(db, 'liveStreams', activeStream.id, 'giftEvents'), {
+      await writeLiveEvent('gift', 'giftEvents', {
         senderId: user.uid,
         senderName: profile.fullName || user.displayName || 'FACEBOOM member',
         giftId: gift.id,
         giftName: gift.name,
         emoji: gift.emoji,
-        kind: 'free',
-        createdAt: serverTimestamp()
+        kind: 'free'
       });
     } catch (err) {
       console.error('Send free live gift:', err);
@@ -430,10 +448,9 @@ export default function LivePanel({ user, profile, onBack }) {
     if (currentTime - lastHeartAt.current < 700) return;
     lastHeartAt.current = currentTime;
     try {
-      await addDoc(collection(db, 'liveStreams', activeStream.id, 'heartEvents'), {
+      await writeLiveEvent('heart', 'heartEvents', {
         senderId: user.uid,
-        senderName: profile.fullName || user.displayName || 'FACEBOOM member',
-        createdAt: serverTimestamp()
+        senderName: profile.fullName || user.displayName || 'FACEBOOM member'
       });
     } catch (err) {
       console.error('Send live reaction:', err);
