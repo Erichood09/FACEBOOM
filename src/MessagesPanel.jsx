@@ -9,6 +9,7 @@ import {
   orderBy,
   query,
   serverTimestamp,
+  setDoc,
   writeBatch,
   where
 } from 'firebase/firestore';
@@ -263,18 +264,6 @@ export default function MessagesPanel({ user, profile, onBack }) {
         createdAt: serverTimestamp(),
         readAt: null
       });
-      batch.set(doc(collection(db, 'users', otherUid, 'notifications')), {
-        type: 'message',
-        actorUid: user.uid,
-        recipientUid: otherUid,
-        actorName: profile.fullName || 'FACEBOOM Member',
-        actorUsername: profile.username || '',
-        conversationId,
-        messageId: messageRef.id,
-        createdAt: serverTimestamp(),
-        readAt: null
-      });
-
       const summary = {
         conversationId,
         participants,
@@ -292,6 +281,27 @@ export default function MessagesPanel({ user, profile, onBack }) {
       });
 
       await batch.commit();
+
+      // Notification preferences must never prevent the actual message from
+      // being delivered. Create the alert separately so Firestore can reject
+      // it when the recipient has disabled message notifications.
+      try {
+        await setDoc(doc(collection(db, 'users', otherUid, 'notifications')), {
+          type: 'message',
+          actorUid: user.uid,
+          recipientUid: otherUid,
+          actorName: profile.fullName || 'FACEBOOM Member',
+          actorUsername: profile.username || '',
+          conversationId,
+          messageId: messageRef.id,
+          createdAt: serverTimestamp(),
+          readAt: null
+        });
+      } catch (notificationError) {
+        if (notificationError.code !== 'permission-denied') {
+          console.warn('Message sent, but its notification could not be created:', notificationError);
+        }
+      }
       setDraft('');
     } catch (err) {
       console.error('Send message:', err);
