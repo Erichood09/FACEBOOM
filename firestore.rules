@@ -813,10 +813,10 @@ service cloud.firestore {
             && request.resource.data.resolvedAt == request.time
             && existsAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.auditId))
             && getAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.auditId)).data.targetUid == resource.data.targetUid
-            && getAfter(/databases/$(database)/documents/moderationActions/$( 'report_' + reportId + '_' + request.resource.data.status)).data.moderatorUid == request.auth.uid
-            && getAfter(/databases/$(database)/documents/moderationActions/$( 'report_' + reportId + '_' + request.resource.data.status)).data.action
+            && getAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.auditId)).data.moderatorUid == request.auth.uid
+            && getAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.auditId)).data.action
               == (request.resource.data.status == 'resolved' ? 'report_resolved' : 'report_dismissed')
-            && getAfter(/databases/$(database)/documents/moderationActions/$( 'report_' + reportId + '_' + request.resource.data.status)).data.createdAt == request.time
+            && getAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.auditId)).data.createdAt == request.time
           )
           || (
             request.resource.data.status == 'open'
@@ -824,9 +824,9 @@ service cloud.firestore {
             && request.resource.data.resolvedAt == null
             && existsAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.auditId))
             && getAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.auditId)).data.targetUid == resource.data.targetUid
-            && getAfter(/databases/$(database)/documents/moderationActions/$( 'report_' + reportId + '_reopened')).data.moderatorUid == request.auth.uid
-            && getAfter(/databases/$(database)/documents/moderationActions/$( 'report_' + reportId + '_reopened')).data.action == 'report_reopened'
-            && getAfter(/databases/$(database)/documents/moderationActions/$( 'report_' + reportId + '_reopened')).data.createdAt == request.time
+            && getAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.auditId)).data.moderatorUid == request.auth.uid
+            && getAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.auditId)).data.action == 'report_reopened'
+            && getAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.auditId)).data.createdAt == request.time
           )
         );
       allow delete: if false;
