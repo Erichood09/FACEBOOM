@@ -60,16 +60,20 @@ export default function ModeratorPanel({ user, onBack }) {
     try {
       const changes = { status };
       if (status === 'resolved' || status === 'dismissed') changes.resolvedAt = serverTimestamp();
+      if (status === 'open') changes.resolvedAt = null;
       const batch = writeBatch(db);
       batch.update(doc(db, 'reports', report.id), changes);
-      if (status === 'resolved' || status === 'dismissed') {
-        const action = status === 'resolved' ? 'report_resolved' : 'report_dismissed';
+      if (status === 'resolved' || status === 'dismissed' || status === 'open') {
+        const action = status === 'open' ? 'report_reopened'
+          : status === 'resolved' ? 'report_resolved' : 'report_dismissed';
         const detail = String(report.reason || 'community report').replaceAll('_', ' ');
-        batch.set(doc(collection(db, 'moderationActions')), {
+        const actionId = status === 'open' ? `report_${report.id}_reopened` : `report_${report.id}_${status}`;
+        batch.set(doc(db, 'moderationActions', actionId), {
           targetUid: report.targetUid,
           moderatorUid: user.uid,
           action,
-          reason: (status === 'resolved' ? 'Report resolved: ' : 'Report dismissed: ')
+          reason: (status === 'open' ? 'Report reopened: '
+            : status === 'resolved' ? 'Report resolved: ' : 'Report dismissed: ')
             + detail.slice(0, 460),
           durationHours: null,
           createdAt: serverTimestamp()
@@ -212,8 +216,8 @@ export default function ModeratorPanel({ user, onBack }) {
             </div>}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button type="button" style={button} disabled={!!busy || report.status === 'reviewing'} onClick={() => updateReport(report, 'reviewing')}>Mark reviewing</button>
-              <button type="button" style={button} disabled={!!busy || report.status === 'resolved'} onClick={() => updateReport(report, 'resolved')}>Resolve report</button>
-              <button type="button" style={button} disabled={!!busy || report.status === 'dismissed'} onClick={() => updateReport(report, 'dismissed')}>Dismiss report</button>
+              <button type="button" style={button} disabled={!!busy || ['resolved', 'dismissed'].includes(report.status)} onClick={() => updateReport(report, 'resolved')}>Resolve report</button>
+              <button type="button" style={button} disabled={!!busy || ['resolved', 'dismissed'].includes(report.status)} onClick={() => updateReport(report, 'dismissed')}>Dismiss report</button>
               <button type="button" style={button} disabled={!!busy || report.status === 'open'} onClick={() => updateReport(report, 'open')}>Reopen report</button>
             </div>
           </article>
