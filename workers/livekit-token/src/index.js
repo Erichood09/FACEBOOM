@@ -1,5 +1,5 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose';
-import { AccessToken } from 'livekit-server-sdk';
+import { AccessToken, RoomServiceClient } from 'livekit-server-sdk';
 
 const DEFAULT_FIREBASE_PROJECT_ID = 'faceboom-46273';
 const FIREBASE_PROJECT_IDS = (env) => (env.FIREBASE_PROJECT_IDS || DEFAULT_FIREBASE_PROJECT_ID).split(',').map((value) => value.trim()).filter(Boolean);
@@ -50,7 +50,11 @@ export default {
       const body = await request.json();
       const streamId = String(body.streamId || '');
       const mode = body.mode;
-      if (!/^[A-Za-z0-9_-]{1,128}$/.test(streamId) || !['host', 'viewer', 'guest'].includes(mode)) {
+      const action = body.action || '';
+      const isRemoveGuestAction = action === 'remove_guest';
+      if (!/^[A-Za-z0-9_-]{1,128}$/.test(streamId)
+        || (!isRemoveGuestAction && !['host', 'viewer', 'guest'].includes(mode))
+        || (action && !isRemoveGuestAction)) {
         return json({ error: 'Invalid live session.' }, 400, origin);
       }
 
@@ -84,6 +88,26 @@ export default {
         return json({ error: 'This broadcast is no longer active.' }, 410, origin);
       }
       const isHost = uid === hostUid;
+      if (isRemoveGuestAction) {
+        if (!isHost) return json({ error: 'Only the host can remove a live guest.' }, 403, origin);
+        const guestUid = String(body.guestUid || '');
+        if (!/^[A-Za-z0-9_-]{1,128}$/.test(guestUid) || guestUid === uid) {
+          return json({ error: 'Invalid guest account.' }, 400, origin);
+        }
+        diagnosticStage = 'verify_guest_revocation';
+        const guestResponse = await fetch(`https://firestore.googleapis.com/v1/projects/${verifiedProjectId}/databases/(default)/documents/liveStreams/${streamId}/guestRequests/${guestUid}`, {
+          headers: { Authorization: `Bearer ${idToken}` }
+        });
+        if (!guestResponse.ok) return json({ error: 'Guest request was not found.' }, 404, origin);
+        const guestDocument = await guestResponse.json();
+        if (guestDocument.fields?.status?.stringValue !== 'revoked') {
+          return json({ error: 'Revoke the guest approval before disconnecting the guest.' }, 409, origin);
+        }
+        diagnosticStage = 'remove_live_guest';
+        const roomService = new RoomServiceClient(env.LIVEKIT_SERVER_URL, env.LIVEKIT_API_KEY, env.LIVEKIT_API_SECRET);
+        await roomService.removeParticipant(`faceboom-${streamId}`, guestUid);
+        return json({ removed: true }, 200, origin);
+      }
       if ((mode === 'host' && !isHost) || ((mode === 'viewer' || mode === 'guest') && isHost)) {
         return json({ error: 'You are not authorized for this live session.' }, 403, origin);
       }
@@ -99,7 +123,7 @@ export default {
       const accessToken = new AccessToken(env.LIVEKIT_API_KEY, env.LIVEKIT_API_SECRET, {
         identity: uid,
         name: profileDocument.fields?.fullName?.stringValue || 'FACEBOOM member',
-        ttl: '1h'
+        ttl: mode === 'guest' ? '5m' : '1h'
       });
       accessToken.addGrant({
         roomJoin: true,
