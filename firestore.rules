@@ -1030,13 +1030,16 @@ service cloud.firestore {
         allow get: if activeMember()
           && (request.auth.uid == guestUid || get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid == request.auth.uid);
         allow list: if activeMember() && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid == request.auth.uid;
-        allow create: if activeMember() && request.auth.uid == guestUid
+        allow create: if activeMember()
+          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live'
+          && request.auth.uid == guestUid
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.status == 'pending'
           && request.resource.data.displayName is string && request.resource.data.displayName.size() <= 120
           && request.resource.data.createdAt == request.time
           && request.resource.data.keys().hasOnly(['uid', 'displayName', 'status', 'createdAt']);
         allow update: if activeMember()
+          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live'
           && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid == request.auth.uid
           && resource.data.status == 'pending'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'respondedAt'])
