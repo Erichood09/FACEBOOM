@@ -136,6 +136,16 @@ export default function ModeratorPanel({ user, onBack }) {
     try {
       const note = (notes[appeal.id] || '').trim();
       const batch = writeBatch(db);
+      if (status === 'reviewing') {
+        batch.set(doc(db, 'moderationActions', `appeal_${appeal.id}_reviewing`), {
+          targetUid: appeal.uid,
+          moderatorUid: user.uid,
+          action: 'appeal_review_started',
+          reason: ('Appeal review started: ' + (note || 'Appeal moved into moderator review.')).slice(0, 500),
+          durationHours: null,
+          createdAt: serverTimestamp()
+        });
+      }
       if (status === 'accepted') {
         const current = states[appeal.uid] || {};
         batch.update(doc(db, 'users', appeal.uid), {

@@ -874,7 +874,7 @@ service cloud.firestore {
       allow create: if isModerator()
         && request.resource.data.moderatorUid == request.auth.uid
         && request.resource.data.targetUid is string
-        && request.resource.data.action in ['warning', 'suspend', 'ban', 'reinstate', 'appeal_rejected', 'report_review_started', 'report_resolved', 'report_dismissed', 'report_reopened']
+        && request.resource.data.action in ['warning', 'suspend', 'ban', 'reinstate', 'appeal_rejected', 'appeal_review_started', 'report_review_started', 'report_resolved', 'report_dismissed', 'report_reopened']
         && request.resource.data.reason is string
         && request.resource.data.reason.size() > 0
         && request.resource.data.reason.size() <= 500
@@ -917,7 +917,12 @@ service cloud.firestore {
         && request.resource.data.reviewedAt == request.time
         && (
           (request.resource.data.status == 'reviewing'
-            && resource.data.status in ['open', 'reviewing'])
+            && resource.data.status == 'open'
+            && existsAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_reviewing'))
+            && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_reviewing')).data.targetUid == resource.data.uid
+            && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_reviewing')).data.moderatorUid == request.auth.uid
+            && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_reviewing')).data.action == 'appeal_review_started'
+            && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_reviewing')).data.createdAt == request.time)
           || (
             request.resource.data.status in ['accepted', 'rejected']
             && resource.data.status in ['open', 'reviewing']

@@ -1431,6 +1431,51 @@ test('Friends of friends currently means confirmed friends for profile details, 
 });
 
 
+test('moderator starting an appeal review is recorded in immutable moderation history', async () => {
+  await seed('moderationAppeals/appeal-review-start', {
+    uid: 'bob',
+    reason: 'I believe the account restriction was applied in error.',
+    status: 'open',
+    createdAt: new Date(),
+  });
+  const moderatorDb = testEnv.authenticatedContext('mod', { moderator: true }).firestore();
+  const appealRef = doc(moderatorDb, 'moderationAppeals/appeal-review-start');
+  await assertFails(updateDoc(appealRef, {
+    status: 'reviewing',
+    moderatorNote: '',
+    reviewedAt: serverTimestamp(),
+  }));
+
+  const batch = writeBatch(moderatorDb);
+  batch.update(appealRef, {
+    status: 'reviewing',
+    moderatorNote: '',
+    reviewedAt: serverTimestamp(),
+  });
+  batch.set(doc(moderatorDb, 'moderationActions/appeal_appeal-review-start_reviewing'), {
+    targetUid: 'bob',
+    moderatorUid: 'mod',
+    action: 'appeal_review_started',
+    reason: 'Appeal review started: Appeal moved into moderator review.',
+    durationHours: null,
+    createdAt: serverTimestamp(),
+  });
+  await assertSucceeds(batch.commit());
+
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const historyRef = doc(bobDb, 'moderationActions/appeal_appeal-review-start_reviewing');
+  await assertSucceeds(getDoc(historyRef));
+  await assertFails(updateDoc(doc(moderatorDb, 'moderationActions/appeal_appeal-review-start_reviewing'), {
+    reason: 'Tampered appeal history',
+  }));
+  await assertFails(deleteDoc(doc(moderatorDb, 'moderationActions/appeal_appeal-review-start_reviewing')));
+  await assertFails(updateDoc(appealRef, {
+    status: 'reviewing',
+    moderatorNote: 'Review without an audit entry',
+    reviewedAt: serverTimestamp(),
+  }));
+});
+
 test('moderator rejection of an appeal is recorded in immutable moderation history', async () => {
   await seed('moderationAppeals/appeal-rejected', {
     uid: 'bob',
