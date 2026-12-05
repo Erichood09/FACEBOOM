@@ -1015,8 +1015,7 @@ service cloud.firestore {
     function liveRateLimitMatches(streamId, eventType, eventId) {
       let limiterPath = liveRateLimitPath(streamId, request.auth.uid);
       let limiterAfter = getAfter(limiterPath);
-      return existsAfter(limiterPath)
-        && limiterAfter.data.uid == request.auth.uid
+      return limiterAfter.data.uid == request.auth.uid
         && limiterAfter.data.eventType == eventType
         && limiterAfter.data.eventId == eventId
         && limiterAfter.data.lastActionAt == request.time;
