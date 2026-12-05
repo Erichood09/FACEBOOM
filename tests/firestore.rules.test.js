@@ -536,6 +536,33 @@ test('blocking prevents new friend requests and new messages', async () => {
   }));
 });
 
+test('friend requests reject unexpected fields and invalid profile metadata', async () => {
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+
+  await assertSucceeds(setDoc(doc(aliceDb, 'friendRequests/alice_bob-valid'), {
+    fromUid: 'alice', toUid: 'bob', status: 'pending',
+    fromName: 'Alice', fromUsername: 'alice',
+    fromPhotoURL: '', fromCountry: 'Nigeria',
+    toName: 'Bob', toUsername: 'bob',
+    createdAt: serverTimestamp(),
+  }));
+
+  await assertFails(setDoc(doc(aliceDb, 'friendRequests/alice_bob-extra'), {
+    fromUid: 'alice', toUid: 'bob', status: 'pending',
+    admin: true,
+  }));
+
+  await assertFails(setDoc(doc(aliceDb, 'friendRequests/alice_bob-name'), {
+    fromUid: 'alice', toUid: 'bob', status: 'pending',
+    fromName: 'A'.repeat(121),
+  }));
+
+  await assertFails(setDoc(doc(aliceDb, 'friendRequests/alice_bob-photo'), {
+    fromUid: 'alice', toUid: 'bob', status: 'pending',
+    fromPhotoURL: { url: 'https://example.com/photo.jpg' },
+  }));
+});
+
 test('friend-request audience settings are enforced for incoming requests', async () => {
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
 
