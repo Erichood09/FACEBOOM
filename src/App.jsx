@@ -116,6 +116,7 @@ function App() {
   const [posts, setPosts] = useState([]);
   const [blockedUserIds, setBlockedUserIds] = useState([]);
   const [postLikes, setPostLikes] = useState({});
+  const [reactionMenuPostId, setReactionMenuPostId] = useState('');
   const [feedLoading, setFeedLoading] = useState(false);
   const [feedError, setFeedError] = useState('');
   const [postError, setPostError] = useState('');
@@ -517,9 +518,8 @@ function App() {
             ...previous,
             [item.id]: {
               count: snapshot.size,
-              likedByMe: snapshot.docs.some(
-                (like) => like.id === user.uid
-              )
+              likedByMe: snapshot.docs.some((like) => like.id === user.uid),
+              myReaction: snapshot.docs.find((like) => like.id === user.uid)?.data()?.reaction || '👍'
             }
           }));
         },
@@ -892,21 +892,27 @@ function App() {
     }
   }
 
-  // LIKE OR UNLIKE A POST. The like and its notification are committed together
-  // because Firestore rules require the notification to match the real activity.
-  async function likePost(postId) {
+  // Add, change, or remove a Facebook-style reaction. The first reaction
+  // and its notification are committed together; changing an existing
+  // reaction updates only the member's own reaction field.
+  async function reactToPost(postId, reaction) {
+    const allowedReactions = ['👍', '❤️', '🥰', '😂', '😮', '😢', '😡'];
+    if (!allowedReactions.includes(reaction)) return;
     try {
       const likeRef = doc(db, 'posts', postId, 'likes', user.uid);
       const existingLike = await getDoc(likeRef);
       if (existingLike.exists()) {
-        await deleteDoc(likeRef);
+        const currentReaction = existingLike.data().reaction || '👍';
+        if (currentReaction === reaction) await deleteDoc(likeRef);
+        else await updateDoc(likeRef, { reaction });
+        setReactionMenuPostId('');
         return;
       }
 
       const postSnapshot = await getDoc(doc(db, 'posts', postId));
       if (!postSnapshot.exists()) throw new Error('This post is no longer available.');
       const postData = postSnapshot.data();
-      const likeData = { userId: user.uid, createdAt: serverTimestamp() };
+      const likeData = { userId: user.uid, reaction, createdAt: serverTimestamp() };
       const batch = writeBatch(db);
       batch.set(likeRef, likeData);
       let notificationAdded = false;
@@ -939,7 +945,7 @@ function App() {
       }
     } catch (err) {
       console.error('Like error:', err);
-      setFeedError('Unable to update your like. Please try again.');
+      setFeedError('Unable to update your reaction. Please try again.');
     }
   }
 
@@ -2337,9 +2343,21 @@ function App() {
                     />
 
                     <div className="fb-post-action-row" aria-label="Post actions">
-                      <button type="button" className="fb-post-action" style={likeButtonStyle} onClick={() => likePost(item.id)} aria-pressed={Boolean(likes.likedByMe)}>
-                        {likes.likedByMe ? '❤️ Liked' : '👍 Like'}
-                      </button>
+                      <div className="fb-reaction-control">
+                        <button type="button" className="fb-post-action" style={likeButtonStyle} onClick={() => setReactionMenuPostId((current) => current === item.id ? '' : item.id)} aria-expanded={reactionMenuPostId === item.id} aria-label="Choose a reaction">
+                          {likes.likedByMe ? `${likes.myReaction || '👍'} Reacted` : '👍 Like'}
+                        </button>
+                        {reactionMenuPostId === item.id && (
+                          <div className="fb-reaction-picker" role="group" aria-label="Choose your reaction">
+                            {[
+                              ['👍', 'Like'], ['❤️', 'Love'], ['🥰', 'Care'],
+                              ['😂', 'Haha'], ['😮', 'Wow'], ['😢', 'Sad'], ['😡', 'Angry']
+                            ].map(([emoji, label]) => (
+                              <button key={emoji} type="button" title={label} aria-label={label} aria-pressed={likes.myReaction === emoji && likes.likedByMe} onClick={() => reactToPost(item.id, emoji)}>{emoji}</button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                       <button type="button" className="fb-post-action" style={likeButtonStyle} onClick={() => toggleSavedPost(item)} aria-pressed={savedPostIds.includes(item.id)}>
                         {savedPostIds.includes(item.id) ? '★ Saved' : '☆ Save'}
                       </button>
