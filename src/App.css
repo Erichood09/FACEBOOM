@@ -2365,3 +2365,88 @@ body { background: var(--fb-page); color: var(--fb-text); }
   background: #eef4fb;
   overflow-wrap: anywhere;
 }
+
+
+/* Internal repost presentation */
+.fb-repost-card {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid #d8dde5;
+  border-radius: 10px;
+  background: #f8f9fb;
+}
+.fb-repost-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 9px;
+  margin-bottom: 8px;
+  color: #303846;
+}
+.fb-repost-source span,
+.fb-repost-source small {
+  color: #65676b;
+  font-size: 12px;
+}
+.fb-repost-card > p {
+  margin: 7px 0 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.fb-repost-media img,
+.fb-repost-media video {
+  display: block;
+  width: 100%;
+  max-height: 520px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: #111;
+}
+.fb-repost-composer {
+  margin: 8px 0 14px;
+  padding: 12px;
+  border: 1px solid #d8dde5;
+  border-radius: 10px;
+  background: #f7faff;
+}
+.fb-repost-composer label {
+  display: block;
+  margin-bottom: 7px;
+  font-weight: 600;
+}
+.fb-repost-composer textarea {
+  width: 100%;
+  min-height: 72px;
+  padding: 9px;
+  border: 1px solid #ccd0d5;
+  border-radius: 8px;
+  resize: vertical;
+  font: inherit;
+}
+.fb-repost-composer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 8px 0;
+}
+.fb-repost-composer-actions small,
+.fb-repost-privacy-note {
+  color: #65676b;
+  font-size: 12px;
+}
+.fb-repost-composer-actions button {
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: #1877f2;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+}
+.fb-repost-composer-actions button:disabled { opacity: .6; }
+.fb-repost-composer-actions .fb-repost-cancel {
+  margin-right: 7px;
+  background: #e4e6eb;
+  color: #1c1e21;
+}
