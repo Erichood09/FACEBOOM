@@ -657,7 +657,8 @@ service cloud.firestore {
           && request.resource.data.eventType in ['comment', 'heart', 'gift']
           && request.resource.data.lastActionAt == request.time
           && request.resource.data.keys().hasOnly(['uid', 'eventType', 'eventId', 'lastActionAt'])
-          && liveRateLimitMatches(streamId, request.resource.data.eventType);
+          && request.resource.data.eventId is string
+          && request.resource.data.eventId.size() > 0;
         allow update: if activeMember()
           && request.auth.uid == userId
           && resource.data.uid == userId
@@ -666,7 +667,8 @@ service cloud.firestore {
           && request.resource.data.lastActionAt == request.time
           && request.time >= resource.data.lastActionAt + duration.value(700, 'ms')
           && request.resource.data.keys().hasOnly(['uid', 'eventType', 'eventId', 'lastActionAt'])
-          && liveRateLimitMatches(streamId, request.resource.data.eventType);
+          && request.resource.data.eventId is string
+          && request.resource.data.eventId.size() > 0;
         allow delete: if false;
       }
 
