@@ -1048,6 +1048,42 @@ test('live guest requests can only be created or approved while the broadcast is
   }));
 });
 
+test('only the host can revoke an approved live guest while the broadcast is live', async () => {
+  await seed('liveStreams/revocable-room', {
+    hostUid: 'alice',
+    hostName: 'Alice',
+    title: 'Revocable room',
+    status: 'live',
+    createdAt: new Date(),
+    lastHeartbeat: new Date(),
+  });
+  await seed('liveStreams/revocable-room/guestRequests/bob', {
+    uid: 'bob',
+    displayName: 'Bob',
+    status: 'approved',
+    createdAt: new Date(),
+    respondedAt: new Date(),
+  });
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+
+  await assertSucceeds(updateDoc(doc(aliceDb, 'liveStreams/revocable-room/guestRequests/bob'), {
+    status: 'revoked',
+    respondedAt: serverTimestamp(),
+  }));
+  await seed('liveStreams/revocable-room/guestRequests/bob', {
+    uid: 'bob',
+    displayName: 'Bob',
+    status: 'approved',
+    createdAt: new Date(),
+    respondedAt: new Date(),
+  });
+  await assertFails(updateDoc(doc(bobDb, 'liveStreams/revocable-room/guestRequests/bob'), {
+    status: 'revoked',
+    respondedAt: serverTimestamp(),
+  }));
+});
+
 test('active members can join live streams, comment while live, and only the host can end a broadcast', async () => {
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
   const bobDb = testEnv.authenticatedContext('bob').firestore();
