@@ -40,6 +40,16 @@ export function paymentMatchesOrder(transaction, order) {
     && Math.abs(paidAmount - expectedAmount) < 0.005;
 }
 
+export function paymentCreditResult(coins, ledgerInsertChanges, balance) {
+  const creditedNow = Number(ledgerInsertChanges) > 0;
+  return {
+    verified: true,
+    balance: Number(balance || 0),
+    coinsAdded: creditedNow ? Number(coins) : 0,
+    alreadyCredited: !creditedNow
+  };
+}
+
 export function isTestConfiguration(env) {
   return env?.FLW_MODE === 'test'
     && typeof env.FLW_SECRET_KEY === 'string'
@@ -140,7 +150,7 @@ async function verifyAndCredit(transactionId, txRef, uid, env) {
   }
 
   const now = new Date().toISOString();
-  await env.PAYMENTS_DB.batch([
+  const batchResults = await env.PAYMENTS_DB.batch([
     env.PAYMENTS_DB.prepare(
       "UPDATE payment_orders SET status = 'paid', provider_transaction_id = ?, paid_at = ? WHERE tx_ref = ? AND status = 'pending'"
     ).bind(String(transactionId), now, txRef),
@@ -151,7 +161,7 @@ async function verifyAndCredit(transactionId, txRef, uid, env) {
   const balance = await env.PAYMENTS_DB.prepare(
     'SELECT COALESCE(SUM(coins_delta), 0) AS balance FROM wallet_ledger WHERE uid = ?'
   ).bind(order.uid).first();
-  return { verified: true, balance: Number(balance?.balance || 0), coinsAdded: Number(order.coins) };
+  return paymentCreditResult(order.coins, batchResults?.[1]?.meta?.changes, balance?.balance);
 }
 
 export default {
