@@ -644,7 +644,7 @@ service cloud.firestore {
           == ((!exists(/databases/$(database)/documents/users/$(request.auth.uid)/settings/privacy)
             || !('futurePosts' in get(/databases/$(database)/documents/users/$(request.auth.uid)/settings/privacy).data))
             ? 'Friends'
-            : get(/databases/$(database)/documents/users/$(request.auth.uid)/settings/privacy).data.futurePosts);
+            : get(/databases/$(database)/documents/users/$(request.auth.uid)/settings/privacy).data.futurePosts)
         && (
           !('sharedPost' in request.resource.data)
           || validPublicRepost(request.resource.data)
