@@ -999,6 +999,55 @@ test('suspended members can submit private appeals but active members cannot', a
 });
 
 
+test('live guest requests can only be created or approved while the broadcast is live', async () => {
+  await seed('liveStreams/live-room', {
+    hostUid: 'alice',
+    hostName: 'Alice',
+    title: 'Live room',
+    status: 'live',
+    createdAt: new Date(),
+    lastHeartbeat: new Date(),
+  });
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const requestRef = doc(bobDb, 'liveStreams/live-room/guestRequests/bob');
+
+  await assertSucceeds(setDoc(requestRef, {
+    uid: 'bob',
+    displayName: 'Bob',
+    status: 'pending',
+    createdAt: serverTimestamp(),
+  }));
+
+  await seed('liveStreams/ended-room', {
+    hostUid: 'alice',
+    hostName: 'Alice',
+    title: 'Ended room',
+    status: 'ended',
+    createdAt: new Date(),
+    lastHeartbeat: new Date(),
+  });
+  await assertFails(setDoc(doc(bobDb, 'liveStreams/ended-room/guestRequests/bob'), {
+    uid: 'bob',
+    displayName: 'Bob',
+    status: 'pending',
+    createdAt: serverTimestamp(),
+  }));
+
+  await seed('liveStreams/live-room', {
+    hostUid: 'alice',
+    hostName: 'Alice',
+    title: 'Live room',
+    status: 'ended',
+    createdAt: new Date(),
+    lastHeartbeat: new Date(),
+  });
+  await assertFails(updateDoc(doc(aliceDb, 'liveStreams/live-room/guestRequests/bob'), {
+    status: 'approved',
+    respondedAt: serverTimestamp(),
+  }));
+});
+
 test('active members can join live streams, comment while live, and only the host can end a broadcast', async () => {
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
   const bobDb = testEnv.authenticatedContext('bob').firestore();
