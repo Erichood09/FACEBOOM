@@ -1400,12 +1400,17 @@ test('moderator report resolution and dismissal are recorded in immutable modera
     createdAt: new Date(),
   });
   const moderatorDb = testEnv.authenticatedContext('mod', { moderator: true }).firestore();
+  await assertFails(updateDoc(doc(moderatorDb, 'reports/report-to-resolve'), {
+    status: 'resolved',
+    resolvedAt: serverTimestamp(),
+  }));
+
   const batch = writeBatch(moderatorDb);
   batch.update(doc(moderatorDb, 'reports/report-to-resolve'), {
     status: 'resolved',
     resolvedAt: serverTimestamp(),
   });
-  batch.set(doc(moderatorDb, 'moderationActions/report-resolved-1'), {
+  batch.set(doc(moderatorDb, 'moderationActions/report_report-to-resolve_resolved'), {
     targetUid: 'bob',
     moderatorUid: 'mod',
     action: 'report_resolved',
@@ -1416,9 +1421,13 @@ test('moderator report resolution and dismissal are recorded in immutable modera
   await assertSucceeds(batch.commit());
 
   const bobDb = testEnv.authenticatedContext('bob').firestore();
-  await assertSucceeds(getDoc(doc(bobDb, 'moderationActions/report-resolved-1')));
-  await assertFails(updateDoc(doc(moderatorDb, 'moderationActions/report-resolved-1'), {
+  await assertSucceeds(getDoc(doc(bobDb, 'moderationActions/report_report-to-resolve_resolved')));
+  await assertFails(updateDoc(doc(moderatorDb, 'moderationActions/report_report-to-resolve_resolved'), {
     reason: 'Tampered report history',
+  }));
+  await assertFails(updateDoc(doc(moderatorDb, 'reports/report-to-resolve'), {
+    status: 'dismissed',
+    resolvedAt: serverTimestamp(),
   }));
 
   await seed('reports/report-to-dismiss', {
@@ -1436,7 +1445,7 @@ test('moderator report resolution and dismissal are recorded in immutable modera
     status: 'dismissed',
     resolvedAt: serverTimestamp(),
   });
-  dismissBatch.set(doc(moderatorDb, 'moderationActions/report-dismissed-1'), {
+  dismissBatch.set(doc(moderatorDb, 'moderationActions/report_report-to-dismiss_dismissed'), {
     targetUid: 'bob',
     moderatorUid: 'mod',
     action: 'report_dismissed',
