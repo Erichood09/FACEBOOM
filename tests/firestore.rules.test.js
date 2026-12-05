@@ -1218,3 +1218,40 @@ test('story reaction notifications are created atomically and respect recipient 
     createdAt: serverTimestamp(), readAt: null,
   }));
 });
+
+
+test('Friends of friends currently means confirmed friends for profile details, posts, and Stories', async () => {
+  await seed('users/alice/settings/privacy', {
+    profileDetails: 'Friends of friends',
+    futurePosts: 'Friends of friends',
+    storyAudience: 'Friends of friends',
+  });
+  await seed('users/alice/friends/bob', { uid: 'bob' });
+  await seed('users/bob/friends/alice', { uid: 'alice' });
+  await seed('profileDetails/alice', {
+    country: 'Nigeria', bio: 'Visible to confirmed friends', audience: 'Friends of friends',
+    updatedAt: new Date(),
+  });
+  await seed('posts/foaf-post', {
+    authorId: 'alice', text: 'Friends-of-friends audience', audience: 'Friends of friends',
+    createdAt: new Date(),
+  });
+  await seed('stories/foaf-story', {
+    authorId: 'alice', authorName: 'Alice', authorUsername: 'alice',
+    authorPhotoURL: '', mediaUrl: 'https://res.cloudinary.com/example/image/upload/story.jpg',
+    mediaType: 'image', caption: '', audience: 'Friends of friends',
+    createdAt: new Date(), expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+  });
+
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const malloryDb = testEnv.authenticatedContext('mallory').firestore();
+
+  await assertSucceeds(getDoc(doc(bobDb, 'profileDetails/alice')));
+  await assertSucceeds(getDoc(doc(bobDb, 'posts/foaf-post')));
+  await assertSucceeds(getDoc(doc(bobDb, 'stories/foaf-story')));
+  await assertFails(getDoc(doc(malloryDb, 'profileDetails/alice')));
+  await assertFails(getDoc(doc(malloryDb, 'posts/foaf-post')));
+  await assertFails(getDoc(doc(malloryDb, 'stories/foaf-story')));
+  await assertSucceeds(getDoc(doc(aliceDb, 'profileDetails/alice')));
+});
