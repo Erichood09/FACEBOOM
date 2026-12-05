@@ -72,7 +72,7 @@ export default function SettingsPanel({ user, onBack }) {
         <SelectSetting label="Who can see your Stories?" help="Audience for new 24-hour Stories." value={settings.storyAudience} options={audiences} onChange={v => update('storyAudience', v)} />
       </Section>
       <Section title="Profile and Timeline">
-        <SelectSetting label="Who can see your friends list?" help="Friend-list visibility choices are not active yet. Your friends list is currently visible only to you." value={settings.friendsList} options={audiences} disabled onChange={v => update('friendsList', v)} />
+        <SelectSetting label="Who can see your friends list?" help="Controls who can view your friends list on your profile. Friends of friends is currently limited to confirmed friends." value={settings.friendsList} options={audiences} onChange={v => update('friendsList', v)} />
         <SelectSetting label="Who can see your profile details?" help="Controls visibility of your country and bio. Friends of friends is currently limited to confirmed friends." value={settings.profileDetails} options={audiences} onChange={v => update('profileDetails', v)} />
         <SelectSetting label="Who can see posts you're tagged in on your profile?" help="Tagged-post visibility is not available until tagged posts are supported." value={settings.taggedPosts} options={audiences} disabled onChange={v => update('taggedPosts', v)} />
         <SelectSetting label="Who can post on your timeline?" help="Visitor posts on profiles are not currently supported, so this setting has no effect yet." value={settings.whoCanPostOnTimeline} options={['Friends', 'Only me']} disabled onChange={v => update('whoCanPostOnTimeline', v)} />
