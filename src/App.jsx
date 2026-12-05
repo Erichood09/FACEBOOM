@@ -519,7 +519,12 @@ function App() {
             [item.id]: {
               count: snapshot.size,
               likedByMe: snapshot.docs.some((like) => like.id === user.uid),
-              myReaction: snapshot.docs.find((like) => like.id === user.uid)?.data()?.reaction || '👍'
+              myReaction: snapshot.docs.find((like) => like.id === user.uid)?.data()?.reaction || '👍',
+              reactionCounts: snapshot.docs.reduce((counts, like) => {
+                const reaction = like.data()?.reaction || '👍';
+                counts[reaction] = (counts[reaction] || 0) + 1;
+                return counts;
+              }, {})
             }
           }));
         },
@@ -2361,7 +2366,19 @@ function App() {
                       <button type="button" className="fb-post-action" style={likeButtonStyle} onClick={() => toggleSavedPost(item)} aria-pressed={savedPostIds.includes(item.id)}>
                         {savedPostIds.includes(item.id) ? '★ Saved' : '☆ Save'}
                       </button>
-                      <span className="fb-post-like-count" aria-live="polite">{likes.count} Likes</span>
+                      <div className="fb-post-like-summary" aria-label={`${likes.count} reactions`}>
+                <div className="fb-post-reaction-breakdown">
+                  {Object.entries(likes.reactionCounts || {})
+                    .sort((a, b) => b[1] - a[1])
+                    .slice(0, 3)
+                    .map(([emoji, count]) => (
+                      <span key={emoji} className="fb-post-reaction-count" title={`${count} ${emoji} reactions`}>
+                        <span aria-hidden="true">{emoji}</span><small>{count}</small>
+                      </span>
+                    ))}
+                </div>
+                <span className="fb-post-like-count" aria-live="polite">{likes.count} {likes.count === 1 ? "reaction" : "reactions"}</span>
+              </div>
                       {item.authorId === user.uid && (
                         <>
                           <button type="button" className="fb-post-action" onClick={() => {
