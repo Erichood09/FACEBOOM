@@ -76,8 +76,34 @@ export default function SafetyActions({ user, targetUid, targetName, contentType
           uid: user.uid,
           createdAt: serverTimestamp()
         });
+        // Blocking ends the friendship, just as it prevents future contact.
+        // Removing both records means unblocking will not silently restore it.
+        blockBatch.delete(doc(db, 'users', user.uid, 'friends', targetUid));
+        blockBatch.delete(doc(db, 'users', targetUid, 'friends', user.uid));
         await blockBatch.commit();
         blockSaved = true;
+
+        // Remove any pending or accepted request in either direction. Query
+        // after the block is committed so no new request can be created while
+        // these records are being cleaned up.
+        const [outgoingRequests, incomingRequests] = await Promise.all([
+          getDocs(query(
+            collection(db, 'friendRequests'),
+            where('fromUid', '==', user.uid),
+            where('toUid', '==', targetUid)
+          )),
+          getDocs(query(
+            collection(db, 'friendRequests'),
+            where('fromUid', '==', targetUid),
+            where('toUid', '==', user.uid)
+          ))
+        ]);
+        const requestDocs = [...outgoingRequests.docs, ...incomingRequests.docs];
+        for (let offset = 0; offset < requestDocs.length; offset += 400) {
+          const batch = writeBatch(db);
+          requestDocs.slice(offset, offset + 400).forEach((item) => batch.delete(item.ref));
+          await batch.commit();
+        }
 
         const inboxQuery = query(
           collection(db, 'users', user.uid, 'inbox'),
@@ -99,12 +125,12 @@ export default function SafetyActions({ user, targetUid, targetName, contentType
           await batch.commit();
         }
 
-        setStatus('This member has been blocked and the conversation removed from both inboxes.');
+        setStatus('This member has been blocked, removed from your friends, and cleared from both inboxes.');
       }
     } catch (error) {
       console.error('Block action failed:', error);
       setStatus(blockSaved
-        ? 'The member is blocked, but some inbox entries could not be cleared. Messaging and conversation access remain blocked.'
+        ? 'The member is blocked, but some cleanup could not be completed. Messaging and conversation access remain blocked.'
         : 'Unable to update your block list. Please try again.');
     } finally {
       setBusy(false);
