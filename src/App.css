@@ -2056,3 +2056,57 @@ body { background: var(--fb-page); color: var(--fb-text); }
   .fb-mobile-bottom-nav button { font-size: 9px; }
   .fb-mobile-bottom-nav .fb-mobile-nav-icon { font-size: 19px; }
 }
+
+
+/* Inline post editing: clear, compact controls consistent with the feed. */
+.fb-post-edit {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 14px;
+  padding: 12px;
+  border: 1px solid #dbe3ed;
+  border-radius: 10px;
+  background: #f7f9fc;
+}
+.fb-post-edit label {
+  color: #344054;
+  font-size: 13px;
+  font-weight: 700;
+}
+.fb-post-edit textarea {
+  width: 100%;
+  min-height: 100px;
+  padding: 11px 12px;
+  border: 1px solid #cfd5dc;
+  border-radius: 8px;
+  background: #fff;
+  color: #1c1e21;
+  font: inherit;
+  resize: vertical;
+}
+.fb-post-edit-meta {
+  color: #687684;
+  font-size: 12px;
+  text-align: right;
+}
+.fb-post-edit-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.fb-post-edit-actions button {
+  min-height: 38px;
+  padding: 8px 13px;
+  border: 0;
+  border-radius: 8px;
+  background: #1877f2;
+  color: #fff;
+  font-weight: 650;
+  cursor: pointer;
+}
+.fb-post-edit-actions .fb-post-edit-cancel {
+  background: #e4e6eb;
+  color: #1c1e21;
+}
+.fb-post-edit-actions button:disabled { opacity: .6; cursor: not-allowed; }
+.fb-post-edited-label { color: #65676b; font-size: 12px; font-weight: 400; }
