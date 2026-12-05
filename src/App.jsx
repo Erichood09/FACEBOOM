@@ -47,6 +47,37 @@ import {
   limit
 } from 'firebase/firestore';
 
+function SharedPostPreview({ postId }) {
+  const [source, setSource] = useState(null);
+  const [unavailable, setUnavailable] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setSource(null);
+    setUnavailable(false);
+    if (!postId) { setUnavailable(true); return () => { active = false; }; }
+    getDoc(doc(db, 'posts', postId)).then((snapshot) => {
+      if (!active) return;
+      if (snapshot.exists() && snapshot.data().audience === 'Public') setSource({ id: snapshot.id, ...snapshot.data() });
+      else setUnavailable(true);
+    }).catch(() => { if (active) setUnavailable(true); });
+    return () => { active = false; };
+  }, [postId]);
+  if (!source) return <div className="fb-repost-card"><p>{unavailable ? 'Original post unavailable.' : 'Loading original post…'}</p></div>;
+  return <div className="fb-repost-card">
+    <div className="fb-repost-source">
+      <strong>{source.authorName || 'FACEBOOM User'}</strong>
+      {source.authorUsername && <span>@{source.authorUsername}</span>}
+      <small>Original public post · {source.createdAt ? (source.createdAt.toDate ? source.createdAt.toDate().toLocaleString() : new Date(source.createdAt).toLocaleString()) : ''}</small>
+    </div>
+    {source.text && <p>{source.text}</p>}
+    {source.mediaUrl && <div className="fb-repost-media">
+      {source.mediaType === 'video'
+        ? <video src={source.mediaUrl} controls preload="metadata">Your browser does not support video playback.</video>
+        : <img src={source.mediaUrl} alt="Original shared post attachment" loading="lazy" />}
+    </div>}
+  </div>;
+}
+
 function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -999,17 +1030,7 @@ function App() {
       const audience = privacySnapshot.exists()
         ? (privacySnapshot.data().futurePosts || 'Friends')
         : 'Friends';
-      const sharedPost = {
-        postId: postItem.id,
-        authorId: source.authorId,
-        authorName: source.authorName || 'FACEBOOM User',
-        authorUsername: source.authorUsername || '',
-        authorPhotoURL: source.authorPhotoURL || '',
-        text: source.text || '',
-        mediaUrl: source.mediaUrl || '',
-        mediaType: source.mediaType || '',
-        createdAt: source.createdAt
-      };
+      const sharedPost = { postId: postItem.id };
 
       await addDoc(collection(db, 'posts'), {
         authorId: user.uid,
@@ -2391,27 +2412,7 @@ function App() {
                     </p>
                   ) : null}
 
-                  {item.sharedPost && (
-                    <div className="fb-repost-card">
-                      <div className="fb-repost-source">
-                        <strong>{item.sharedPost.authorName || 'FACEBOOM User'}</strong>
-                        {item.sharedPost.authorUsername && <span>@{item.sharedPost.authorUsername}</span>}
-                        <small>Original public post · {formatDate(item.sharedPost.createdAt)}</small>
-                      </div>
-                      {item.sharedPost.text && <p>{item.sharedPost.text}</p>}
-                      {item.sharedPost.mediaUrl && (
-                        <div className="fb-repost-media">
-                          {item.sharedPost.mediaType === 'video' ? (
-                            <video src={item.sharedPost.mediaUrl} controls preload="metadata">
-                              Your browser does not support video playback.
-                            </video>
-                          ) : (
-                            <img src={item.sharedPost.mediaUrl} alt="Original shared post attachment" loading="lazy" />
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )}
+                  {item.sharedPost?.postId && <SharedPostPreview postId={item.sharedPost.postId} />}
 
                   {/* DISPLAY POST PHOTO OR VIDEO */}
                   {item.mediaUrl && (
