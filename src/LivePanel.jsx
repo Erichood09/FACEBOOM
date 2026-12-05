@@ -335,12 +335,23 @@ export default function LivePanel({ user, profile, onBack }) {
     if (!activeStream || activeStream.hostUid !== user.uid) return;
     setBusy(true);
     try {
+      const idToken = await user.getIdToken();
+      const response = await fetch(tokenEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({ action: 'end_broadcast', streamId: activeStream.id })
+      });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        throw new Error(payload.error || 'Could not disconnect everyone from the live room.');
+      }
+      await updateDoc(doc(db, 'liveStreams', activeStream.id), { status: 'ended', endedAt: serverTimestamp() });
       if (room) room.disconnect();
       setRoom(null); setMediaTracks([]); setActiveStream(null);
-      await updateDoc(doc(db, 'liveStreams', activeStream.id), { status: 'ended', endedAt: serverTimestamp() });
-      setStatus('Your broadcast has ended.');
+      setStatus('Your broadcast has ended and everyone has been disconnected.');
     } catch (err) {
-      setError('Could not end the broadcast cleanly. Please try again.');
+      console.error('End live broadcast:', err);
+      setError(err.message || 'Could not end the broadcast cleanly. Please try again.');
     } finally { setBusy(false); }
   }
 
