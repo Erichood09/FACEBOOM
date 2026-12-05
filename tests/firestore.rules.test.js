@@ -1557,3 +1557,50 @@ test('moderator report resolution and dismissal are recorded in immutable modera
   });
   await assertSucceeds(dismissBatch.commit());
 });
+
+
+test('moderator starting a report review is recorded in immutable moderation history', async () => {
+  await seed('reports/report-to-review', {
+    reporterId: 'alice',
+    targetUid: 'bob',
+    contentType: 'account',
+    contentId: 'bob',
+    reason: 'spam',
+    details: 'Repeated unwanted messages',
+    status: 'open',
+    createdAt: new Date(),
+  });
+
+  const moderatorDb = testEnv.authenticatedContext('mod', { moderator: true }).firestore();
+  const reportRef = doc(moderatorDb, 'reports/report-to-review');
+
+  await assertFails(updateDoc(reportRef, { status: 'reviewing' }));
+
+  const batch = writeBatch(moderatorDb);
+  batch.update(reportRef, {
+    status: 'reviewing',
+    auditId: 'report-to-review-started',
+  });
+  batch.set(doc(moderatorDb, 'moderationActions/report-to-review-started'), {
+    targetUid: 'bob',
+    moderatorUid: 'mod',
+    action: 'report_review_started',
+    reason: 'Report review started: spam',
+    durationHours: null,
+    createdAt: serverTimestamp(),
+  });
+  await assertSucceeds(batch.commit());
+
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const historyRef = doc(bobDb, 'moderationActions/report-to-review-started');
+  await assertSucceeds(getDoc(historyRef));
+  await assertFails(updateDoc(doc(moderatorDb, 'moderationActions/report-to-review-started'), {
+    reason: 'Tampered review history',
+  }));
+  await assertFails(deleteDoc(doc(moderatorDb, 'moderationActions/report-to-review-started')));
+
+  await assertFails(updateDoc(reportRef, {
+    status: 'resolved',
+    resolvedAt: serverTimestamp(),
+  }));
+});
