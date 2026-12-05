@@ -780,9 +780,32 @@ test('reports are private to their reporter and moderators, and only moderators 
     createdAt: new Date(),
   }));
 
-  await assertSucceeds(updateDoc(doc(moderatorDb, 'reports/report-1'), {
+  // A final decision cannot be saved without its matching audit entry.
+  await assertFails(updateDoc(doc(moderatorDb, 'reports/report-1'), {
     status: 'resolved',
     moderatorNote: 'Reviewed',
+    resolvedAt: serverTimestamp(),
+  }));
+
+  const resolution = writeBatch(moderatorDb);
+  resolution.update(doc(moderatorDb, 'reports/report-1'), {
+    status: 'resolved',
+    moderatorNote: 'Reviewed',
+    resolvedAt: serverTimestamp(),
+  });
+  resolution.set(doc(moderatorDb, 'moderationActions/report_report-1_resolved'), {
+    targetUid: 'bob',
+    moderatorUid: 'mod',
+    action: 'report_resolved',
+    reason: 'Report resolved: harassment',
+    durationHours: null,
+    createdAt: serverTimestamp(),
+  });
+  await assertSucceeds(resolution.commit());
+
+  // Terminal decisions cannot be silently reversed or replaced.
+  await assertFails(updateDoc(doc(moderatorDb, 'reports/report-1'), {
+    status: 'dismissed',
     resolvedAt: serverTimestamp(),
   }));
 });
@@ -1405,7 +1428,7 @@ test('moderator report resolution and dismissal are recorded in immutable modera
     status: 'resolved',
     resolvedAt: serverTimestamp(),
   });
-  batch.set(doc(moderatorDb, 'moderationActions/report-resolved-1'), {
+  batch.set(doc(moderatorDb, 'moderationActions/report_report-to-resolve_resolved'), {
     targetUid: 'bob',
     moderatorUid: 'mod',
     action: 'report_resolved',
@@ -1416,7 +1439,7 @@ test('moderator report resolution and dismissal are recorded in immutable modera
   await assertSucceeds(batch.commit());
 
   const bobDb = testEnv.authenticatedContext('bob').firestore();
-  await assertSucceeds(getDoc(doc(bobDb, 'moderationActions/report-resolved-1')));
+  await assertSucceeds(getDoc(doc(bobDb, 'moderationActions/report_report-to-resolve_resolved')));
   await assertFails(updateDoc(doc(moderatorDb, 'moderationActions/report-resolved-1'), {
     reason: 'Tampered report history',
   }));
@@ -1436,7 +1459,7 @@ test('moderator report resolution and dismissal are recorded in immutable modera
     status: 'dismissed',
     resolvedAt: serverTimestamp(),
   });
-  dismissBatch.set(doc(moderatorDb, 'moderationActions/report-dismissed-1'), {
+  dismissBatch.set(doc(moderatorDb, 'moderationActions/report_report-to-dismiss_dismissed'), {
     targetUid: 'bob',
     moderatorUid: 'mod',
     action: 'report_dismissed',
