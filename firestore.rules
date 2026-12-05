@@ -643,7 +643,13 @@ service cloud.firestore {
           && request.resource.data.userId == request.auth.uid
           && canInteractWithPost(postId);
 
-        allow update: if false;
+        allow update: if activeMember()
+          && likeId == request.auth.uid
+          && resource.data.userId == request.auth.uid
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reaction'])
+          && request.resource.data.reaction in ['👍', '❤️', '🥰', '😂', '😮', '😢', '😡']
+          && canInteractWithPost(postId);
 
         allow delete: if activeMember()
           && (

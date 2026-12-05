@@ -2253,3 +2253,20 @@ body { background: var(--fb-page); color: var(--fb-text); }
   .fb-home-layout { display: block; }
   .fb-home-left-rail, .fb-home-right-rail { display: none; }
 }
+
+
+/* Compact reaction picker for the post action row. */
+.fb-reaction-control { position: relative; }
+.fb-reaction-picker {
+  position: absolute; z-index: 20; left: 0; bottom: calc(100% + 8px);
+  display: flex; align-items: center; gap: 5px; padding: 7px 9px;
+  border: 1px solid #d9dce1; border-radius: 28px; background: #fff;
+  box-shadow: 0 4px 18px rgba(0,0,0,.16);
+}
+.fb-reaction-picker button {
+  width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; font-size: 23px; cursor: pointer;
+  transition: transform .12s ease, background .12s ease;
+}
+.fb-reaction-picker button:hover,
+.fb-reaction-picker button[aria-pressed="true"] { background: #e7f3ff; transform: scale(1.18); }

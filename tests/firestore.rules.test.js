@@ -1728,3 +1728,22 @@ test('comment authors can edit only their own comment text', async () => {
     editedAt: serverTimestamp(),
   }));
 });
+
+
+test('members can change only their own post reaction to an allowed reaction', async () => {
+  await seed('posts/reaction-post', { authorId: 'alice', audience: 'Public' });
+  await seed('posts/reaction-post/likes/bob', {
+    userId: 'bob', reaction: '👍', createdAt: new Date(),
+  });
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const bobLike = doc(bobDb, 'posts/reaction-post/likes/bob');
+
+  await assertSucceeds(updateDoc(bobLike, { reaction: '❤️' }));
+  await assertFails(updateDoc(doc(aliceDb, 'posts/reaction-post/likes/bob'), {
+    reaction: '😂',
+  }));
+  await assertFails(updateDoc(bobLike, { reaction: '🔥' }));
+  await assertFails(updateDoc(bobLike, { userId: 'alice', reaction: '😡' }));
+  await assertFails(updateDoc(bobLike, { createdAt: serverTimestamp(), reaction: '😢' }));
+});
