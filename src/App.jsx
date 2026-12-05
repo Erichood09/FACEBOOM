@@ -2533,10 +2533,33 @@ function App() {
                           <div className="fb-comment-reply" key={reply.id}>
                             <strong>{reply.authorName || 'FACEBOOM User'}</strong>
                             {reply.authorUsername && <span style={commentUsernameStyle}> @{reply.authorUsername}</span>}
-                            <p style={commentTextStyle}>
-                              {reply.text}
-                              {reply.editedAt && <small className="fb-comment-edited-label"> · Edited</small>}
-                            </p>
+                            {editingCommentId === reply.id ? (
+                              <div className="fb-comment-edit">
+                                <label htmlFor={`edit-reply-${reply.id}`}>Edit your reply</label>
+                                <textarea
+                                  id={`edit-reply-${reply.id}`}
+                                  value={editingCommentText}
+                                  maxLength={2000}
+                                  onChange={(event) => setEditingCommentText(event.target.value)}
+                                  aria-label="Edit reply text"
+                                />
+                                <small>{editingCommentText.length}/2000 characters</small>
+                                <div className="fb-comment-edit-actions">
+                                  <button type="button" disabled={savingCommentEdit} onClick={() => saveCommentEdit(item.id, reply.id)}>
+                                    {savingCommentEdit ? 'Saving...' : 'Save changes'}
+                                  </button>
+                                  <button type="button" className="fb-comment-edit-cancel" disabled={savingCommentEdit} onClick={() => {
+                                    setEditingCommentId('');
+                                    setEditingCommentText('');
+                                  }}>Cancel</button>
+                                </div>
+                              </div>
+                            ) : (
+                              <p style={commentTextStyle}>
+                                {reply.text}
+                                {reply.editedAt && <small className="fb-comment-edited-label"> · Edited</small>}
+                              </p>
+                            )}
                             <small style={{ color: '#888' }}>{formatDate(reply.createdAt)}</small>
                             {reply.authorId === user.uid && (
                               <div className="fb-comment-own-actions">
