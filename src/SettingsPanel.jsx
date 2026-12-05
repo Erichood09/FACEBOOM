@@ -11,7 +11,7 @@ const defaults = {
   notifyMessages: true, notifyComments: true, notifyLikes: true, notifyStories: true
 };
 const audiences = ['Public', 'Friends', 'Friends of friends', 'Only me'];
-const contactOptions = ['Everyone', 'Friends', 'Friends of friends', 'No one'];
+const contactOptions = ['Everyone', 'Friends'];
 
 function SelectSetting({ label, help, value, options, onChange, disabled = false }) {
   return <div className="fb-setting-row"><div className="fb-setting-copy"><strong>{label}</strong>{help && <p>{help}</p>}</div><select aria-label={label} value={value} disabled={disabled} onChange={e => onChange(e.target.value)}>{options.map(option => <option key={option}>{option}</option>)}</select></div>;
@@ -38,6 +38,8 @@ export default function SettingsPanel({ user, onBack }) {
         // Friends-of-friends matching needs a trusted mutual-friend lookup.
         // Until that exists, migrate the old choice to the safer No one setting.
         if (loadedSettings.whoCanSendRequests !== 'Everyone') loadedSettings.whoCanSendRequests = 'No one';
+        // Messaging currently supports only Everyone and confirmed Friends.
+        if (!['Everyone', 'Friends'].includes(loadedSettings.whoCanMessage)) loadedSettings.whoCanMessage = 'Friends';
         setSettings(loadedSettings);
       }
     }).catch(err => {
