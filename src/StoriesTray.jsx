@@ -242,18 +242,21 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
           emoji,
           createdAt: serverTimestamp()
         });
-        const notificationRef = doc(collection(db, 'users', selectedStory.authorId, 'notifications'));
-        batch.set(notificationRef, {
-          type: 'story_reaction',
-          actorUid: user.uid,
-          recipientUid: selectedStory.authorId,
-          storyId: selectedStory.id,
-          actorName: profile.fullName || user.displayName || 'FACEBOOM member',
-          actorUsername: profile.username || '',
-          createdAt: serverTimestamp(),
-          readAt: null
-        });
         await batch.commit();
+        try {
+          await setDoc(doc(collection(db, 'users', selectedStory.authorId, 'notifications')), {
+            type: 'story_reaction',
+            actorUid: user.uid,
+            recipientUid: selectedStory.authorId,
+            storyId: selectedStory.id,
+            actorName: profile.fullName || user.displayName || 'FACEBOOM member',
+            actorUsername: profile.username || '',
+            createdAt: serverTimestamp(),
+            readAt: null
+          });
+        } catch (notificationError) {
+          console.info('Story reaction saved without an alert:', notificationError.code || notificationError.message);
+        }
       }
     } catch (reactionError) {
       console.error('Save story reaction:', reactionError);
