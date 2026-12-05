@@ -564,6 +564,44 @@ test('friend-request audience settings are enforced for incoming requests', asyn
   }));
 });
 
+test('blocking can remove both friendship records and friend requests', async () => {
+  await seed('users/alice/friends/bob', { uid: 'bob' });
+  await seed('users/bob/friends/alice', { uid: 'alice' });
+  await seed('friendRequests/alice_bob', {
+    fromUid: 'alice', toUid: 'bob', status: 'pending',
+  });
+  await seed('friendRequests/bob_alice', {
+    fromUid: 'bob', toUid: 'alice', status: 'accepted',
+  });
+
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const batch = writeBatch(aliceDb);
+  batch.set(doc(aliceDb, 'users/alice/blocked/bob'), {
+    uid: 'bob', fullName: 'Bob', createdAt: serverTimestamp(),
+  });
+  batch.set(doc(aliceDb, 'users/bob/blockedBy/alice'), {
+    uid: 'alice', createdAt: serverTimestamp(),
+  });
+  batch.delete(doc(aliceDb, 'users/alice/friends/bob'));
+  batch.delete(doc(aliceDb, 'users/bob/friends/alice'));
+  batch.delete(doc(aliceDb, 'friendRequests/alice_bob'));
+  batch.delete(doc(aliceDb, 'friendRequests/bob_alice'));
+
+  await assertSucceeds(batch.commit());
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    for (const path of [
+      'users/alice/friends/bob',
+      'users/bob/friends/alice',
+      'friendRequests/alice_bob',
+      'friendRequests/bob_alice',
+    ]) {
+      const snapshot = await getDoc(doc(db, path));
+      if (snapshot.exists()) throw new Error(`Expected ${path} to be removed by blocking`);
+    }
+  });
+});
+
 test('a block batch can remove both inbox summaries atomically', async () => {
   await seed('conversations/alice_bob', {
     participants: ['alice', 'bob'],
