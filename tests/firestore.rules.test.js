@@ -1352,3 +1352,63 @@ test('moderator rejection of an appeal is recorded in immutable moderation histo
     reason: 'Tampered history',
   }));
 });
+
+
+test('moderator report resolution and dismissal are recorded in immutable moderation history', async () => {
+  await seed('reports/report-to-resolve', {
+    reporterId: 'alice',
+    targetUid: 'bob',
+    contentType: 'account',
+    contentId: 'bob',
+    reason: 'spam',
+    details: 'Repeated unwanted messages',
+    status: 'open',
+    createdAt: new Date(),
+  });
+  const moderatorDb = testEnv.authenticatedContext('mod', { moderator: true }).firestore();
+  const batch = writeBatch(moderatorDb);
+  batch.update(doc(moderatorDb, 'reports/report-to-resolve'), {
+    status: 'resolved',
+    resolvedAt: serverTimestamp(),
+  });
+  batch.set(doc(moderatorDb, 'moderationActions/report-resolved-1'), {
+    targetUid: 'bob',
+    moderatorUid: 'mod',
+    action: 'report_resolved',
+    reason: 'Report resolved: spam',
+    durationHours: null,
+    createdAt: serverTimestamp(),
+  });
+  await assertSucceeds(batch.commit());
+
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  await assertSucceeds(getDoc(doc(bobDb, 'moderationActions/report-resolved-1')));
+  await assertFails(updateDoc(doc(moderatorDb, 'moderationActions/report-resolved-1'), {
+    reason: 'Tampered report history',
+  }));
+
+  await seed('reports/report-to-dismiss', {
+    reporterId: 'alice',
+    targetUid: 'bob',
+    contentType: 'account',
+    contentId: 'bob',
+    reason: 'other',
+    details: 'No violation found',
+    status: 'open',
+    createdAt: new Date(),
+  });
+  const dismissBatch = writeBatch(moderatorDb);
+  dismissBatch.update(doc(moderatorDb, 'reports/report-to-dismiss'), {
+    status: 'dismissed',
+    resolvedAt: serverTimestamp(),
+  });
+  dismissBatch.set(doc(moderatorDb, 'moderationActions/report-dismissed-1'), {
+    targetUid: 'bob',
+    moderatorUid: 'mod',
+    action: 'report_dismissed',
+    reason: 'Report dismissed: other',
+    durationHours: null,
+    createdAt: serverTimestamp(),
+  });
+  await assertSucceeds(dismissBatch.commit());
+});

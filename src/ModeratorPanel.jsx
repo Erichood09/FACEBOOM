@@ -60,7 +60,22 @@ export default function ModeratorPanel({ user, onBack }) {
     try {
       const changes = { status };
       if (status === 'resolved' || status === 'dismissed') changes.resolvedAt = serverTimestamp();
-      await updateDoc(doc(db, 'reports', report.id), changes);
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'reports', report.id), changes);
+      if (status === 'resolved' || status === 'dismissed') {
+        const action = status === 'resolved' ? 'report_resolved' : 'report_dismissed';
+        const detail = String(report.reason || 'community report').replaceAll('_', ' ');
+        batch.set(doc(collection(db, 'moderationActions')), {
+          targetUid: report.targetUid,
+          moderatorUid: user.uid,
+          action,
+          reason: (status === 'resolved' ? 'Report resolved: ' : 'Report dismissed: ')
+            + detail.slice(0, 460),
+          durationHours: null,
+          createdAt: serverTimestamp()
+        });
+      }
+      await batch.commit();
     } catch (err) {
       console.error(err);
       setError('Unable to update the report.');
