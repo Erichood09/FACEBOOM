@@ -2110,3 +2110,42 @@ body { background: var(--fb-page); color: var(--fb-text); }
 }
 .fb-post-edit-actions button:disabled { opacity: .6; cursor: not-allowed; }
 .fb-post-edited-label { color: #65676b; font-size: 12px; font-weight: 400; }
+
+
+/* Inline comment editing controls. */
+.fb-comment-edit {
+  display: grid;
+  gap: 7px;
+  margin: 8px 0;
+  padding: 10px;
+  border: 1px solid #dbe3ed;
+  border-radius: 9px;
+  background: #f7f9fc;
+}
+.fb-comment-edit label { color: #344054; font-size: 12px; font-weight: 700; }
+.fb-comment-edit textarea {
+  width: 100%;
+  min-height: 76px;
+  padding: 9px 10px;
+  border: 1px solid #cfd5dc;
+  border-radius: 8px;
+  background: #fff;
+  color: #1c1e21;
+  font: inherit;
+  resize: vertical;
+}
+.fb-comment-edit small, .fb-comment-edited-label { color: #687684; font-size: 11px; }
+.fb-comment-edit-actions, .fb-comment-own-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.fb-comment-edit-actions button, .fb-comment-own-actions button {
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: #1877f2;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.fb-comment-edit-actions .fb-comment-edit-cancel { background: #e4e6eb; color: #1c1e21; }
+.fb-comment-edit-actions button:disabled { opacity: .6; cursor: not-allowed; }

@@ -1686,3 +1686,45 @@ test('post authors can edit only post text while other members and protected fie
     editedAt: serverTimestamp(),
   }));
 });
+
+
+test('comment authors can edit only their own comment text', async () => {
+  await seed('posts/comment-edit-post', {
+    authorId: 'alice',
+    text: 'Parent post',
+    audience: 'Public',
+    createdAt: new Date(),
+  });
+  await seed('posts/comment-edit-post/comments/comment-edit-1', {
+    authorId: 'alice',
+    authorName: 'Alice',
+    text: 'Original comment',
+    createdAt: new Date(),
+  });
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const aliceComment = doc(aliceDb, 'posts/comment-edit-post/comments/comment-edit-1');
+  const bobComment = doc(bobDb, 'posts/comment-edit-post/comments/comment-edit-1');
+
+  await assertFails(updateDoc(bobComment, {
+    text: 'Changed by another member',
+    editedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(updateDoc(aliceComment, {
+    text: 'Corrected comment',
+    editedAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(aliceComment, {
+    authorId: 'bob',
+    text: 'Attempt to change comment owner',
+    editedAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(aliceComment, {
+    text: '',
+    editedAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(aliceComment, {
+    text: 'x'.repeat(2001),
+    editedAt: serverTimestamp(),
+  }));
+});

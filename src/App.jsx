@@ -132,6 +132,9 @@ function App() {
   const [commentInputs, setCommentInputs] = useState({});
   const [commentErrors, setCommentErrors] = useState({});
   const [expandedComments, setExpandedComments] = useState({});
+  const [editingCommentId, setEditingCommentId] = useState('');
+  const [editingCommentText, setEditingCommentText] = useState('');
+  const [savingCommentEdit, setSavingCommentEdit] = useState(false);
 
   // AUTHENTICATION
   useEffect(() => {
@@ -1022,6 +1025,31 @@ function App() {
         ...previous,
         [postId]: 'Unable to publish your comment. Please try again.'
       }));
+    }
+  }
+
+  // Edit only the text of a comment owned by the signed-in member.
+  async function saveCommentEdit(postId, commentId) {
+    const text = editingCommentText.trim();
+    if (!text) {
+      setCommentErrors((previous) => ({ ...previous, [postId]: 'A comment cannot be empty.' }));
+      return;
+    }
+    if (text.length > 2000 || savingCommentEdit) return;
+    setSavingCommentEdit(true);
+    setCommentErrors((previous) => ({ ...previous, [postId]: '' }));
+    try {
+      await updateDoc(doc(db, 'posts', postId, 'comments', commentId), {
+        text,
+        editedAt: serverTimestamp()
+      });
+      setEditingCommentId('');
+      setEditingCommentText('');
+    } catch (err) {
+      console.error('Edit comment error:', err);
+      setCommentErrors((previous) => ({ ...previous, [postId]: 'Unable to save your comment edit. Please try again.' }));
+    } finally {
+      setSavingCommentEdit(false);
     }
   }
 
@@ -2353,9 +2381,33 @@ function App() {
                           </span>
                         )}
 
-                        <p style={commentTextStyle}>
-                          {comment.text}
-                        </p>
+                        {editingCommentId === comment.id ? (
+                          <div className="fb-comment-edit">
+                            <label htmlFor={`edit-comment-${comment.id}`}>Edit your comment</label>
+                            <textarea
+                              id={`edit-comment-${comment.id}`}
+                              value={editingCommentText}
+                              maxLength={2000}
+                              onChange={(event) => setEditingCommentText(event.target.value)}
+                              aria-label="Edit comment text"
+                            />
+                            <small>{editingCommentText.length}/2000 characters</small>
+                            <div className="fb-comment-edit-actions">
+                              <button type="button" disabled={savingCommentEdit} onClick={() => saveCommentEdit(item.id, comment.id)}>
+                                {savingCommentEdit ? 'Saving...' : 'Save changes'}
+                              </button>
+                              <button type="button" className="fb-comment-edit-cancel" disabled={savingCommentEdit} onClick={() => {
+                                setEditingCommentId('');
+                                setEditingCommentText('');
+                              }}>Cancel</button>
+                            </div>
+                          </div>
+                        ) : (
+                          <p style={commentTextStyle}>
+                            {comment.text}
+                            {comment.editedAt && <small className="fb-comment-edited-label"> · Edited</small>}
+                          </p>
+                        )}
 
                         {comment.authorId !== user.uid && (
                           <SafetyActions
@@ -2372,14 +2424,20 @@ function App() {
                         </small>
 
                         {comment.authorId === user.uid && (
-                          <button
-                            style={deleteCommentButtonStyle}
-                            onClick={() =>
-                              deleteComment(item.id, comment.id)
-                            }
-                          >
-                            Delete Comment
-                          </button>
+                          <div className="fb-comment-own-actions">
+                            <button type="button" onClick={() => {
+                              setEditingCommentId(comment.id);
+                              setEditingCommentText(comment.text || '');
+                              setCommentErrors((previous) => ({ ...previous, [item.id]: '' }));
+                            }}>Edit Comment</button>
+                            <button
+                              type="button"
+                              style={deleteCommentButtonStyle}
+                              onClick={() => deleteComment(item.id, comment.id)}
+                            >
+                              Delete Comment
+                            </button>
+                          </div>
                         )}
                       </div>
                     ))}
