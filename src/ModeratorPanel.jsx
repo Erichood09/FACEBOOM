@@ -141,13 +141,13 @@ export default function ModeratorPanel({ user, onBack }) {
           latestWarning: current.latestWarning || '', warningAt: current.warningAt || null,
           updatedAt: serverTimestamp()
         });
-        batch.set(doc(collection(db, 'moderationActions')), {
+        batch.set(doc(db, 'moderationActions', `appeal_${appeal.id}_${status}`), {
           targetUid: appeal.uid, moderatorUid: user.uid, action: 'reinstate',
           reason: ('Appeal accepted: ' + (note || 'Account reinstated after review.')).slice(0, 500),
           durationHours: null, createdAt: serverTimestamp()
         });
       } else if (status === 'rejected') {
-        batch.set(doc(collection(db, 'moderationActions')), {
+        batch.set(doc(db, 'moderationActions', `appeal_${appeal.id}_${status}`), {
           targetUid: appeal.uid, moderatorUid: user.uid, action: 'appeal_rejected',
           reason: ('Appeal rejected: ' + (note || 'The original moderation decision remains in effect.')).slice(0, 500),
           durationHours: null, createdAt: serverTimestamp()

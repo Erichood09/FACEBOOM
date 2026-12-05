@@ -1330,13 +1330,20 @@ test('moderator rejection of an appeal is recorded in immutable moderation histo
     createdAt: new Date(),
   });
   const moderatorDb = testEnv.authenticatedContext('mod', { moderator: true }).firestore();
+  const rejectedRef = doc(moderatorDb, 'moderationAppeals/appeal-rejected');
+  await assertFails(updateDoc(rejectedRef, {
+    status: 'rejected',
+    moderatorNote: 'The original decision is upheld.',
+    reviewedAt: serverTimestamp(),
+  }));
+
   const batch = writeBatch(moderatorDb);
-  batch.update(doc(moderatorDb, 'moderationAppeals/appeal-rejected'), {
+  batch.update(rejectedRef, {
     status: 'rejected',
     moderatorNote: 'The original decision is upheld.',
     reviewedAt: serverTimestamp(),
   });
-  batch.set(doc(moderatorDb, 'moderationActions/appeal-rejection-1'), {
+  batch.set(doc(moderatorDb, 'moderationActions/appeal_appeal-rejected_rejected'), {
     targetUid: 'bob',
     moderatorUid: 'mod',
     action: 'appeal_rejected',
@@ -1347,10 +1354,37 @@ test('moderator rejection of an appeal is recorded in immutable moderation histo
   await assertSucceeds(batch.commit());
 
   const bobDb = testEnv.authenticatedContext('bob').firestore();
-  await assertSucceeds(getDoc(doc(bobDb, 'moderationActions/appeal-rejection-1')));
-  await assertFails(updateDoc(doc(moderatorDb, 'moderationActions/appeal-rejection-1'), {
+  await assertSucceeds(getDoc(doc(bobDb, 'moderationActions/appeal_appeal-rejected_rejected')));
+  await assertFails(updateDoc(doc(moderatorDb, 'moderationActions/appeal_appeal-rejected_rejected'), {
     reason: 'Tampered history',
   }));
+  await assertFails(updateDoc(rejectedRef, {
+    status: 'accepted',
+    moderatorNote: 'Change final decision',
+    reviewedAt: serverTimestamp(),
+  }));
+
+  await seed('moderationAppeals/appeal-accepted', {
+    uid: 'carol',
+    reason: 'I have provided evidence for review.',
+    status: 'reviewing',
+    createdAt: new Date(),
+  });
+  const acceptedBatch = writeBatch(moderatorDb);
+  acceptedBatch.update(doc(moderatorDb, 'moderationAppeals/appeal-accepted'), {
+    status: 'accepted',
+    moderatorNote: 'Account reinstated after review.',
+    reviewedAt: serverTimestamp(),
+  });
+  acceptedBatch.set(doc(moderatorDb, 'moderationActions/appeal_appeal-accepted_accepted'), {
+    targetUid: 'carol',
+    moderatorUid: 'mod',
+    action: 'reinstate',
+    reason: 'Appeal accepted: Account reinstated after review.',
+    durationHours: null,
+    createdAt: serverTimestamp(),
+  });
+  await assertSucceeds(acceptedBatch.commit());
 });
 
 
