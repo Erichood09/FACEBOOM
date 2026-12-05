@@ -9,6 +9,7 @@ import {
   onSnapshot,
   query,
   serverTimestamp,
+  setDoc,
   where,
   writeBatch
 } from 'firebase/firestore';
@@ -208,17 +209,21 @@ export default function FriendsPanel({ user, profile, onBack }) {
         status: 'pending',
         createdAt: serverTimestamp()
       });
-      batch.set(doc(collection(db, 'users', person.uid, 'notifications')), {
-        type: 'friend_request',
-        actorUid: user.uid,
-        recipientUid: person.uid,
-        requestId,
-        actorName: profile.fullName || 'FACEBOOM User',
-        actorUsername: profile.username || '',
-        createdAt: serverTimestamp(),
-        readAt: null
-      });
       await batch.commit();
+      try {
+        await setDoc(doc(collection(db, 'users', person.uid, 'notifications')), {
+          type: 'friend_request',
+          actorUid: user.uid,
+          recipientUid: person.uid,
+          requestId,
+          actorName: profile.fullName || 'FACEBOOM User',
+          actorUsername: profile.username || '',
+          createdAt: serverTimestamp(),
+          readAt: null
+        });
+      } catch (notificationError) {
+        console.info('Friend request saved without an alert:', notificationError.code || notificationError.message);
+      }
       setMessage(`Friend request sent to ${person.fullName}.`);
     } catch (err) {
       console.error('Send request error:', err);
@@ -256,20 +261,24 @@ export default function FriendsPanel({ user, profile, onBack }) {
       const theirFriendData = publicProfile(myProfile, user.uid);
 
       batch.update(requestRef, { status: 'accepted', respondedAt: serverTimestamp() });
-      batch.set(doc(collection(db, 'users', request.fromUid, 'notifications')), {
-        type: 'friend_accept',
-        actorUid: user.uid,
-        recipientUid: request.fromUid,
-        actorName: profile.fullName || 'FACEBOOM Member',
-        actorUsername: profile.username || '',
-        requestId: request.id,
-        createdAt: serverTimestamp(),
-        readAt: null
-      });
       batch.set(myFriendRef, { ...otherProfile, uid: request.fromUid, friendSince: serverTimestamp() });
       batch.set(theirFriendRef, { ...theirFriendData, uid: user.uid, friendSince: serverTimestamp() });
       batch.set(doc(db, 'publicProfiles', user.uid), myFriendData, { merge: true });
       await batch.commit();
+      try {
+        await setDoc(doc(collection(db, 'users', request.fromUid, 'notifications')), {
+          type: 'friend_accept',
+          actorUid: user.uid,
+          recipientUid: request.fromUid,
+          actorName: profile.fullName || 'FACEBOOM Member',
+          actorUsername: profile.username || '',
+          requestId: request.id,
+          createdAt: serverTimestamp(),
+          readAt: null
+        });
+      } catch (notificationError) {
+        console.info('Friendship saved without an alert:', notificationError.code || notificationError.message);
+      }
       setMessage('Friend request accepted. You are now friends!');
     } catch (err) {
       console.error('Accept request error:', err);
