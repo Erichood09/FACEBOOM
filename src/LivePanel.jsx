@@ -267,6 +267,31 @@ export default function LivePanel({ user, profile, onBack }) {
     } catch (err) { console.error('Request to join live:', err); setError('Could not send your guest request.'); }
   }
 
+  async function removeApprovedGuest(request) {
+    if (!activeStream || activeStream.hostUid !== user.uid || !['approved', 'revoked'].includes(request.status)) return;
+    try {
+      if (request.status === 'approved') {
+        await updateDoc(doc(db, 'liveStreams', activeStream.id, 'guestRequests', request.uid), {
+          status: 'revoked', respondedAt: serverTimestamp()
+        });
+      }
+      const idToken = await user.getIdToken();
+      const response = await fetch(tokenEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({ action: 'remove_guest', streamId: activeStream.id, guestUid: request.uid })
+      });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        throw new Error(payload.error || 'The guest approval was revoked, but the current connection could not be removed. Retry the disconnect.');
+      }
+      setStatus(`Removed ${request.displayName || 'the guest'} from your live broadcast.`);
+    } catch (err) {
+      console.error('Remove live guest:', err);
+      setError(err.message || 'Could not remove the guest. You can retry the disconnect.');
+    }
+  }
+
   async function respondToGuestRequest(request, statusValue) {
     if (!activeStream || activeStream.hostUid !== user.uid || !['approved', 'rejected'].includes(statusValue)) return;
     try {
@@ -474,12 +499,12 @@ export default function LivePanel({ user, profile, onBack }) {
           {activeStream.hostUid === user.uid ? (
             <div style={{ marginTop: 14, padding: 12, border: '1px solid #d7e3f5', borderRadius: 9, background: '#f5f9ff' }}>
               <strong>Guest requests</strong>
-              {guestRequests.filter((request) => request.status === 'pending').length === 0
-                ? <p style={{ margin: '6px 0 0', color: '#687684', fontSize: 13 }}>No pending guest requests.</p>
-                : guestRequests.filter((request) => request.status === 'pending').map((request) => (
+              {guestRequests.filter((request) => ['pending', 'approved', 'revoked'].includes(request.status)).length === 0
+                ? <p style={{ margin: '6px 0 0', color: '#687684', fontSize: 13 }}>No guest requests.</p>
+                : guestRequests.filter((request) => ['pending', 'approved', 'revoked'].includes(request.status)).map((request) => (
                   <div key={request.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', paddingTop: 9 }}>
-                    <span>{request.displayName || 'FACEBOOM member'} wants to join.</span>
-                    <span><button type="button" style={button} onClick={() => respondToGuestRequest(request, 'approved')}>Approve</button><button type="button" style={{ ...muted, marginLeft: 6 }} onClick={() => respondToGuestRequest(request, 'rejected')}>Decline</button></span>
+                    <span>{request.displayName || 'FACEBOOM member'} — {request.status === 'pending' ? 'wants to join' : request.status === 'approved' ? 'connected as a guest' : 'approval revoked'}</span>
+                    <span>{request.status === 'pending' ? <><button type="button" style={button} onClick={() => respondToGuestRequest(request, 'approved')}>Approve</button><button type="button" style={{ ...muted, marginLeft: 6 }} onClick={() => respondToGuestRequest(request, 'rejected')}>Decline</button></> : request.status === 'approved' || request.status === 'revoked' ? <button type="button" style={{ ...muted, marginLeft: 6 }} onClick={() => removeApprovedGuest(request)}>{request.status === 'approved' ? 'Remove guest' : 'Retry disconnect'}</button> : null}</span>
                   </div>
                 ))}
             </div>
