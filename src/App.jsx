@@ -2069,7 +2069,21 @@ function App() {
           </div>
         ) : (
           <>
-            <StoriesTray user={user} profile={profile} blockedUserIds={blockedUserIds} openStoryId={pendingStoryId} onStoryOpened={() => setPendingStoryId('')} />
+            <div className="fb-home-layout">
+              <aside className="fb-home-left-rail" aria-label="Your shortcuts">
+                <div className="fb-rail-profile">
+                  {profile.photoURL ? <img src={profile.photoURL} alt="" /> : <span>{(profile.fullName || user.email || 'F').charAt(0).toUpperCase()}</span>}
+                  <strong>{profile.fullName || 'FACEBOOM Member'}</strong>
+                </div>
+                <button type="button" onClick={() => setShowProfile(true)}>👤 <span>My profile</span></button>
+                <button type="button" onClick={() => setShowFriends(true)}>👥 <span>Friends</span></button>
+                <button type="button" onClick={() => setShowMessages(true)}>💬 <span>Messages</span></button>
+                <button type="button" onClick={() => setShowNotifications(true)}>🔔 <span>Notifications</span></button>
+                <button type="button" onClick={() => setShowSavedPosts(true)}>🔖 <span>Saved posts</span></button>
+                <button type="button" onClick={() => setShowSettings(true)}>⚙️ <span>Settings</span></button>
+              </aside>
+              <div className="fb-home-center">
+                <StoriesTray user={user} profile={profile} blockedUserIds={blockedUserIds} openStoryId={pendingStoryId} onStoryOpened={() => setPendingStoryId('')} />
 
             <section className="fb-feed-welcome" style={cardStyle}>
               <h2>Welcome to FACEBOOM!</h2>
@@ -2477,6 +2491,24 @@ function App() {
                 </article>
               );
             })}
+              </div>
+              <aside className="fb-home-right-rail" aria-label="FACEBOOM information">
+                <section className="fb-rail-info-card">
+                  <h3>Welcome to FACEBOOM</h3>
+                  <p>Connect with friends, share updates and join conversations.</p>
+                  <button type="button" onClick={() => setShowGuidelines(true)}>Community guidelines</button>
+                </section>
+                <section className="fb-rail-info-card">
+                  <h3>Your account</h3>
+                  <p>Keep your profile up to date so friends can recognise you.</p>
+                  <button type="button" onClick={() => setShowProfile(true)}>View your profile</button>
+                </section>
+                <section className="fb-rail-footer">
+                  <a href="mailto:faceboom.support@gmail.com">Help &amp; support</a>
+                  <span>FACEBOOM · Connect with people</span>
+                </section>
+              </aside>
+            </div>
           </>
         )}
           </>
