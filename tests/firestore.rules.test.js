@@ -1649,3 +1649,40 @@ test('moderator starting a report review is recorded in immutable moderation his
     resolvedAt: serverTimestamp(),
   }));
 });
+
+test('post authors can edit only post text while other members and protected fields remain blocked', async () => {
+  await seed('posts/editable-post', {
+    authorId: 'alice',
+    authorName: 'Alice',
+    authorUsername: 'alice',
+    authorPhotoURL: '',
+    text: 'Original post text',
+    audience: 'Public',
+    createdAt: new Date(),
+  });
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const postRef = doc(aliceDb, 'posts/editable-post');
+
+  await assertFails(updateDoc(doc(bobDb, 'posts/editable-post'), {
+    text: 'Changed by another member',
+    editedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(updateDoc(postRef, {
+    text: 'Updated by the author',
+    editedAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(postRef, {
+    audience: 'Only me',
+    editedAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(postRef, {
+    authorId: 'bob',
+    text: 'Attempt to change ownership',
+    editedAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(postRef, {
+    text: 'x'.repeat(5001),
+    editedAt: serverTimestamp(),
+  }));
+});

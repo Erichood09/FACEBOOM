@@ -621,7 +621,15 @@ service cloud.firestore {
             ? 'Friends'
             : get(/databases/$(database)/documents/users/$(request.auth.uid)/settings/privacy).data.futurePosts);
 
-      allow update: if false;
+      // Authors may edit only the text and edit timestamp of their own posts.
+      // Audience, author identity, media and creation metadata remain immutable.
+      allow update: if activeMember()
+        && resource.data.authorId == request.auth.uid
+        && request.resource.data.authorId == resource.data.authorId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt'])
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 5000
+        && request.resource.data.editedAt == request.time;
 
       allow delete: if activeMember()
         && resource.data.authorId == request.auth.uid;
