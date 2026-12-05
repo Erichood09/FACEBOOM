@@ -121,6 +121,7 @@ function App() {
   const [feedError, setFeedError] = useState('');
   const [postError, setPostError] = useState('');
   const [feedFilter, setFeedFilter] = useState('all');
+  const [friendUserIds, setFriendUserIds] = useState([]);
   const [feedSearch, setFeedSearch] = useState('');
 
   // PHOTO AND VIDEO STATES
@@ -435,7 +436,7 @@ function App() {
   // LOAD ONLY POSTS THAT THE CURRENT MEMBER IS AUTHORIZED TO READ.
   // Firestore rules independently enforce the same audience constraints.
   useEffect(() => {
-    if (!user) { setPosts([]); return undefined; }
+    if (!user) { setPosts([]); setFriendUserIds([]); return undefined; }
 
     let active = true;
     const unsubscribers = [];
@@ -464,6 +465,7 @@ function App() {
         if (!active) return;
         const friendIds = friendsSnapshot.docs.map((item) => item.id)
           .filter((friendUid) => !blockedUserIds.includes(friendUid));
+        setFriendUserIds(friendIds);
         const postsCollection = collection(db, 'posts');
         const feedQueries = [
           query(postsCollection, where('audience', '==', 'Public'), orderBy('createdAt', 'desc'), limit(60)),
@@ -1548,6 +1550,7 @@ function App() {
     if (showSavedPosts && !savedPostIds.includes(item.id)) return false;
     if (!showSavedPosts) {
       if (feedFilter === 'mine' && item.authorId !== user.uid) return false;
+      if (feedFilter === 'friends' && !friendUserIds.includes(item.authorId)) return false;
       if (feedFilter === 'photos' && (!item.mediaUrl || item.mediaType === 'video')) return false;
       if (feedFilter === 'videos' && item.mediaType !== 'video') return false;
     }
@@ -2215,6 +2218,7 @@ function App() {
                 <div className="fb-feed-filter-row" role="group" aria-label="Filter posts">
                   {[
                     ['all', 'All posts'],
+                    ['friends', 'Friends'],
                     ['mine', 'My posts'],
                     ['photos', 'Photos'],
                     ['videos', 'Videos']
