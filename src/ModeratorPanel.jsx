@@ -62,13 +62,13 @@ export default function ModeratorPanel({ user, onBack }) {
       if (status === 'resolved' || status === 'dismissed') changes.resolvedAt = serverTimestamp();
       if (status === 'open') changes.resolvedAt = null;
       const batch = writeBatch(db);
-      batch.update(doc(db, 'reports', report.id), changes);
       if (status === 'resolved' || status === 'dismissed' || status === 'open') {
         const action = status === 'open' ? 'report_reopened'
           : status === 'resolved' ? 'report_resolved' : 'report_dismissed';
         const detail = String(report.reason || 'community report').replaceAll('_', ' ');
-        const actionId = status === 'open' ? `report_${report.id}_reopened` : `report_${report.id}_${status}`;
-        batch.set(doc(db, 'moderationActions', actionId), {
+        const actionRef = doc(collection(db, 'moderationActions'));
+        changes.auditId = actionRef.id;
+        batch.set(actionRef, {
           targetUid: report.targetUid,
           moderatorUid: user.uid,
           action,
@@ -79,6 +79,7 @@ export default function ModeratorPanel({ user, onBack }) {
           createdAt: serverTimestamp()
         });
       }
+      batch.update(doc(db, 'reports', report.id), changes);
       await batch.commit();
     } catch (err) {
       console.error(err);
