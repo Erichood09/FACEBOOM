@@ -799,7 +799,7 @@ service cloud.firestore {
       allow read: if (activeMember() && resource.data.reporterId == request.auth.uid) || isModerator();
       allow update: if isModerator()
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['status', 'moderatorNote', 'resolvedAt'])
+          .hasOnly(['status', 'moderatorNote', 'resolvedAt', 'auditId'])
         && (!('moderatorNote' in request.resource.data)
           || (request.resource.data.moderatorNote is string
             && request.resource.data.moderatorNote.size() <= 1000))
@@ -811,8 +811,8 @@ service cloud.firestore {
             request.resource.data.status in ['resolved', 'dismissed']
             && resource.data.status in ['open', 'reviewing']
             && request.resource.data.resolvedAt == request.time
-            && existsAfter(/databases/$(database)/documents/moderationActions/$( 'report_' + reportId + '_' + request.resource.data.status))
-            && getAfter(/databases/$(database)/documents/moderationActions/$( 'report_' + reportId + '_' + request.resource.data.status)).data.targetUid == resource.data.targetUid
+            && existsAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.auditId))
+            && getAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.auditId)).data.targetUid == resource.data.targetUid
             && getAfter(/databases/$(database)/documents/moderationActions/$( 'report_' + reportId + '_' + request.resource.data.status)).data.moderatorUid == request.auth.uid
             && getAfter(/databases/$(database)/documents/moderationActions/$( 'report_' + reportId + '_' + request.resource.data.status)).data.action
               == (request.resource.data.status == 'resolved' ? 'report_resolved' : 'report_dismissed')
@@ -822,8 +822,8 @@ service cloud.firestore {
             request.resource.data.status == 'open'
             && resource.data.status in ['reviewing', 'resolved', 'dismissed']
             && request.resource.data.resolvedAt == null
-            && existsAfter(/databases/$(database)/documents/moderationActions/$( 'report_' + reportId + '_reopened'))
-            && getAfter(/databases/$(database)/documents/moderationActions/$( 'report_' + reportId + '_reopened')).data.targetUid == resource.data.targetUid
+            && existsAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.auditId))
+            && getAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.auditId)).data.targetUid == resource.data.targetUid
             && getAfter(/databases/$(database)/documents/moderationActions/$( 'report_' + reportId + '_reopened')).data.moderatorUid == request.auth.uid
             && getAfter(/databases/$(database)/documents/moderationActions/$( 'report_' + reportId + '_reopened')).data.action == 'report_reopened'
             && getAfter(/databases/$(database)/documents/moderationActions/$( 'report_' + reportId + '_reopened')).data.createdAt == request.time
