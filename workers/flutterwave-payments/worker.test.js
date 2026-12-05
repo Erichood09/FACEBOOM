@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isTestConfiguration, paymentMatchesOrder, safeEqual } from './src/index.js';
+import { isTestConfiguration, paymentCreditResult, paymentMatchesOrder, safeEqual } from './src/index.js';
 
 const order = {
   tx_ref: 'FB-test-reference',
@@ -54,4 +54,14 @@ test('compares webhook secrets without accepting different values', () => {
   assert.equal(safeEqual('webhook-secret', 'wrong-secret'), false);
   assert.equal(safeEqual('short', 'longer'), false);
   assert.equal(safeEqual('', ''), true);
+});
+
+
+test('reports coins as added only when this verification inserts the unique ledger entry', () => {
+  assert.deepEqual(paymentCreditResult(250, 1, 250), {
+    verified: true, balance: 250, coinsAdded: 250, alreadyCredited: false
+  });
+  assert.deepEqual(paymentCreditResult(250, 0, 250), {
+    verified: true, balance: 250, coinsAdded: 0, alreadyCredited: true
+  });
 });

@@ -77,7 +77,9 @@ export default function WalletPanel({ user, onBack }) {
             body: JSON.stringify({ transactionId, txRef })
           });
           returnAttempt.current = attemptKey;
-          if (active) setMessage(`Payment verified. ${result.coinsAdded} coins were added to your wallet.`);
+          if (active) setMessage(Number(result.coinsAdded) > 0
+            ? `Payment verified. ${Number(result.coinsAdded).toLocaleString()} coins were added to your wallet.`
+            : 'Payment verified. These coins were already in your wallet, so no duplicate credit was made.');
           params.delete('wallet');
           params.delete('status');
           params.delete('tx_ref');
