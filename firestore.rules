@@ -664,7 +664,15 @@ service cloud.firestore {
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 2000;
 
-        allow update: if false;
+        // Authors may edit only their comment text and edit timestamp.
+        allow update: if activeMember()
+          && resource.data.authorId == request.auth.uid
+          && request.resource.data.authorId == resource.data.authorId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt'])
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 2000
+          && request.resource.data.editedAt == request.time;
 
         allow delete: if activeMember()
           && resource.data.authorId == request.auth.uid;
