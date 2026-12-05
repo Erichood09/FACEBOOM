@@ -644,34 +644,6 @@ service cloud.firestore {
           );
       }
 
-      // COMMENTS
-      // Every live interaction must be committed atomically with this per-member
-      // limiter document. Rules enforce the interval, so modified clients cannot
-      // bypass the pacing by writing directly to the event collections.
-      match /liveRateLimits/{userId} {
-        allow get: if activeMember() && request.auth.uid == userId;
-        allow list: if false;
-        allow create: if activeMember()
-          && request.auth.uid == userId
-          && request.resource.data.uid == userId
-          && request.resource.data.eventType in ['comment', 'heart', 'gift']
-          && request.resource.data.lastActionAt == request.time
-          && request.resource.data.keys().hasOnly(['uid', 'eventType', 'eventId', 'lastActionAt'])
-          && request.resource.data.eventId is string
-          && request.resource.data.eventId.size() > 0;
-        allow update: if activeMember()
-          && request.auth.uid == userId
-          && resource.data.uid == userId
-          && request.resource.data.uid == userId
-          && request.resource.data.eventType in ['comment', 'heart', 'gift']
-          && request.resource.data.lastActionAt == request.time
-          && request.time >= resource.data.lastActionAt + duration.value(700, 'ms')
-          && request.resource.data.keys().hasOnly(['uid', 'eventType', 'eventId', 'lastActionAt'])
-          && request.resource.data.eventId is string
-          && request.resource.data.eventId.size() > 0;
-        allow delete: if false;
-      }
-
       match /comments/{commentId} {
         // Comment visibility must never exceed the parent post's audience.
         allow read: if activeMember() && canInteractWithPost(postId);
@@ -1089,6 +1061,31 @@ service cloud.firestore {
             || (resource.data.status == 'approved'
               && request.resource.data.status == 'revoked')
           );
+        allow delete: if false;
+      }
+
+      // Each live interaction must be paired atomically with a per-member limiter.
+      match /liveRateLimits/{userId} {
+        allow get: if activeMember() && request.auth.uid == userId;
+        allow list: if false;
+        allow create: if activeMember()
+          && request.auth.uid == userId
+          && request.resource.data.uid == userId
+          && request.resource.data.eventType in ['comment', 'heart', 'gift']
+          && request.resource.data.lastActionAt == request.time
+          && request.resource.data.keys().hasOnly(['uid', 'eventType', 'eventId', 'lastActionAt'])
+          && request.resource.data.eventId is string
+          && request.resource.data.eventId.size() > 0;
+        allow update: if activeMember()
+          && request.auth.uid == userId
+          && resource.data.uid == userId
+          && request.resource.data.uid == userId
+          && request.resource.data.eventType in ['comment', 'heart', 'gift']
+          && request.resource.data.lastActionAt == request.time
+          && request.time >= resource.data.lastActionAt + duration.value(700, 'ms')
+          && request.resource.data.keys().hasOnly(['uid', 'eventType', 'eventId', 'lastActionAt'])
+          && request.resource.data.eventId is string
+          && request.resource.data.eventId.size() > 0;
         allow delete: if false;
       }
 
