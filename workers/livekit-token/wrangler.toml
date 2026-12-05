@@ -6,6 +6,7 @@ compatibility_flags = ["nodejs_compat"]
 [vars]
 FIREBASE_PROJECT_IDS = "faceboom-46273,faceboom-live-test"
 FACEBOOM_ORIGINS = "https://faceboom-46273.web.app,https://faceboom-46273--pr-3-c7h0oysl.web.app"
+LIVEKIT_SERVER_URL = "https://faceboom-ihj6albn.livekit.cloud"
 
 [previews.vars]
 FIREBASE_PROJECT_IDS = "faceboom-46273,faceboom-live-test"
