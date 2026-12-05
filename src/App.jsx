@@ -40,6 +40,7 @@ import {
   orderBy,
   onSnapshot,
   deleteDoc,
+  updateDoc,
   serverTimestamp,
   runTransaction,
   where,
@@ -109,6 +110,9 @@ function App() {
 
   // POST STATES
   const [post, setPost] = useState('');
+  const [editingPostId, setEditingPostId] = useState('');
+  const [editingPostText, setEditingPostText] = useState('');
+  const [savingPostEdit, setSavingPostEdit] = useState(false);
   const [posts, setPosts] = useState([]);
   const [blockedUserIds, setBlockedUserIds] = useState([]);
   const [postLikes, setPostLikes] = useState({});
@@ -1040,6 +1044,31 @@ function App() {
         ...previous,
         [postId]: 'Unable to delete this comment.'
       }));
+    }
+  }
+
+  // Edit only the text of a post owned by the signed-in member.
+  async function savePostEdit(item) {
+    const text = editingPostText.trim();
+    if (!text && !item.mediaUrl) {
+      setFeedError('A post must contain text or media.');
+      return;
+    }
+    if (text.length > 5000 || savingPostEdit) return;
+    setSavingPostEdit(true);
+    setFeedError('');
+    try {
+      await updateDoc(doc(db, 'posts', item.id), {
+        text,
+        editedAt: serverTimestamp()
+      });
+      setEditingPostId('');
+      setEditingPostText('');
+    } catch (err) {
+      console.error('Edit post error:', err);
+      setFeedError('Unable to save your post edit. Please try again.');
+    } finally {
+      setSavingPostEdit(false);
     }
   }
 
@@ -2208,11 +2237,33 @@ function App() {
                     contentId={item.id}
                   />
 
-                  {item.text && (
+                  {editingPostId === item.id ? (
+                    <div className="fb-post-edit">
+                      <label htmlFor={`edit-post-${item.id}`}>Edit your post</label>
+                      <textarea
+                        id={`edit-post-${item.id}`}
+                        value={editingPostText}
+                        maxLength={5000}
+                        onChange={(event) => setEditingPostText(event.target.value)}
+                        aria-label="Edit post text"
+                      />
+                      <div className="fb-post-edit-meta">{editingPostText.length}/5000 characters</div>
+                      <div className="fb-post-edit-actions">
+                        <button type="button" disabled={savingPostEdit} onClick={() => savePostEdit(item)}>
+                          {savingPostEdit ? 'Saving...' : 'Save changes'}
+                        </button>
+                        <button type="button" className="fb-post-edit-cancel" disabled={savingPostEdit} onClick={() => {
+                          setEditingPostId('');
+                          setEditingPostText('');
+                        }}>Cancel</button>
+                      </div>
+                    </div>
+                  ) : item.text ? (
                     <p style={postTextStyle}>
                       {item.text}
+                      {item.editedAt && <small className="fb-post-edited-label"> · Edited</small>}
                     </p>
-                  )}
+                  ) : null}
 
                   {/* DISPLAY POST PHOTO OR VIDEO */}
                   {item.mediaUrl && (
@@ -2252,9 +2303,16 @@ function App() {
                       </button>
                       <span className="fb-post-like-count" aria-live="polite">{likes.count} Likes</span>
                       {item.authorId === user.uid && (
-                        <button type="button" className="fb-post-action fb-post-delete" style={deleteButtonStyle} onClick={() => deletePost(item.id)}>
-                          Delete Post
-                        </button>
+                        <>
+                          <button type="button" className="fb-post-action" onClick={() => {
+                            setEditingPostId(item.id);
+                            setEditingPostText(item.text || '');
+                            setFeedError('');
+                          }}>Edit Post</button>
+                          <button type="button" className="fb-post-action fb-post-delete" style={deleteButtonStyle} onClick={() => deletePost(item.id)}>
+                            Delete Post
+                          </button>
+                        </>
                       )}
                     </div>
 
