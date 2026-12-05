@@ -1320,3 +1320,35 @@ test('Friends of friends currently means confirmed friends for profile details, 
   await assertFails(getDoc(doc(malloryDb, 'stories/foaf-story')));
   await assertSucceeds(getDoc(doc(aliceDb, 'profileDetails/alice')));
 });
+
+
+test('moderator rejection of an appeal is recorded in immutable moderation history', async () => {
+  await seed('moderationAppeals/appeal-rejected', {
+    uid: 'bob',
+    reason: 'I believe the account restriction was applied in error.',
+    status: 'open',
+    createdAt: new Date(),
+  });
+  const moderatorDb = testEnv.authenticatedContext('mod', { moderator: true }).firestore();
+  const batch = writeBatch(moderatorDb);
+  batch.update(doc(moderatorDb, 'moderationAppeals/appeal-rejected'), {
+    status: 'rejected',
+    moderatorNote: 'The original decision is upheld.',
+    reviewedAt: serverTimestamp(),
+  });
+  batch.set(doc(moderatorDb, 'moderationActions/appeal-rejection-1'), {
+    targetUid: 'bob',
+    moderatorUid: 'mod',
+    action: 'appeal_rejected',
+    reason: 'Appeal rejected: The original decision is upheld.',
+    durationHours: null,
+    createdAt: serverTimestamp(),
+  });
+  await assertSucceeds(batch.commit());
+
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  await assertSucceeds(getDoc(doc(bobDb, 'moderationActions/appeal-rejection-1')));
+  await assertFails(updateDoc(doc(moderatorDb, 'moderationActions/appeal-rejection-1'), {
+    reason: 'Tampered history',
+  }));
+});
