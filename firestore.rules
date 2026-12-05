@@ -484,6 +484,31 @@ service cloud.firestore {
         );
     }
 
+    function validPublicRepost(data) {
+      let shared = data.sharedPost;
+      let sourcePath = /databases/$(database)/documents/posts/$(shared.postId);
+      let source = get(sourcePath).data;
+      return shared is map
+        && shared.keys().hasAll([
+          'postId', 'authorId', 'authorName', 'authorUsername',
+          'authorPhotoURL', 'text', 'mediaUrl', 'mediaType', 'createdAt'
+        ])
+        && shared.keys().hasOnly([
+          'postId', 'authorId', 'authorName', 'authorUsername',
+          'authorPhotoURL', 'text', 'mediaUrl', 'mediaType', 'createdAt'
+        ])
+        && exists(sourcePath)
+        && source.audience == 'Public'
+        && shared.authorId == source.authorId
+        && shared.authorName == (('authorName' in source) ? source.authorName : 'FACEBOOM User')
+        && shared.authorUsername == (('authorUsername' in source) ? source.authorUsername : '')
+        && shared.authorPhotoURL == (('authorPhotoURL' in source) ? source.authorPhotoURL : '')
+        && shared.text == (('text' in source) ? source.text : '')
+        && shared.mediaUrl == (('mediaUrl' in source) ? source.mediaUrl : '')
+        && shared.mediaType == (('mediaType' in source) ? source.mediaType : '')
+        && shared.createdAt == source.createdAt;
+    }
+
     function canInteractWithPost(postId) {
       let postPath = /databases/$(database)/documents/posts/$(postId);
       let postData = get(postPath).data;
@@ -620,6 +645,12 @@ service cloud.firestore {
             || !('futurePosts' in get(/databases/$(database)/documents/users/$(request.auth.uid)/settings/privacy).data))
             ? 'Friends'
             : get(/databases/$(database)/documents/users/$(request.auth.uid)/settings/privacy).data.futurePosts);
+        && (
+          !('sharedPost' in request.resource.data)
+          || validPublicRepost(request.resource.data)
+        )
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 5000;
 
       // Authors may edit only the text and edit timestamp of their own posts.
       // Audience, author identity, media and creation metadata remain immutable.
