@@ -806,7 +806,7 @@ service cloud.firestore {
         && (
           (request.resource.data.status == 'reviewing'
             && resource.data.status in ['open', 'reviewing']
-            && !('resolvedAt' in request.resource.data))
+            && (!('resolvedAt' in request.resource.data) || request.resource.data.resolvedAt == null))
           || (
             request.resource.data.status in ['resolved', 'dismissed']
             && resource.data.status in ['open', 'reviewing']
