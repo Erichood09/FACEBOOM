@@ -805,8 +805,13 @@ service cloud.firestore {
             && request.resource.data.moderatorNote.size() <= 1000))
         && (
           (request.resource.data.status == 'reviewing'
-            && resource.data.status in ['open', 'reviewing']
-            && (!('resolvedAt' in request.resource.data) || request.resource.data.resolvedAt == null))
+            && resource.data.status == 'open'
+            && (!('resolvedAt' in request.resource.data) || request.resource.data.resolvedAt == null)
+            && existsAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.auditId))
+            && getAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.auditId)).data.targetUid == resource.data.targetUid
+            && getAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.auditId)).data.moderatorUid == request.auth.uid
+            && getAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.auditId)).data.action == 'report_review_started'
+            && getAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.auditId)).data.createdAt == request.time)
           || (
             request.resource.data.status in ['resolved', 'dismissed']
             && resource.data.status in ['open', 'reviewing']
@@ -869,7 +874,7 @@ service cloud.firestore {
       allow create: if isModerator()
         && request.resource.data.moderatorUid == request.auth.uid
         && request.resource.data.targetUid is string
-        && request.resource.data.action in ['warning', 'suspend', 'ban', 'reinstate', 'appeal_rejected', 'report_resolved', 'report_dismissed', 'report_reopened']
+        && request.resource.data.action in ['warning', 'suspend', 'ban', 'reinstate', 'appeal_rejected', 'report_review_started', 'report_resolved', 'report_dismissed', 'report_reopened']
         && request.resource.data.reason is string
         && request.resource.data.reason.size() > 0
         && request.resource.data.reason.size() <= 500
