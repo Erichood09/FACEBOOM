@@ -87,6 +87,46 @@ test('friend-request notifications can only be created atomically for a real req
   }));
 });
 
+test('disabled message notifications do not block message delivery', async () => {
+  await seed('users/bob/settings/privacy', {
+    whoCanMessage: 'Everyone',
+    notifyMessages: false,
+  });
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const batch = writeBatch(aliceDb);
+
+  batch.set(doc(aliceDb, 'conversations/alice_bob'), {
+    participants: ['alice', 'bob'],
+    createdBy: 'alice',
+    lastMessage: 'Hello Bob',
+    lastSenderId: 'alice',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  batch.set(doc(aliceDb, 'conversations/alice_bob/messages/first-message'), {
+    text: 'Hello Bob',
+    senderId: 'alice',
+    senderName: 'Alice',
+    createdAt: serverTimestamp(),
+    readAt: null,
+  });
+
+  await assertSucceeds(batch.commit());
+
+  // The recipient's preference suppresses only the alert, not the message.
+  await assertFails(setDoc(doc(aliceDb, 'users/bob/notifications/message-alert'), {
+    type: 'message',
+    actorUid: 'alice',
+    recipientUid: 'bob',
+    actorName: 'Alice',
+    actorUsername: 'alice',
+    conversationId: 'alice_bob',
+    messageId: 'first-message',
+    createdAt: serverTimestamp(),
+    readAt: null,
+  }));
+});
+
 test('recipient notification preferences suppress friend-request alerts', async () => {
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
   await seed('users/bob/settings/privacy', { notifyFriendRequests: false });
