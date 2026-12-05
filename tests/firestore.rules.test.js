@@ -1747,3 +1747,36 @@ test('members can change only their own post reaction to an allowed reaction', a
   await assertFails(updateDoc(bobLike, { userId: 'alice', reaction: '😡' }));
   await assertFails(updateDoc(bobLike, { createdAt: serverTimestamp(), reaction: '😢' }));
 });
+
+
+test('members can reply to an existing top-level comment but cannot create nested or orphan replies', async () => {
+  await seed('posts/reply-post', {
+    authorId: 'alice', text: 'Post for replies', audience: 'Public', createdAt: new Date(),
+  });
+  await seed('posts/reply-post/comments/root-comment', {
+    authorId: 'alice', authorName: 'Alice', text: 'A top-level comment', createdAt: new Date(),
+  });
+  await seed('posts/reply-post/comments/existing-reply', {
+    authorId: 'bob', authorName: 'Bob', text: 'An existing reply',
+    parentCommentId: 'root-comment', createdAt: new Date(),
+  });
+
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const replyRef = doc(bobDb, 'posts/reply-post/comments/new-reply');
+  await assertSucceeds(setDoc(replyRef, {
+    authorId: 'bob', authorName: 'Bob', text: 'A valid reply',
+    parentCommentId: 'root-comment', createdAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(bobDb, 'posts/reply-post/comments/orphan-reply'), {
+    authorId: 'bob', text: 'Reply to missing comment',
+    parentCommentId: 'missing-comment', createdAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(bobDb, 'posts/reply-post/comments/nested-reply'), {
+    authorId: 'bob', text: 'Reply to a reply',
+    parentCommentId: 'existing-reply', createdAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(bobDb, 'posts/reply-post/comments/empty-reply'), {
+    authorId: 'bob', text: '  ',
+    parentCommentId: 'root-comment', createdAt: serverTimestamp(),
+  }));
+});
