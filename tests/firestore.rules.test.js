@@ -141,6 +141,7 @@ test('disabled friend-request alerts do not block requests or acceptances', asyn
     createdAt: serverTimestamp(), readAt: null,
   }));
 
+  await seed('users/alice/settings/privacy', { notifyFriendRequests: false });
   await seed('friendRequests/alice_bob', {
     fromUid: 'alice', toUid: 'bob', status: 'accepted',
   });
