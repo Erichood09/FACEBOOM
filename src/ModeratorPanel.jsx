@@ -65,7 +65,7 @@ export default function ModeratorPanel({ user, onBack }) {
       if (status === 'resolved' || status === 'dismissed') {
         const action = status === 'resolved' ? 'report_resolved' : 'report_dismissed';
         const detail = String(report.reason || 'community report').replaceAll('_', ' ');
-        batch.set(doc(collection(db, 'moderationActions')), {
+        batch.set(doc(db, 'moderationActions', `report_${report.id}_${status}`), {
           targetUid: report.targetUid,
           moderatorUid: user.uid,
           action,
