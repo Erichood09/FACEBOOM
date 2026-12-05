@@ -2366,6 +2366,40 @@ function App() {
           </>
         )}
       </main>
+
+      <nav className="fb-mobile-bottom-nav" aria-label="Quick navigation">
+        <button type="button" className={!(showGuidelines || showSettings || showProfile || showNotifications || showWallet || showFriends || showMessages || showModerator || showLive || showSavedPosts) ? "active" : ""} aria-current={!(showGuidelines || showSettings || showProfile || showNotifications || showWallet || showFriends || showMessages || showModerator || showLive || showSavedPosts) ? "page" : undefined} onClick={() => {
+          setShowGuidelines(false); setShowSettings(false); setShowProfile(false);
+          setShowNotifications(false); setShowWallet(false); setShowFriends(false);
+          setShowMessages(false); setShowModerator(false); setShowLive(false);
+          setShowSavedPosts(false); setEditingProfile(false);
+        }}><span className="fb-mobile-nav-icon" aria-hidden="true">⌂</span><span>Home</span></button>
+        <button type="button" className={showFriends ? "active" : ""} aria-current={showFriends ? "page" : undefined} onClick={() => {
+          setShowGuidelines(false); setShowSettings(false); setShowProfile(false);
+          setShowNotifications(false); setShowWallet(false); setShowMessages(false);
+          setShowModerator(false); setShowLive(false); setShowSavedPosts(false);
+          setEditingProfile(false); setShowFriends(true);
+        }}><span className="fb-mobile-nav-icon" aria-hidden="true">♧</span><span>Friends</span></button>
+        <button type="button" className={showMessages ? "active" : ""} aria-current={showMessages ? "page" : undefined} onClick={() => {
+          setShowGuidelines(false); setShowSettings(false); setShowProfile(false);
+          setShowNotifications(false); setShowWallet(false); setShowFriends(false);
+          setShowMessages(true); setShowModerator(false); setShowLive(false);
+          setShowSavedPosts(false); setEditingProfile(false);
+        }}><span className="fb-mobile-nav-icon" aria-hidden="true">✉</span><span>Messages</span></button>
+        <button type="button" className={showNotifications ? "active" : ""} aria-current={showNotifications ? "page" : undefined} onClick={() => {
+          setShowGuidelines(false); setShowSettings(false); setShowProfile(false);
+          setShowNotifications(true); setShowWallet(false); setShowFriends(false);
+          setShowMessages(false); setShowModerator(false); setShowLive(false);
+          setShowSavedPosts(false); setEditingProfile(false);
+        }}><span className="fb-mobile-nav-icon" aria-hidden="true">♢{unreadNotificationCount > 0 && <i>{unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}</i>}</span><span>Alerts</span></button>
+        <button type="button" className={showProfile ? "active" : ""} aria-current={showProfile ? "page" : undefined} onClick={() => {
+          setShowGuidelines(false); setShowSettings(false); setShowProfile(true);
+          setShowNotifications(false); setShowWallet(false); setShowFriends(false);
+          setShowMessages(false); setShowModerator(false); setShowLive(false);
+          setShowSavedPosts(false); setEditingProfile(false);
+          setProfileMessage(''); setProfileError('');
+        }}><span className="fb-mobile-nav-icon" aria-hidden="true">♙</span><span>Profile</span></button>
+      </nav>
     </div>
   );
 }
