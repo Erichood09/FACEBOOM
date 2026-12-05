@@ -902,6 +902,30 @@ service cloud.firestore {
         && request.resource.data.toUid != request.auth.uid
         && canReceiveFriendRequest(request.resource.data.toUid)
         && request.resource.data.status == 'pending'
+        && request.resource.data.keys().hasOnly([
+          'fromUid', 'toUid', 'fromName', 'fromUsername', 'fromPhotoURL',
+          'fromCountry', 'toName', 'toUsername', 'status', 'createdAt'
+        ])
+        && (!('fromName' in request.resource.data)
+          || (request.resource.data.fromName is string
+            && request.resource.data.fromName.size() <= 120))
+        && (!('fromUsername' in request.resource.data)
+          || (request.resource.data.fromUsername is string
+            && request.resource.data.fromUsername.size() <= 40))
+        && (!('fromPhotoURL' in request.resource.data)
+          || (request.resource.data.fromPhotoURL is string
+            && request.resource.data.fromPhotoURL.size() <= 2048))
+        && (!('fromCountry' in request.resource.data)
+          || (request.resource.data.fromCountry is string
+            && request.resource.data.fromCountry.size() <= 80))
+        && (!('toName' in request.resource.data)
+          || (request.resource.data.toName is string
+            && request.resource.data.toName.size() <= 120))
+        && (!('toUsername' in request.resource.data)
+          || (request.resource.data.toUsername is string
+            && request.resource.data.toUsername.size() <= 40))
+        && (!('createdAt' in request.resource.data)
+          || request.resource.data.createdAt == request.time)
         && !blockedEither(request.auth.uid, request.resource.data.toUid);
 
       allow update: if activeMember()
