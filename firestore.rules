@@ -645,6 +645,31 @@ service cloud.firestore {
       }
 
       // COMMENTS
+      // Every live interaction must be committed atomically with this per-member
+      // limiter document. Rules enforce the interval, so modified clients cannot
+      // bypass the pacing by writing directly to the event collections.
+      match /liveRateLimits/{userId} {
+        allow get: if activeMember() && request.auth.uid == userId;
+        allow list: if false;
+        allow create: if activeMember()
+          && request.auth.uid == userId
+          && request.resource.data.uid == userId
+          && request.resource.data.eventType in ['comment', 'heart', 'gift']
+          && request.resource.data.lastActionAt == request.time
+          && request.resource.data.keys().hasOnly(['uid', 'eventType', 'eventId', 'lastActionAt'])
+          && liveRateLimitMatches(streamId, request.resource.data.eventType);
+        allow update: if activeMember()
+          && request.auth.uid == userId
+          && resource.data.uid == userId
+          && request.resource.data.uid == userId
+          && request.resource.data.eventType in ['comment', 'heart', 'gift']
+          && request.resource.data.lastActionAt == request.time
+          && request.time >= resource.data.lastActionAt + duration.value(700, 'ms')
+          && request.resource.data.keys().hasOnly(['uid', 'eventType', 'eventId', 'lastActionAt'])
+          && liveRateLimitMatches(streamId, request.resource.data.eventType);
+        allow delete: if false;
+      }
+
       match /comments/{commentId} {
         // Comment visibility must never exceed the parent post's audience.
         allow read: if activeMember() && canInteractWithPost(postId);
@@ -981,6 +1006,25 @@ service cloud.firestore {
           resource.data.toUid == request.auth.uid
         );
     }
+    function liveRateLimitPath(streamId, userId) {
+      return /databases/$(database)/documents/liveStreams/$(streamId)/liveRateLimits/$(userId);
+    }
+
+    function liveRateLimitMatches(streamId, eventType) {
+      let limiterPath = liveRateLimitPath(streamId, request.auth.uid);
+      let limiter = getAfter(limiterPath).data;
+      let eventCollection = eventType == 'comment' ? 'comments'
+        : (eventType == 'heart' ? 'heartEvents' : 'giftEvents');
+      let eventPath = /databases/$(database)/documents/liveStreams/$(streamId)/$(eventCollection)/$(limiter.eventId);
+      return existsAfter(limiterPath)
+        && limiter.uid == request.auth.uid
+        && limiter.eventType == eventType
+        && limiter.lastActionAt == request.time
+        && existsAfter(eventPath)
+        && getAfter(eventPath).data.senderId == request.auth.uid
+        && getAfter(eventPath).data.createdAt == request.time;
+    }
+
     // LIVE BROADCASTS. Only active members can discover and participate.
     // The host owns the stream document; comments are append-only.
     match /liveStreams/{streamId} {
@@ -1064,6 +1108,7 @@ service cloud.firestore {
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 500
           && request.resource.data.createdAt == request.time
+          && liveRateLimitMatches(streamId, 'comment')
           && request.resource.data.keys().hasOnly(['senderId', 'senderName', 'text', 'createdAt']);
         allow update, delete: if false;
       }
@@ -1080,6 +1125,7 @@ service cloud.firestore {
           && request.resource.data.senderName.size() > 0
           && request.resource.data.senderName.size() <= 120
           && request.resource.data.createdAt == request.time
+          && liveRateLimitMatches(streamId, 'heart')
           && request.resource.data.keys().hasOnly(['senderId', 'senderName', 'createdAt']);
         allow update, delete: if false;
       }
@@ -1100,6 +1146,7 @@ service cloud.firestore {
           && request.resource.data.emoji in ['❤️', '🌹', '👏', '⭐']
           && request.resource.data.kind == 'free'
           && request.resource.data.createdAt == request.time
+          && liveRateLimitMatches(streamId, 'gift')
           && request.resource.data.keys().hasOnly([
             'senderId', 'senderName', 'giftId', 'giftName',
             'emoji', 'kind', 'createdAt'
