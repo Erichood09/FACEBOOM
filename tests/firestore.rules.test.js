@@ -1103,12 +1103,18 @@ test('active members can join live streams, comment while live, and only the hos
     where('status', '==', 'live')
   )));
 
-  await assertSucceeds(setDoc(doc(bobDb, 'liveStreams/live-alice/comments/comment-1'), {
-    senderId: 'bob',
-    senderName: 'Bob',
-    text: 'Hello everyone!',
+  await assertFails(setDoc(doc(bobDb, 'liveStreams/live-alice/comments/comment-direct'), {
+    senderId: 'bob', senderName: 'Bob', text: 'Direct writes must be blocked',
     createdAt: serverTimestamp(),
   }));
+  const liveEventBatch = writeBatch(bobDb);
+  liveEventBatch.set(doc(bobDb, 'liveStreams/live-alice/comments/comment-1'), {
+    senderId: 'bob', senderName: 'Bob', text: 'Hello everyone!', createdAt: serverTimestamp(),
+  });
+  liveEventBatch.set(doc(bobDb, 'liveStreams/live-alice/liveRateLimits/bob'), {
+    uid: 'bob', eventType: 'comment', eventId: 'comment-1', lastActionAt: serverTimestamp(),
+  });
+  await assertSucceeds(liveEventBatch.commit());
 
   await assertSucceeds(updateDoc(doc(aliceDb, 'liveStreams/live-alice'), {
     lastHeartbeat: serverTimestamp(),
