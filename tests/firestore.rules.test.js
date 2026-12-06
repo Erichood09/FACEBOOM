@@ -2223,6 +2223,32 @@ test('moderation audit entries can reference only matching report and appeal cas
 });
 
 
+test('members can query only their own moderation appeal history', async () => {
+  await seed('moderationAppeals/alice-appeal', {
+    uid: 'alice', reason: 'Please review my account restriction.',
+    status: 'open', createdAt: new Date(),
+  });
+  await seed('moderationAppeals/bob-appeal', {
+    uid: 'bob', reason: 'Please review my account restriction.',
+    status: 'reviewing', createdAt: new Date(),
+  });
+
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const ownAppeals = query(
+    collection(aliceDb, 'moderationAppeals'),
+    where('uid', '==', 'alice')
+  );
+  const otherAppeals = query(
+    collection(aliceDb, 'moderationAppeals'),
+    where('uid', '==', 'bob')
+  );
+
+  const result = await assertSucceeds(getDocs(ownAppeals));
+  assert.equal(result.size, 1);
+  assert.equal(result.docs[0].id, 'alice-appeal');
+  await assertFails(getDocs(otherAppeals));
+});
+
 test('moderators can inspect a private-message report record but cannot read the private conversation or message directly', async () => {
   await seed('conversations/alice_bob', {
     participants: ['alice', 'bob'],
