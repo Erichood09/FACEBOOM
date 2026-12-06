@@ -1046,29 +1046,28 @@ service cloud.firestore {
             && 'moderatorNote' in resource.data
             && !('moderatorNote' in request.resource.data))
           || (
-  && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['status', 'reviewedAt'])
-          && request.resource.data.status in ['open', 'reviewing', 'accepted', 'rejected']
-          && request.resource.data.reviewedAt == request.time
-          && (
-            (request.resource.data.status == 'reviewing'
-              && resource.data.status == 'open'
-              && existsAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_reviewing'))
-              && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_reviewing')).data.targetUid == resource.data.uid
-              && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_reviewing')).data.moderatorUid == request.auth.uid
-              && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_reviewing')).data.action == 'appeal_review_started'
-              && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_reviewing')).data.createdAt == request.time)
-            || (
-              request.resource.data.status in ['accepted', 'rejected']
-              && resource.data.status in ['open', 'reviewing']
-              && existsAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_' + request.resource.data.status))
-              && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_' + request.resource.data.status)).data.targetUid == resource.data.uid
-              && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_' + request.resource.data.status)).data.moderatorUid == request.auth.uid
-              && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_' + request.resource.data.status)).data.action
-                == (request.resource.data.status == 'accepted' ? 'reinstate' : 'appeal_rejected')
-              && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_' + request.resource.data.status)).data.createdAt == request.time
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedAt'])
+            && request.resource.data.status in ['open', 'reviewing', 'accepted', 'rejected']
+            && request.resource.data.reviewedAt == request.time
+            && (
+              (request.resource.data.status == 'reviewing'
+                && resource.data.status == 'open'
+                && existsAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_reviewing'))
+                && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_reviewing')).data.targetUid == resource.data.uid
+                && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_reviewing')).data.moderatorUid == request.auth.uid
+                && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_reviewing')).data.action == 'appeal_review_started'
+                && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_reviewing')).data.createdAt == request.time)
+              || (
+                request.resource.data.status in ['accepted', 'rejected']
+                && resource.data.status in ['open', 'reviewing']
+                && existsAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_' + request.resource.data.status))
+                && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_' + request.resource.data.status)).data.targetUid == resource.data.uid
+                && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_' + request.resource.data.status)).data.moderatorUid == request.auth.uid
+                && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_' + request.resource.data.status)).data.action
+                  == (request.resource.data.status == 'accepted' ? 'reinstate' : 'appeal_rejected')
+                && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_' + request.resource.data.status)).data.createdAt == request.time
+              )
             )
-          )
           )
         );
       allow delete: if false;
