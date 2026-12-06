@@ -105,7 +105,7 @@ export default function ModeratorPanel({ user, onBack }) {
           && !legacyAppealNoteCleanup.current.has(`appeal_${d.id}`)) {
           legacyAppealNoteCleanup.current.add(`appeal_${d.id}`);
           updateDoc(d.ref, { moderatorNote: null }).catch((error) => {
-            legacyAppealNoteCleanup.current.delete(d.id);
+            legacyAppealNoteCleanup.current.delete(`appeal_${d.id}`);
             console.error('Unable to remove legacy member-readable appeal note:', error);
           });
         }
@@ -200,7 +200,7 @@ export default function ModeratorPanel({ user, onBack }) {
         if (data.moderatorNote !== null && !legacyAppealNoteCleanup.current.has(`appeal_${d.id}`)) {
           legacyAppealNoteCleanup.current.add(`appeal_${d.id}`);
           updateDoc(d.ref, { moderatorNote: null }).catch((error) => {
-            legacyAppealNoteCleanup.current.delete(d.id);
+            legacyAppealNoteCleanup.current.delete(`appeal_${d.id}`);
             console.error('Unable to protect legacy appeal note:', error);
           });
         }
