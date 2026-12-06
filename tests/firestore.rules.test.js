@@ -2242,6 +2242,30 @@ test('appeal status is member-readable while moderator decision notes remain pri
   await assertFails(getDoc(privateNoteRef));
   await assertFails(getDocs(collection(bobDb, 'moderationAppealNotes')));
   await assertSucceeds(getDoc(doc(moderatorDb, 'moderationAppealNotes/appeal_private-note-appeal_rejected')));
+  await assertSucceeds(setDoc(doc(moderatorDb, 'moderationAppealNotes/appeal_private-note-appeal_reviewing'), {
+    appealId: 'private-note-appeal',
+    targetUid: 'bob',
+    moderatorUid: 'mod',
+    status: 'reviewing',
+    note: 'Moderator-only review note.',
+    createdAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(bobDb, 'moderationAppealNotes/member-forged-note'), {
+    appealId: 'private-note-appeal',
+    targetUid: 'bob',
+    moderatorUid: 'bob',
+    status: 'rejected',
+    note: 'Forged note',
+    createdAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(moderatorDb, 'moderationAppealNotes/wrong-target-note'), {
+    appealId: 'private-note-appeal',
+    targetUid: 'alice',
+    moderatorUid: 'mod',
+    status: 'rejected',
+    note: 'Mismatched target',
+    createdAt: serverTimestamp(),
+  }));
   await assertFails(updateDoc(doc(moderatorDb, 'moderationAppealNotes/appeal_private-note-appeal_rejected'), {
     note: 'Attempted alteration',
   }));
