@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { collection, doc, getDoc, getDocs, limit, query, setDoc, serverTimestamp, where } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, limit, orderBy, query, setDoc, serverTimestamp, where } from 'firebase/firestore';
 import { db } from './firebase';
 
 const defaults = {
@@ -37,6 +37,7 @@ export default function SettingsPanel({ user, onBack }) {
     getDocs(query(
       collection(db, 'moderationAppeals'),
       where('uid', '==', user.uid),
+      orderBy('createdAt', 'desc'),
       limit(20)
     )).then(snapshot => {
       if (!active) return;
