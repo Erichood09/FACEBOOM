@@ -841,11 +841,18 @@ service cloud.firestore {
               && exists(/databases/$(database)/documents/users/$(request.resource.data.targetUid)))
             || (request.resource.data.contentType == 'post'
               && exists(/databases/$(database)/documents/posts/$(request.resource.data.contentId))
-              && get(/databases/$(database)/documents/posts/$(request.resource.data.contentId)).data.authorId == request.resource.data.targetUid)
+              && get(/databases/$(database)/documents/posts/$(request.resource.data.contentId)).data.authorId == request.resource.data.targetUid
+              && canViewPost(
+                request.resource.data.targetUid,
+                ('audience' in get(/databases/$(database)/documents/posts/$(request.resource.data.contentId)).data)
+                  ? get(/databases/$(database)/documents/posts/$(request.resource.data.contentId)).data.audience
+                  : 'Friends'
+              ))
             || (request.resource.data.contentType == 'comment'
               && request.resource.data.parentContentId is string
               && exists(/databases/$(database)/documents/posts/$(request.resource.data.parentContentId)/comments/$(request.resource.data.contentId))
-              && get(/databases/$(database)/documents/posts/$(request.resource.data.parentContentId)/comments/$(request.resource.data.contentId)).data.authorId == request.resource.data.targetUid)
+              && get(/databases/$(database)/documents/posts/$(request.resource.data.parentContentId)/comments/$(request.resource.data.contentId)).data.authorId == request.resource.data.targetUid
+              && canInteractWithPost(request.resource.data.parentContentId))
             || (request.resource.data.contentType == 'message'
               && request.resource.data.conversationId is string
               && exists(/databases/$(database)/documents/conversations/$(request.resource.data.conversationId))
@@ -854,10 +861,19 @@ service cloud.firestore {
               && get(/databases/$(database)/documents/conversations/$(request.resource.data.conversationId)/messages/$(request.resource.data.contentId)).data.senderId == request.resource.data.targetUid)
             || (request.resource.data.contentType == 'live_stream'
               && exists(/databases/$(database)/documents/liveStreams/$(request.resource.data.contentId))
-              && get(/databases/$(database)/documents/liveStreams/$(request.resource.data.contentId)).data.hostUid == request.resource.data.targetUid)
+              && get(/databases/$(database)/documents/liveStreams/$(request.resource.data.contentId)).data.hostUid == request.resource.data.targetUid
+              && get(/databases/$(database)/documents/liveStreams/$(request.resource.data.contentId)).data.status == 'live')
             || (request.resource.data.contentType == 'story'
               && exists(/databases/$(database)/documents/stories/$(request.resource.data.contentId))
-              && get(/databases/$(database)/documents/stories/$(request.resource.data.contentId)).data.authorId == request.resource.data.targetUid)
+              && get(/databases/$(database)/documents/stories/$(request.resource.data.contentId)).data.authorId == request.resource.data.targetUid
+              && canViewStory(
+                request.resource.data.targetUid,
+                ('audience' in get(/databases/$(database)/documents/stories/$(request.resource.data.contentId)).data)
+                  ? get(/databases/$(database)/documents/stories/$(request.resource.data.contentId)).data.audience
+                  : 'Friends'
+              )
+              && get(/databases/$(database)/documents/stories/$(request.resource.data.contentId)).data.expiresAt is timestamp
+              && get(/databases/$(database)/documents/stories/$(request.resource.data.contentId)).data.expiresAt > request.time)
           );
       }
 
