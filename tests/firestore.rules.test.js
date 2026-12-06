@@ -780,11 +780,27 @@ test('reports are private to their reporter and moderators, and only moderators 
     createdAt: new Date(),
   }));
 
-  await assertSucceeds(updateDoc(doc(moderatorDb, 'reports/report-1'), {
+  await assertFails(updateDoc(doc(moderatorDb, 'reports/report-1'), {
     status: 'resolved',
     moderatorNote: 'Reviewed',
     resolvedAt: serverTimestamp(),
   }));
+
+  const resolutionBatch = writeBatch(moderatorDb);
+  resolutionBatch.update(doc(moderatorDb, 'reports/report-1'), {
+    status: 'resolved',
+    moderatorNote: 'Reviewed',
+    resolvedAt: serverTimestamp(),
+  });
+  resolutionBatch.set(doc(moderatorDb, 'moderationActions/report_report-1_resolved'), {
+    targetUid: 'bob',
+    moderatorUid: 'mod',
+    action: 'report_resolved',
+    reason: 'Report resolved: harassment',
+    durationHours: null,
+    createdAt: serverTimestamp(),
+  });
+  await assertSucceeds(resolutionBatch.commit());
 });
 
 test('new conversations obey the recipient message-audience setting', async () => {
