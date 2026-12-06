@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  collection, deleteField, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, startAfter,
+  collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, startAfter,
   serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch
 } from 'firebase/firestore';
 import { db } from './firebase';
@@ -20,7 +20,6 @@ export default function ModeratorPanel({ user, onBack }) {
   const [caseNotes, setCaseNotes] = useState([]);
   const [noteDrafts, setNoteDrafts] = useState({});
   const [appeals, setAppeals] = useState([]);
-  const legacyAppealNoteCleanup = useRef(new Set());
   const [appealCursor, setAppealCursor] = useState(null);
   const [appealHasMore, setAppealHasMore] = useState(false);
   const [appealLoading, setAppealLoading] = useState(false);
@@ -75,18 +74,7 @@ export default function ModeratorPanel({ user, onBack }) {
       collection(db, 'moderationActions'), orderBy('createdAt', 'desc'), limit(30)
     ), (snap) => {
       if (!alive) return;
-      const latest = snap.docs.map((d) => {
-        const data = d.data();
-        if (Object.prototype.hasOwnProperty.call(data, 'moderatorNote')
-          && !legacyAppealNoteCleanup.current.has(d.id)) {
-          legacyAppealNoteCleanup.current.add(d.id);
-          updateDoc(d.ref, { moderatorNote: deleteField() }).catch((error) => {
-            legacyAppealNoteCleanup.current.delete(d.id);
-            console.error('Unable to remove legacy member-readable appeal note:', error);
-          });
-        }
-        return { id: d.id, ...data };
-      });
+      const latest = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
       const latestIds = new Set(latest.map((item) => item.id));
       setActions((current) => [
         ...latest,
@@ -99,18 +87,9 @@ export default function ModeratorPanel({ user, onBack }) {
       collection(db, 'moderationAppeals'), orderBy('createdAt', 'desc'), limit(30)
     ), (snap) => {
       if (!alive) return;
-      const latest = snap.docs.map((d) => {
-        const data = d.data();
-        if (data.moderatorNote !== null
-          && !legacyAppealNoteCleanup.current.has(`appeal_${d.id}`)) {
-          legacyAppealNoteCleanup.current.add(`appeal_${d.id}`);
-          updateDoc(d.ref, { moderatorNote: null }).catch((error) => {
-            legacyAppealNoteCleanup.current.delete(`appeal_${d.id}`);
-            console.error('Unable to remove legacy member-readable appeal note:', error);
-          });
-        }
-        return { id: d.id, ...data };
-      });
+      // Keep legacy moderator notes intact. Member rules deny these records
+      // until a dedicated migration can preserve the note in the private collection.
+      const latest = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
       const latestIds = new Set(latest.map((item) => item.id));
       setAppeals((current) => [
         ...latest,
@@ -149,18 +128,7 @@ export default function ModeratorPanel({ user, onBack }) {
       const older = await getDocs(query(
         collection(db, 'reports'), orderBy('createdAt', 'desc'), startAfter(reportCursor), limit(30)
       ));
-      const page = older.docs.map((d) => {
-        const data = d.data();
-        if (Object.prototype.hasOwnProperty.call(data, 'moderatorNote')
-          && !legacyAppealNoteCleanup.current.has(d.id)) {
-          legacyAppealNoteCleanup.current.add(d.id);
-          updateDoc(d.ref, { moderatorNote: deleteField() }).catch((error) => {
-            legacyAppealNoteCleanup.current.delete(d.id);
-            console.error('Unable to remove legacy member-readable appeal note:', error);
-          });
-        }
-        return { id: d.id, ...data };
-      });
+      const page = older.docs.map((d) => ({ id: d.id, ...d.data() }));
       const ids = [...new Set(page.map((item) => item.targetUid).filter(Boolean))];
       const pairs = await Promise.all(ids.map(async (uid) => {
         try {
@@ -195,17 +163,9 @@ export default function ModeratorPanel({ user, onBack }) {
         startAfter(appealCursor),
         limit(30)
       ));
-      const page = older.docs.map((d) => {
-        const data = d.data();
-        if (data.moderatorNote !== null && !legacyAppealNoteCleanup.current.has(`appeal_${d.id}`)) {
-          legacyAppealNoteCleanup.current.add(`appeal_${d.id}`);
-          updateDoc(d.ref, { moderatorNote: null }).catch((error) => {
-            legacyAppealNoteCleanup.current.delete(`appeal_${d.id}`);
-            console.error('Unable to protect legacy appeal note:', error);
-          });
-        }
-        return { id: d.id, ...data };
-      });
+      // Do not erase legacy notes during pagination; keep those records
+      // moderator-only until a note-preserving migration is available.
+      const page = older.docs.map((d) => ({ id: d.id, ...d.data() }));
       setAppeals((current) => {
         const known = new Set(current.map((item) => item.id));
         return [...current, ...page.filter((item) => !known.has(item.id))];
