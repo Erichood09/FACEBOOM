@@ -233,3 +233,20 @@ The current `src/SafetyActions.jsx` UI creates both documents in one batch, but 
 - Direct authorization still denies interactions whenever either authoritative block record exists.
 
 This is a rules-level consistency gap, not evidence that direct authorization checks are bypassed. Do not deploy the proposed rule change until the complete emulator suite is passing and the coordinated block-read migration is ready.
+
+
+## Authoritative block can be deleted without removing the reciprocal mirror
+
+The same `users/{userId}/blocked/{blockedUid}` rule allows the owner to delete the authoritative block document without requiring the reciprocal `users/{blockedUid}/blockedBy/{userId}` mirror to be absent after the write.
+
+The current `src/SafetyActions.jsx` unblock flow deletes both documents in one atomic batch, but Firestore Rules also permit a direct standalone delete of only the authoritative record. This can leave the target's `blockedBy` listener and client-side filters treating the relationship as blocked after the authoritative block has ended. Direct server-side checks using `blockedEither` will no longer see that relationship, so the stale mirror can create inconsistent UI and filtering.
+
+**Recommended rule correction:** require the reciprocal mirror to be absent after deletion of the authoritative block, e.g. `!existsAfter(/databases/$(database)/documents/users/$(blockedUid)/blockedBy/$(userId))`. This should permit the existing atomic unblock batch, which removes both documents together, while denying a standalone deletion.
+
+### Regression tests
+
+- Deleting only the authoritative `blocked` record is denied while the reciprocal mirror remains.
+- The normal atomic unblock batch removes both records successfully.
+- The blocked member cannot delete the authoritative record or reciprocal mirror.
+- A failed atomic unblock leaves both records unchanged.
+- Standalone deletion of either half of the pair is denied.
