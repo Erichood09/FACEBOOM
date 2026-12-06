@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-  collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, startAfter,
+  collection, deleteField, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, startAfter,
   serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch
 } from 'firebase/firestore';
 import { db } from './firebase';
@@ -20,6 +20,7 @@ export default function ModeratorPanel({ user, onBack }) {
   const [caseNotes, setCaseNotes] = useState([]);
   const [noteDrafts, setNoteDrafts] = useState({});
   const [appeals, setAppeals] = useState([]);
+  const legacyAppealNoteCleanup = useRef(new Set());
   const [appealCursor, setAppealCursor] = useState(null);
   const [appealHasMore, setAppealHasMore] = useState(false);
   const [appealLoading, setAppealLoading] = useState(false);
@@ -74,7 +75,18 @@ export default function ModeratorPanel({ user, onBack }) {
       collection(db, 'moderationActions'), orderBy('createdAt', 'desc'), limit(30)
     ), (snap) => {
       if (!alive) return;
-      const latest = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const latest = snap.docs.map((d) => {
+        const data = d.data();
+        if (Object.prototype.hasOwnProperty.call(data, 'moderatorNote')
+          && !legacyAppealNoteCleanup.current.has(d.id)) {
+          legacyAppealNoteCleanup.current.add(d.id);
+          updateDoc(d.ref, { moderatorNote: deleteField() }).catch((error) => {
+            legacyAppealNoteCleanup.current.delete(d.id);
+            console.error('Unable to remove legacy member-readable appeal note:', error);
+          });
+        }
+        return { id: d.id, ...data };
+      });
       const latestIds = new Set(latest.map((item) => item.id));
       setActions((current) => [
         ...latest,
