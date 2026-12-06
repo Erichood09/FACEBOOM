@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mergeProfileMedia } from '../src/profileMedia.js';
 import {
   initializeTestEnvironment,
   assertSucceeds,
@@ -285,6 +286,38 @@ test('a member can create only their own profile with their authenticated email'
   }));
 });
 
+
+test('profile media metadata is preserved and replaced only for newly uploaded images', async () => {
+  const current = {
+    photoURL: 'https://res.cloudinary.com/demo/image/upload/old-avatar.jpg',
+    photoPublicId: 'faceboom/profiles/old-avatar',
+    coverPhotoURL: 'https://res.cloudinary.com/demo/image/upload/old-cover.jpg',
+    coverPhotoPublicId: 'faceboom/covers/old-cover',
+  };
+  assert.deepEqual(mergeProfileMedia(current), current);
+  assert.deepEqual(mergeProfileMedia({ ...current, uploadedPhoto: {
+    url: 'https://res.cloudinary.com/demo/image/upload/new-avatar.jpg',
+    publicId: 'faceboom/profiles/new-avatar',
+  }}), {
+    photoURL: 'https://res.cloudinary.com/demo/image/upload/new-avatar.jpg',
+    photoPublicId: 'faceboom/profiles/new-avatar',
+    coverPhotoURL: current.coverPhotoURL,
+    coverPhotoPublicId: current.coverPhotoPublicId,
+  });
+  assert.deepEqual(mergeProfileMedia({ ...current, uploadedCover: {
+    url: 'https://res.cloudinary.com/demo/image/upload/new-cover.jpg',
+    publicId: 'faceboom/covers/new-cover',
+  }}), {
+    photoURL: current.photoURL,
+    photoPublicId: current.photoPublicId,
+    coverPhotoURL: 'https://res.cloudinary.com/demo/image/upload/new-cover.jpg',
+    coverPhotoPublicId: 'faceboom/covers/new-cover',
+  });
+  assert.throws(() => mergeProfileMedia({ ...current, uploadedPhoto: {
+    url: 'https://example.com/avatar.jpg',
+  }}), /valid URL and public ID/);
+});
+
 test('members can update profile fields but cannot change the stored authentication email', async () => {
   await seed('users/alice', {
     fullName: 'Alice',
@@ -298,6 +331,14 @@ test('members can update profile fields but cannot change the stored authenticat
 
   await assertSucceeds(updateDoc(doc(aliceDb, 'users/alice'), {
     bio: 'Hello FACEBOOM',
+    photoPublicId: 'faceboom/profiles/alice-avatar',
+    coverPhotoPublicId: 'faceboom/covers/alice-cover',
+  }));
+  await assertFails(setDoc(doc(aliceDb, 'publicProfiles/alice'), {
+    uid: 'alice',
+    fullName: 'Alice',
+    photoURL: 'https://res.cloudinary.com/demo/avatar.jpg',
+    photoPublicId: 'faceboom/profiles/alice-avatar',
   }));
   await assertFails(updateDoc(doc(aliceDb, 'users/alice'), {
     email: 'attacker@example.com',
