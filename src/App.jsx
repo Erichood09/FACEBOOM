@@ -209,6 +209,7 @@ function App() {
     getDocs(query(
       collection(db, 'moderationAppeals'),
       where('uid', '==', user.uid),
+      orderBy('createdAt', 'desc'),
       limit(20)
     )).then((snapshot) => {
       if (!active) return;
