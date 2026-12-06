@@ -18,6 +18,9 @@ export default function ModeratorPanel({ user, onBack }) {
   const [reportFilter, setReportFilter] = useState('needs_attention');
   const [reportSearch, setReportSearch] = useState('');
   const [appeals, setAppeals] = useState([]);
+  const [appealCursor, setAppealCursor] = useState(null);
+  const [appealHasMore, setAppealHasMore] = useState(false);
+  const [appealLoading, setAppealLoading] = useState(false);
   const [actions, setActions] = useState([]);
   const [historyCursor, setHistoryCursor] = useState(null);
   const [historyHasMore, setHistoryHasMore] = useState(false);
@@ -76,8 +79,18 @@ export default function ModeratorPanel({ user, onBack }) {
       setHistoryCursor(snap.docs[snap.docs.length - 1] || null);
       setHistoryHasMore(snap.docs.length === 30);
     }, (err) => console.error('Moderation history:', err));
-    const stopAppeals = onSnapshot(query(collection(db, 'moderationAppeals'), orderBy('createdAt', 'desc')), (snap) => {
-      if (alive) setAppeals(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+    const stopAppeals = onSnapshot(query(
+      collection(db, 'moderationAppeals'), orderBy('createdAt', 'desc'), limit(30)
+    ), (snap) => {
+      if (!alive) return;
+      const latest = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const latestIds = new Set(latest.map((item) => item.id));
+      setAppeals((current) => [
+        ...latest,
+        ...current.filter((item) => !latestIds.has(item.id))
+      ]);
+      setAppealCursor(snap.docs[snap.docs.length - 1] || null);
+      setAppealHasMore(snap.docs.length === 30);
     }, (err) => console.error('Appeals:', err));
     return () => { alive = false; stopReports(); stopActions(); stopAppeals(); };
   }, []);
@@ -111,6 +124,31 @@ export default function ModeratorPanel({ user, onBack }) {
       setError('Unable to load older reports. Please try again.');
     } finally {
       setReportLoading(false);
+    }
+  }
+
+  async function loadOlderAppeals() {
+    if (!appealCursor || !appealHasMore || appealLoading) return;
+    setAppealLoading(true);
+    try {
+      const older = await getDocs(query(
+        collection(db, 'moderationAppeals'),
+        orderBy('createdAt', 'desc'),
+        startAfter(appealCursor),
+        limit(30)
+      ));
+      const page = older.docs.map((d) => ({ id: d.id, ...d.data() }));
+      setAppeals((current) => {
+        const known = new Set(current.map((item) => item.id));
+        return [...current, ...page.filter((item) => !known.has(item.id))];
+      });
+      setAppealCursor(older.docs[older.docs.length - 1] || appealCursor);
+      setAppealHasMore(older.docs.length === 30);
+    } catch (err) {
+      console.error('Unable to load older appeals:', err);
+      setError('Unable to load older appeals. Please try again.');
+    } finally {
+      setAppealLoading(false);
     }
   }
 
@@ -377,6 +415,7 @@ export default function ModeratorPanel({ user, onBack }) {
       )}
 
       <h3>Member appeals</h3>
+      <small style={{ display: 'block', color: '#666', marginBottom: 10 }}>Showing {appeals.length} appeal cases loaded.</small>
       {appeals.length === 0 ? <div style={panel}>There are no appeals awaiting review.</div> : appeals.map((appeal) => (
         <article key={appeal.id} style={panel}>
           <p><strong>Appeal case ID:</strong> {appeal.id}</p>
@@ -391,6 +430,12 @@ export default function ModeratorPanel({ user, onBack }) {
           </div>
         </article>
       ))}
+
+      {appealHasMore && (
+        <button type="button" style={button} disabled={appealLoading} onClick={loadOlderAppeals}>
+          {appealLoading ? 'Loading older appeals...' : 'Load older appeals'}
+        </button>
+      )}
 
       <h3>Moderation history</h3>
       <div style={{ ...panel, padding: 12 }}>
