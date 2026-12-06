@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, startAfter,
-  serverTimestamp, setDoc, Timestamp, updateDoc, writeBatch
+  serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch
 } from 'firebase/firestore';
 import { db } from './firebase';
 
@@ -83,12 +83,6 @@ export default function ModeratorPanel({ user, onBack }) {
       setHistoryCursor(snap.docs[snap.docs.length - 1] || null);
       setHistoryHasMore(snap.docs.length === 30);
     }, (err) => console.error('Moderation history:', err));
-    const stopCaseNotes = onSnapshot(query(
-      collection(db, 'moderationCaseNotes'), orderBy('createdAt', 'desc'), limit(100)
-    ), (snap) => {
-      if (!alive) return;
-      setCaseNotes(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-    }, (err) => console.error('Private moderation case notes:', err));
     const stopAppeals = onSnapshot(query(
       collection(db, 'moderationAppeals'), orderBy('createdAt', 'desc'), limit(30)
     ), (snap) => {
@@ -102,8 +96,28 @@ export default function ModeratorPanel({ user, onBack }) {
       setAppealCursor(snap.docs[snap.docs.length - 1] || null);
       setAppealHasMore(snap.docs.length === 30);
     }, (err) => console.error('Appeals:', err));
-    return () => { alive = false; stopReports(); stopActions(); stopAppeals(); stopCaseNotes(); };
+    return () => { alive = false; stopReports(); stopActions(); stopAppeals(); };
   }, []);
+
+  // Load every private note for the reports currently in the queue. A single
+  // global limit hid older notes once more than 100 notes existed across FACEBOOM.
+  const reportIdsKey = [...new Set(reports.map((report) => report.id))].sort().join('|');
+  useEffect(() => {
+    if (!reportIdsKey) { setCaseNotes([]); return undefined; }
+    const reportIds = reportIdsKey.split('|');
+    const chunks = [];
+    for (let index = 0; index < reportIds.length; index += 30) {
+      chunks.push(reportIds.slice(index, index + 30));
+    }
+    const notesByChunk = new Map();
+    const stops = chunks.map((ids, index) => onSnapshot(query(
+      collection(db, 'moderationCaseNotes'), where('reportId', 'in', ids)
+    ), (snap) => {
+      notesByChunk.set(index, snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      setCaseNotes([...notesByChunk.values()].flat());
+    }, (err) => console.error('Private moderation case notes:', err)));
+    return () => stops.forEach((stop) => stop());
+  }, [reportIdsKey]);
 
   async function loadOlderReports() {
     if (!reportCursor || !reportHasMore || reportLoading) return;
@@ -429,7 +443,9 @@ export default function ModeratorPanel({ user, onBack }) {
             <div style={{ background: '#f7f9fc', border: '1px solid #e1e6ed', borderRadius: 8, padding: 12, margin: '12px 0' }}>
               <strong>Private moderator case notes</strong>
               <small style={{ display: 'block', color: '#666', margin: '4px 0 8px' }}>Only moderators can read these notes. They are kept separately from the report visible to its reporter.</small>
-              {caseNotes.filter((item) => item.reportId === report.id).map((item) => (
+              {caseNotes.filter((item) => item.reportId === report.id)
+                .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0))
+                .map((item) => (
                 <div key={item.id} style={{ borderTop: '1px solid #e1e6ed', paddingTop: 8, marginTop: 8 }}>
                   <p style={{ margin: '2px 0', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{item.note}</p>
                   <small style={{ color: '#666' }}>Moderator {item.moderatorUid} · {displayDate(item.createdAt)}</small>
