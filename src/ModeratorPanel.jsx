@@ -278,7 +278,7 @@ export default function ModeratorPanel({ user, onBack }) {
       || (reportFilter === 'needs_attention' && ['open', 'reviewing'].includes(status))
       || status === reportFilter;
     const searchable = [
-      report.reason, report.targetUid, report.reporterId,
+      report.id, report.reason, report.targetUid, report.reporterId,
       report.contentType, report.contentId, report.details
     ].filter(Boolean).join(' ').toLowerCase();
     return matchesStatus && (!normalizedReportSearch || searchable.includes(normalizedReportSearch));
@@ -287,7 +287,7 @@ export default function ModeratorPanel({ user, onBack }) {
   const normalizedHistorySearch = historySearch.trim().toLowerCase();
   const filteredActions = actions.filter((item) => {
     const matchesType = historyFilter === 'all' || item.action === historyFilter;
-    const searchable = [item.action, item.targetUid, item.moderatorUid, item.reason]
+    const searchable = [item.action, item.targetUid, item.moderatorUid, item.reportId, item.appealId, item.reason]
       .filter(Boolean).join(' ').toLowerCase();
     return matchesType && (!normalizedHistorySearch || searchable.includes(normalizedHistorySearch));
   });
