@@ -748,6 +748,7 @@ test('reports are private to their reporter and moderators, and only moderators 
   await seed('conversations/alice_bob', { participants: ['alice', 'bob'] });
   await seed('conversations/alice_bob/messages/message-bob', { senderId: 'bob', text: 'Reported message' });
   await seed('liveStreams/live-bob', { hostUid: 'bob', status: 'live' });
+  await seed('stories/story-bob', { authorId: 'bob', audience: 'Public' });
 
   const accountReport = {
     reporterId: 'alice', targetUid: 'bob', contentType: 'account', contentId: 'bob',
@@ -782,6 +783,13 @@ test('reports are private to their reporter and moderators, and only moderators 
 
   await assertSucceeds(setDoc(doc(aliceDb, 'reports/live-report'), {
     ...accountReport, contentType: 'live_stream', contentId: 'live-bob',
+  }));
+
+  await assertSucceeds(setDoc(doc(aliceDb, 'reports/story-report'), {
+    ...accountReport, contentType: 'story', contentId: 'story-bob',
+  }));
+  await assertFails(setDoc(doc(aliceDb, 'reports/forged-story-report'), {
+    ...accountReport, targetUid: 'alice', contentType: 'story', contentId: 'story-bob',
   }));
 
   await assertSucceeds(getDoc(doc(aliceDb, 'reports/report-1')));
