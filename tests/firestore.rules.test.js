@@ -2216,6 +2216,38 @@ test('moderation audit entries can reference only matching report and appeal cas
 });
 
 
+test('appeal status is member-readable while moderator decision notes remain private', async () => {
+  await seed('moderationAppeals/private-note-appeal', {
+    uid: 'bob',
+    reason: 'I believe the account restriction was applied in error.',
+    status: 'rejected',
+    createdAt: new Date(),
+    reviewedAt: new Date(),
+  });
+  await seed('moderationAppealNotes/appeal_private-note-appeal_rejected', {
+    appealId: 'private-note-appeal',
+    targetUid: 'bob',
+    moderatorUid: 'mod',
+    status: 'rejected',
+    note: 'Internal evidence assessment for moderators only.',
+    createdAt: new Date(),
+  });
+
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const moderatorDb = testEnv.authenticatedContext('mod', { moderator: true }).firestore();
+  const appealRef = doc(bobDb, 'moderationAppeals/private-note-appeal');
+  const privateNoteRef = doc(bobDb, 'moderationAppealNotes/appeal_private-note-appeal_rejected');
+
+  await assertSucceeds(getDoc(appealRef));
+  await assertFails(getDoc(privateNoteRef));
+  await assertFails(getDocs(collection(bobDb, 'moderationAppealNotes')));
+  await assertSucceeds(getDoc(doc(moderatorDb, 'moderationAppealNotes/appeal_private-note-appeal_rejected')));
+  await assertFails(updateDoc(doc(moderatorDb, 'moderationAppealNotes/appeal_private-note-appeal_rejected'), {
+    note: 'Attempted alteration',
+  }));
+  await assertFails(deleteDoc(doc(moderatorDb, 'moderationAppealNotes/appeal_private-note-appeal_rejected')));
+});
+
 test('members can query only their own moderation appeal history', async () => {
   await seed('moderationAppeals/alice-appeal', {
     uid: 'alice', reason: 'Please review my account restriction.',
