@@ -236,26 +236,35 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
       if (existing?.emoji === emoji) {
         await deleteDoc(reactionRef);
       } else {
-        const batch = writeBatch(db);
-        batch.set(reactionRef, {
+        const reactionData = {
           userId: user.uid,
           emoji,
           createdAt: serverTimestamp()
-        });
-        await batch.commit();
-        try {
-          await setDoc(doc(collection(db, 'users', selectedStory.authorId, 'notifications')), {
+        };
+        if (!existing) {
+          // A first reaction and its alert are committed together. If the
+          // recipient disabled Story alerts, keep the reaction without an alert.
+          const batch = writeBatch(db);
+          batch.set(reactionRef, reactionData);
+          const notificationRef = doc(collection(db, 'users', selectedStory.authorId, 'notifications'));
+          batch.set(notificationRef, {
             type: 'story_reaction',
             actorUid: user.uid,
             recipientUid: selectedStory.authorId,
             storyId: selectedStory.id,
-            actorName: profile.fullName || user.displayName || 'FACEBOOM member',
-            actorUsername: profile.username || '',
+            actorName: profile?.fullName || user.displayName || 'FACEBOOM member',
+            actorUsername: profile?.username || '',
             createdAt: serverTimestamp(),
             readAt: null
           });
-        } catch (notificationError) {
-          console.info('Story reaction saved without an alert:', notificationError.code || notificationError.message);
+          try {
+            await batch.commit();
+          } catch (batchError) {
+            if (batchError?.code !== 'permission-denied') throw batchError;
+            await setDoc(reactionRef, reactionData);
+          }
+        } else {
+          await setDoc(reactionRef, reactionData);
         }
       }
     } catch (reactionError) {
