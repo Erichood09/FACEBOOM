@@ -204,3 +204,10 @@ The mirror is how the blocked member learns about incoming blocks and filters th
 - The blocked member cannot delete or modify the mirror.
 - A failed/partial unblock batch leaves both records unchanged.
 - Removing the mirror must never itself remove or weaken the authoritative block.
+
+
+### Client implementation cross-check
+
+The current `src/SafetyActions.jsx` unblock path deletes the owner's `blocked/{targetUid}` record and the target's `blockedBy/{ownerUid}` mirror in one Firestore batch. Therefore, the proposed `!existsAfter(authoritativeBlockPath)` condition on mirror deletion is compatible with the existing normal unblock flow and closes the standalone-delete path without requiring a client redesign.
+
+The same file commits the two block records together before beginning friend-request and inbox cleanup. Those later cleanup steps run in separate batches; failures can leave stale friend-request or inbox-summary documents, but the authoritative block remains in place and Firestore conversation/message writes independently reject blocked pairs. This remains a cleanup/metadata exposure issue, not a way to send new messages through the blocked conversation.
