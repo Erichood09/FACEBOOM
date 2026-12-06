@@ -2112,6 +2112,52 @@ test('moderators can inspect a private-message report record but cannot read the
   await assertSucceeds(getDoc(doc(bobDb, 'conversations/alice_bob/messages/reported-message')));
 });
 
+
+test('moderators cannot apply moderation actions to their own accounts', async () => {
+  await seed('users/mod', {
+    accountStatus: 'active',
+    suspensionUntil: null,
+  });
+
+  const moderatorDb = testEnv.authenticatedContext('mod', { moderator: true }).firestore();
+
+  await assertFails(updateDoc(doc(moderatorDb, 'users/mod'), {
+    accountStatus: 'suspended',
+    suspensionUntil: new Date(Date.now() + 60 * 60 * 1000),
+    moderationReason: 'A moderator must not suspend their own account.',
+    moderationUpdatedAt: serverTimestamp(),
+  }));
+
+  await assertFails(setDoc(doc(moderatorDb, 'moderationAccounts/mod'), {
+    uid: 'mod',
+    accountStatus: 'active',
+    suspensionUntil: null,
+    reason: 'Self-targeted moderation state must be denied.',
+    warningCount: 0,
+    latestWarning: '',
+    warningAt: null,
+    updatedAt: serverTimestamp(),
+  }));
+
+  await assertFails(setDoc(doc(moderatorDb, 'moderationActions/self-action'), {
+    targetUid: 'mod',
+    moderatorUid: 'mod',
+    action: 'warning',
+    reason: 'A moderator must not create a self-targeted action.',
+    durationHours: null,
+    createdAt: serverTimestamp(),
+  }));
+
+  await assertSucceeds(setDoc(doc(moderatorDb, 'moderationActions/other-member-action'), {
+    targetUid: 'alice',
+    moderatorUid: 'mod',
+    action: 'warning',
+    reason: 'A moderator can still take action against another member.',
+    durationHours: null,
+    createdAt: serverTimestamp(),
+  }));
+});
+
 test('suspended and banned moderator accounts lose moderator access; expired suspensions regain it', async () => {
   await seed('reports/moderator-access-check', {
     reporterId: 'alice',
