@@ -99,7 +99,18 @@ export default function ModeratorPanel({ user, onBack }) {
       collection(db, 'moderationAppeals'), orderBy('createdAt', 'desc'), limit(30)
     ), (snap) => {
       if (!alive) return;
-      const latest = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const latest = snap.docs.map((d) => {
+        const data = d.data();
+        if (Object.prototype.hasOwnProperty.call(data, 'moderatorNote')
+          && !legacyAppealNoteCleanup.current.has(d.id)) {
+          legacyAppealNoteCleanup.current.add(d.id);
+          updateDoc(d.ref, { moderatorNote: deleteField() }).catch((error) => {
+            legacyAppealNoteCleanup.current.delete(d.id);
+            console.error('Unable to remove legacy member-readable appeal note:', error);
+          });
+        }
+        return { id: d.id, ...data };
+      });
       const latestIds = new Set(latest.map((item) => item.id));
       setAppeals((current) => [
         ...latest,
