@@ -199,7 +199,39 @@ function App() {
   // Read the trusted moderator claim from the signed-in Firebase token.
   useEffect(() => {
     let active = true;
-    if (!user) {
+    useEffect(() => {
+    if (!user?.uid || !accountRestriction) {
+      setMemberAppeals([]);
+      setMemberAppealsLoading(false);
+      return undefined;
+    }
+
+    let active = true;
+    setMemberAppealsLoading(true);
+    getDocs(query(
+      collection(db, 'moderationAppeals'),
+      where('uid', '==', user.uid),
+      limit(20)
+    )).then((snapshot) => {
+      if (!active) return;
+      const records = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
+      records.sort((left, right) => {
+        const leftDate = left.createdAt?.toMillis?.() || 0;
+        const rightDate = right.createdAt?.toMillis?.() || 0;
+        return rightDate - leftDate;
+      });
+      setMemberAppeals(records);
+    }).catch((error) => {
+      console.error('Unable to load appeal history:', error);
+      if (active) setMemberAppeals([]);
+    }).finally(() => {
+      if (active) setMemberAppealsLoading(false);
+    });
+
+    return () => { active = false; };
+  }, [user?.uid, accountRestriction?.status]);
+
+  if (!user) {
       setIsModerator(false);
       setShowModerator(false);
       return undefined;
@@ -1641,38 +1673,6 @@ function App() {
       </div>
     );
   }
-
-  useEffect(() => {
-    if (!user?.uid || !accountRestriction) {
-      setMemberAppeals([]);
-      setMemberAppealsLoading(false);
-      return undefined;
-    }
-
-    let active = true;
-    setMemberAppealsLoading(true);
-    getDocs(query(
-      collection(db, 'moderationAppeals'),
-      where('uid', '==', user.uid),
-      limit(20)
-    )).then((snapshot) => {
-      if (!active) return;
-      const records = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
-      records.sort((left, right) => {
-        const leftDate = left.createdAt?.toMillis?.() || 0;
-        const rightDate = right.createdAt?.toMillis?.() || 0;
-        return rightDate - leftDate;
-      });
-      setMemberAppeals(records);
-    }).catch((error) => {
-      console.error('Unable to load appeal history:', error);
-      if (active) setMemberAppeals([]);
-    }).finally(() => {
-      if (active) setMemberAppealsLoading(false);
-    });
-
-    return () => { active = false; };
-  }, [user?.uid, accountRestriction?.status]);
 
   if (!accountCheckComplete) {
     return (
