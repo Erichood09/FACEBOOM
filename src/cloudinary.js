@@ -54,8 +54,8 @@ export async function uploadToCloudinary(file) {
     );
   }
 
-  if (!data.secure_url) {
-    throw new Error("Cloudinary did not return a valid media URL.");
+  if (!data.secure_url || !data.public_id) {
+    throw new Error("Cloudinary did not return a valid media URL and public ID.");
   }
 
   return {
