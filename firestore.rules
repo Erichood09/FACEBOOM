@@ -73,12 +73,6 @@ service cloud.firestore {
       );
     }
 
-    function isModerator() {
-      return signedIn()
-        && ('moderator' in request.auth.token)
-        && request.auth.token.moderator == true;
-    }
-
     // Suspended or banned members are denied access by the rules themselves.
     // Expired temporary suspensions automatically regain active access.
     function activeMember() {
@@ -93,6 +87,13 @@ service cloud.firestore {
             && get(userPath).data.suspensionUntil <= request.time
           )
         );
+    }
+
+    // A moderator claim does not override an account suspension or ban.
+    function isModerator() {
+      return activeMember()
+        && ('moderator' in request.auth.token)
+        && request.auth.token.moderator == true;
     }
 
     // A friendship may be created only in the same atomic operation
