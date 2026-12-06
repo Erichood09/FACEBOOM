@@ -135,6 +135,7 @@ service cloud.firestore {
           ])
       ) || (
         isModerator()
+        && request.auth.uid != userId
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly([
             'accountStatus', 'suspensionUntil',
@@ -941,6 +942,7 @@ service cloud.firestore {
       allow get: if isModerator() || ownsUser(targetUid);
       allow list: if isModerator();
       allow create, update: if isModerator()
+        && request.auth.uid != targetUid
         && request.resource.data.uid == targetUid
         && request.resource.data.keys().hasOnly([
           'uid', 'accountStatus', 'suspensionUntil', 'reason',
@@ -992,6 +994,7 @@ service cloud.firestore {
       allow create: if isModerator()
         && request.resource.data.moderatorUid == request.auth.uid
         && request.resource.data.targetUid is string
+        && request.resource.data.targetUid != request.auth.uid
         && request.resource.data.action in ['warning', 'suspend', 'ban', 'reinstate', 'appeal_rejected', 'appeal_review_started', 'report_review_started', 'report_resolved', 'report_dismissed', 'report_reopened']
         && request.resource.data.reason is string
         && request.resource.data.reason.size() > 0
