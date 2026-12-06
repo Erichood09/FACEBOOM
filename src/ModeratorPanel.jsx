@@ -101,10 +101,10 @@ export default function ModeratorPanel({ user, onBack }) {
       if (!alive) return;
       const latest = snap.docs.map((d) => {
         const data = d.data();
-        if (Object.prototype.hasOwnProperty.call(data, 'moderatorNote')
+        if (data.moderatorNote !== null
           && !legacyAppealNoteCleanup.current.has(d.id)) {
           legacyAppealNoteCleanup.current.add(d.id);
-          updateDoc(d.ref, { moderatorNote: deleteField() }).catch((error) => {
+          updateDoc(d.ref, { moderatorNote: null }).catch((error) => {
             legacyAppealNoteCleanup.current.delete(d.id);
             console.error('Unable to remove legacy member-readable appeal note:', error);
           });
@@ -195,7 +195,17 @@ export default function ModeratorPanel({ user, onBack }) {
         startAfter(appealCursor),
         limit(30)
       ));
-      const page = older.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const page = older.docs.map((d) => {
+        const data = d.data();
+        if (data.moderatorNote !== null && !legacyAppealNoteCleanup.current.has(d.id)) {
+          legacyAppealNoteCleanup.current.add(d.id);
+          updateDoc(d.ref, { moderatorNote: null }).catch((error) => {
+            legacyAppealNoteCleanup.current.delete(d.id);
+            console.error('Unable to protect legacy appeal note:', error);
+          });
+        }
+        return { id: d.id, ...data };
+      });
       setAppeals((current) => {
         const known = new Set(current.map((item) => item.id));
         return [...current, ...page.filter((item) => !known.has(item.id))];
