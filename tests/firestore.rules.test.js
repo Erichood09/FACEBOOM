@@ -304,6 +304,51 @@ test('members can update profile fields but cannot change the stored authenticat
   }));
 });
 
+test('username claims can only be created and maintained by their owner', async () => {
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+
+  await assertSucceeds(setDoc(doc(aliceDb, 'usernameClaims/alice_123'), {
+    uid: 'alice',
+    createdAt: serverTimestamp(),
+  }));
+
+  // Signed-in members can check an exact username claim, but cannot enumerate claims.
+  await assertSucceeds(getDoc(doc(bobDb, 'usernameClaims/alice_123')));
+  await assertFails(getDocs(collection(bobDb, 'usernameClaims')));
+
+  // Another member cannot create a claim in Alice's name or take her claim.
+  await assertFails(setDoc(doc(bobDb, 'usernameClaims/fake_name'), {
+    uid: 'alice',
+    createdAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(bobDb, 'usernameClaims/alice_123'), {
+    uid: 'bob',
+  }));
+
+  // The owner may update their own claim and release it.
+  await assertSucceeds(updateDoc(doc(aliceDb, 'usernameClaims/alice_123'), {
+    uid: 'alice',
+  }));
+  await assertSucceeds(deleteDoc(doc(aliceDb, 'usernameClaims/alice_123')));
+});
+
+test('username claim creation requires an active matching account', async () => {
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+
+  await seed('users/bob', { accountStatus: 'suspended' });
+  await assertFails(setDoc(doc(bobDb, 'usernameClaims/bob_name'), {
+    uid: 'bob',
+    createdAt: serverTimestamp(),
+  }));
+
+  await assertFails(setDoc(doc(aliceDb, 'usernameClaims/not_alice'), {
+    uid: 'mallory',
+    createdAt: serverTimestamp(),
+  }));
+});
+
 test('a member can read a public profile unless either member has blocked the other', async () => {
   await seed('publicProfiles/bob', { uid: 'bob', fullName: 'Bob' });
 
