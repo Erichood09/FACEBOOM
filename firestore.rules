@@ -527,11 +527,15 @@ service cloud.firestore {
     // Public stories, the viewer's own stories, or a specific confirmed friend.
     match /stories/{storyId} {
       allow get: if activeMember()
+        && resource.data.expiresAt is timestamp
+        && resource.data.expiresAt > request.time
         && canViewStory(
           resource.data.authorId,
           ('audience' in resource.data) ? resource.data.audience : 'Friends'
         );
       allow list: if activeMember()
+        && resource.data.expiresAt is timestamp
+        && resource.data.expiresAt > request.time
         && canViewStory(
           resource.data.authorId,
           ('audience' in resource.data) ? resource.data.audience : 'Friends'
