@@ -14,6 +14,8 @@ export default function ModeratorPanel({ user, onBack }) {
   const [reports, setReports] = useState([]);
   const [appeals, setAppeals] = useState([]);
   const [actions, setActions] = useState([]);
+  const [historyFilter, setHistoryFilter] = useState('all');
+  const [historySearch, setHistorySearch] = useState('');
   const [states, setStates] = useState({});
   const [reasons, setReasons] = useState({});
   const [notes, setNotes] = useState({});
@@ -183,6 +185,14 @@ export default function ModeratorPanel({ user, onBack }) {
     } finally { setBusy(''); }
   }
 
+  const normalizedHistorySearch = historySearch.trim().toLowerCase();
+  const filteredActions = actions.filter((item) => {
+    const matchesType = historyFilter === 'all' || item.action === historyFilter;
+    const searchable = [item.action, item.targetUid, item.moderatorUid, item.reason]
+      .filter(Boolean).join(' ').toLowerCase();
+    return matchesType && (!normalizedHistorySearch || searchable.includes(normalizedHistorySearch));
+  });
+
   const panel = { background: '#fff', border: '1px solid #ddd', borderRadius: 10, padding: 16, marginBottom: 14 };
   const button = { border: '1px solid #d0d7de', background: '#f6f8fa', borderRadius: 8, padding: '8px 11px', cursor: 'pointer' };
   const danger = { ...button, color: '#b42318', borderColor: '#e3a3a3' };
@@ -253,14 +263,41 @@ export default function ModeratorPanel({ user, onBack }) {
       ))}
 
       <h3>Moderation history</h3>
-      {actions.length === 0 ? <div style={panel}>No moderation actions have been recorded yet.</div> : actions.map((item) => (
-        <article key={item.id} style={{ ...panel, padding: 12 }}>
-          <strong>{String(item.action || 'action').toUpperCase()}</strong>
-          <p style={{ margin: '5px 0' }}>Member: {item.targetUid} · Moderator: {item.moderatorUid}</p>
-          <p style={{ margin: '5px 0' }}>{item.reason}</p>
-          <small style={{ color: '#666' }}>{displayDate(item.createdAt)}{item.durationHours ? ` · ${item.durationHours} hours` : ''}</small>
-        </article>
-      ))}
+      <div style={{ ...panel, padding: 12 }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <label style={{ flex: '1 1 190px', fontSize: 13, color: '#555' }}>
+            Filter by action
+            <select value={historyFilter} onChange={(e) => setHistoryFilter(e.target.value)} style={field}>
+              <option value="all">All actions</option>
+              <option value="warning">Warnings</option>
+              <option value="suspend">Suspensions</option>
+              <option value="ban">Permanent bans</option>
+              <option value="reinstate">Reinstatements</option>
+              <option value="appeal_review_started">Appeal reviews started</option>
+              <option value="appeal_rejected">Appeals rejected</option>
+              <option value="report_review_started">Report reviews started</option>
+              <option value="report_resolved">Reports resolved</option>
+              <option value="report_dismissed">Reports dismissed</option>
+              <option value="report_reopened">Reports reopened</option>
+            </select>
+          </label>
+          <label style={{ flex: '2 1 240px', fontSize: 13, color: '#555' }}>
+            Search member, moderator or reason
+            <input value={historySearch} onChange={(e) => setHistorySearch(e.target.value)} maxLength={100} placeholder="Enter a member ID, moderator ID or keyword" style={field} />
+          </label>
+        </div>
+        <small style={{ color: '#666' }}>Showing {filteredActions.length} of the latest {actions.length} recorded actions.</small>
+      </div>
+      {actions.length === 0 ? <div style={panel}>No moderation actions have been recorded yet.</div>
+        : filteredActions.length === 0 ? <div style={panel}>No history entries match these filters.</div>
+        : filteredActions.map((item) => (
+          <article key={item.id} style={{ ...panel, padding: 12 }}>
+            <strong>{String(item.action || 'action').replaceAll('_', ' ').toUpperCase()}</strong>
+            <p style={{ margin: '5px 0' }}>Member: {item.targetUid} · Moderator: {item.moderatorUid}</p>
+            <p style={{ margin: '5px 0' }}>{item.reason}</p>
+            <small style={{ color: '#666' }}>{displayDate(item.createdAt)}{item.durationHours ? ` · ${item.durationHours} hours` : ''}</small>
+          </article>
+        ))}
     </section>
   );
 }
