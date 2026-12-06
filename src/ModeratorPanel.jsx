@@ -38,11 +38,6 @@ export default function ModeratorPanel({ user, onBack }) {
     ), async (snap) => {
       const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
       if (!alive) return;
-      const latestIds = new Set(items.map((item) => item.id));
-      setReports((current) => [
-        ...items,
-        ...current.filter((item) => !latestIds.has(item.id))
-      ]);
       setReportCursor(snap.docs[snap.docs.length - 1] || null);
       setReportHasMore(snap.docs.length === 30);
       const ids = [...new Set(items.map((r) => r.targetUid).filter(Boolean))];
@@ -56,6 +51,11 @@ export default function ModeratorPanel({ user, onBack }) {
       }));
       if (alive) {
         setStates((current) => ({ ...current, ...Object.fromEntries(pairs) }));
+        const latestIds = new Set(items.map((item) => item.id));
+        setReports((current) => [
+          ...items,
+          ...current.filter((item) => !latestIds.has(item.id))
+        ]);
         setLoading(false);
         setError('');
       }
@@ -90,12 +90,6 @@ export default function ModeratorPanel({ user, onBack }) {
         collection(db, 'reports'), orderBy('createdAt', 'desc'), startAfter(reportCursor), limit(30)
       ));
       const page = older.docs.map((d) => ({ id: d.id, ...d.data() }));
-      setReports((current) => {
-        const known = new Set(current.map((item) => item.id));
-        return [...current, ...page.filter((item) => !known.has(item.id))];
-      });
-      setReportCursor(older.docs[older.docs.length - 1] || reportCursor);
-      setReportHasMore(older.docs.length === 30);
       const ids = [...new Set(page.map((item) => item.targetUid).filter(Boolean))];
       const pairs = await Promise.all(ids.map(async (uid) => {
         try {
@@ -106,6 +100,12 @@ export default function ModeratorPanel({ user, onBack }) {
         }
       }));
       setStates((current) => ({ ...current, ...Object.fromEntries(pairs) }));
+      setReports((current) => {
+        const known = new Set(current.map((item) => item.id));
+        return [...current, ...page.filter((item) => !known.has(item.id))];
+      });
+      setReportCursor(older.docs[older.docs.length - 1] || reportCursor);
+      setReportHasMore(older.docs.length === 30);
     } catch (err) {
       console.error('Unable to load older reports:', err);
       setError('Unable to load older reports. Please try again.');
