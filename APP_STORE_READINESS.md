@@ -63,7 +63,7 @@ Users can submit reports; reports are private to their reporter and trusted mode
 
 Private-message reporting is supported, but moderators do not receive general access to private conversation contents. PR #143 documents a proposed report-ID-only evidence-review flow with server-side identity/status checks, minimal disclosure, and mandatory append-only access auditing. That endpoint is NOT implemented or deployed. Keep participant-only Firestore message access intact.
 
-Remaining work includes staffed moderation coverage, case assignment, response targets, content takedown and Cloudinary media removal, email/push notifications, and implementation of a privacy-reviewed process for reports involving private messages. A suspension or ban does not delete the Firebase Authentication identity or existing posts/media.
+Remaining work includes staffed moderation coverage, case assignment, response targets, content takedown and Cloudinary media removal, email/push notifications, and implementation of a privacy-reviewed process for reports involving private messages. A suspension or ban does not delete the Firebase Authentication identity or existing posts/media. The appeal-flow source audit also found that members receive only a submission confirmation: they cannot see a persisted member-facing appeal status or outcome, and accepted/rejected decisions do not generate a member notification. Moderators retain the internal appeal and action records, but this is not sufficient member-facing transparency. See `docs/appeal-outcome-transparency-audit.md`.
 
 ### 4. Legal pages and acceptance — NOT READY
 
