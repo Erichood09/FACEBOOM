@@ -31,8 +31,12 @@ The moderation panel supports:
 - Permanently ban an account.
 - Reinstate a suspended or banned account.
 - Review reports and mark them open, reviewing, resolved, or dismissed.
+- Filter the report queue to reports needing attention, open, reviewing, resolved, dismissed, or all reports; search by member ID, reporter, content ID, reason, or report details.
+- Review the report submission timestamp and the reporter-provided details.
+- Receive reports about accounts, posts, comments, private messages, Live broadcasts, and Stories. Firestore rules verify that the referenced content belongs to the reported account; message reports require the reporter to be a participant in that conversation.
 - Review member appeals, mark them reviewing, accept and reinstate, or reject them.
 - View the append-only moderation action history.
+- Search and filter moderation history by action, member, moderator, or reason. The latest 30 actions load first; use **Load older history** to fetch earlier entries. Search covers the entries currently loaded.
 
 A reason is required for each warning, suspension, ban, or reinstatement. Actions record the target UID, moderator UID, action, reason, duration when applicable, and server timestamp.
 
@@ -52,6 +56,7 @@ A reason is required for each warning, suspension, ban, or reinstatement. Action
 - Existing posts and uploaded Cloudinary media are not automatically removed by a suspension or ban.
 - The panel does not currently provide post/comment takedown, media deletion, email notifications, case assignment, or a staffed response workflow.
 - Reports about private messages do not grant moderators general access to private conversation contents. Message evidence needs a separately designed privacy-reviewed process.
+- Report details are supplied by the reporter and should be treated as unverified context. Verify evidence and apply proportionate action; do not assume a report alone proves a violation.
 - Appeals are stored privately for the member and moderators. A moderator accepting an appeal reinstates the account.
 - Account deletion and complete removal of associated Cloudinary files remain separate unfinished work.
 
