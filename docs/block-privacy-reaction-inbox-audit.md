@@ -20,7 +20,7 @@ Apply the same documented policy as post reactions, and test both block directio
 
 In `firestore.rules`, `/users/{userId}/inbox/{conversationId}` allows the owner to list/read summaries without checking whether either conversation participant has blocked the other. Conversation and message reads do check both participants. A blocker can delete the other member's inbox summary in the block batch, but the reverse-side summary may remain readable.
 
-The inspected `src/MessagesPanel.jsx` reads the viewer's own `blocked` list and filters conversations using outgoing block IDs; it does not load/use the incoming `blockedBy` list in that path. A member who has been blocked may therefore still see a stale inbox preview and the other participant's identity even though opening the conversation is denied.
+The inspected `src/MessagesPanel.jsx` subscribes to both the viewer's `blocked` and `blockedBy` collections, combines them, and filters conversations in the UI using `otherUid`. So the visible inbox list is already hidden client-side in both block directions. However, it still subscribes to and downloads every inbox summary before that filtering occurs; the Firestore inbox rule itself permits the owner-scoped query without a block check. The gap is therefore unauthorized data delivery to the client/cache rather than a currently visible stale preview. The security requirement remains to prevent those summaries and previews from being delivered at all when the other participant has blocked the viewer.
 
 Product decision required: should a block immediately hide both participants' inbox summaries and previews? If yes, update block/unblock invalidation and use a trusted two-way filtered inbox read. Do not rely on a one-sided client filter.
 
