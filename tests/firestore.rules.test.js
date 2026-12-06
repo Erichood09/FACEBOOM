@@ -1739,21 +1739,19 @@ test('moderator starting an appeal review is recorded in immutable moderation hi
   const appealRef = doc(moderatorDb, 'moderationAppeals/appeal-review-start');
   await assertFails(updateDoc(appealRef, {
     status: 'reviewing',
-    moderatorNote: '',
     reviewedAt: serverTimestamp(),
   }));
 
   const batch = writeBatch(moderatorDb);
   batch.update(appealRef, {
     status: 'reviewing',
-    moderatorNote: '',
     reviewedAt: serverTimestamp(),
   });
   batch.set(doc(moderatorDb, 'moderationActions/appeal_appeal-review-start_reviewing'), {
     targetUid: 'bob',
     moderatorUid: 'mod',
     action: 'appeal_review_started',
-    reason: 'Appeal review started: Appeal moved into moderator review.',
+    reason: 'Appeal moved into moderator review.',
     durationHours: null,
     createdAt: serverTimestamp(),
   });
@@ -1768,7 +1766,6 @@ test('moderator starting an appeal review is recorded in immutable moderation hi
   await assertFails(deleteDoc(doc(moderatorDb, 'moderationActions/appeal_appeal-review-start_reviewing')));
   await assertFails(updateDoc(appealRef, {
     status: 'reviewing',
-    moderatorNote: 'Review without an audit entry',
     reviewedAt: serverTimestamp(),
   }));
 });
@@ -1784,21 +1781,19 @@ test('moderator rejection of an appeal is recorded in immutable moderation histo
   const rejectedRef = doc(moderatorDb, 'moderationAppeals/appeal-rejected');
   await assertFails(updateDoc(rejectedRef, {
     status: 'rejected',
-    moderatorNote: 'The original decision is upheld.',
     reviewedAt: serverTimestamp(),
   }));
 
   const batch = writeBatch(moderatorDb);
   batch.update(rejectedRef, {
     status: 'rejected',
-    moderatorNote: 'The original decision is upheld.',
     reviewedAt: serverTimestamp(),
   });
   batch.set(doc(moderatorDb, 'moderationActions/appeal_appeal-rejected_rejected'), {
     targetUid: 'bob',
     moderatorUid: 'mod',
     action: 'appeal_rejected',
-    reason: 'Appeal rejected: The original decision is upheld.',
+    reason: 'Appeal rejected; original moderation decision remains in effect.',
     durationHours: null,
     createdAt: serverTimestamp(),
   });
@@ -1811,7 +1806,6 @@ test('moderator rejection of an appeal is recorded in immutable moderation histo
   }));
   await assertFails(updateDoc(rejectedRef, {
     status: 'accepted',
-    moderatorNote: 'Change final decision',
     reviewedAt: serverTimestamp(),
   }));
 
@@ -1824,14 +1818,13 @@ test('moderator rejection of an appeal is recorded in immutable moderation histo
   const acceptedBatch = writeBatch(moderatorDb);
   acceptedBatch.update(doc(moderatorDb, 'moderationAppeals/appeal-accepted'), {
     status: 'accepted',
-    moderatorNote: 'Account reinstated after review.',
     reviewedAt: serverTimestamp(),
   });
   acceptedBatch.set(doc(moderatorDb, 'moderationActions/appeal_appeal-accepted_accepted'), {
     targetUid: 'carol',
     moderatorUid: 'mod',
     action: 'reinstate',
-    reason: 'Appeal accepted: Account reinstated after review.',
+    reason: 'Appeal accepted; account reinstated after review.',
     durationHours: null,
     createdAt: serverTimestamp(),
   });
