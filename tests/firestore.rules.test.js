@@ -1123,6 +1123,40 @@ test('active members can join live streams, comment while live, and only the hos
   await assertFails(setDoc(doc(bobDb, 'liveStreams/live-alice/liveRateLimits/mallory'), {
     uid: 'mallory', eventType: 'comment', eventId: 'forged', lastActionAt: serverTimestamp(),
   }));
+  await assertFails(setDoc(doc(bobDb, 'liveStreams/live-alice/heartEvents/direct-heart'), {
+    senderId: 'bob', senderName: 'Bob', createdAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(bobDb, 'liveStreams/live-alice/giftEvents/direct-gift'), {
+    senderId: 'bob', senderName: 'Bob', giftId: 'rose', giftName: 'Rose',
+    emoji: '🌹', kind: 'free', createdAt: serverTimestamp(),
+  }));
+
+  await seed('liveStreams/live-alice/liveRateLimits/bob', {
+    uid: 'bob', eventType: 'comment', eventId: 'older-event',
+    lastActionAt: new Date(Date.now() - 5000),
+  });
+  const heartBatch = writeBatch(bobDb);
+  heartBatch.set(doc(bobDb, 'liveStreams/live-alice/heartEvents/heart-1'), {
+    senderId: 'bob', senderName: 'Bob', createdAt: serverTimestamp(),
+  });
+  heartBatch.set(doc(bobDb, 'liveStreams/live-alice/liveRateLimits/bob'), {
+    uid: 'bob', eventType: 'heart', eventId: 'heart-1', lastActionAt: serverTimestamp(),
+  });
+  await assertSucceeds(heartBatch.commit());
+
+  await seed('liveStreams/live-alice/liveRateLimits/bob', {
+    uid: 'bob', eventType: 'heart', eventId: 'older-heart',
+    lastActionAt: new Date(Date.now() - 5000),
+  });
+  const giftBatch = writeBatch(bobDb);
+  giftBatch.set(doc(bobDb, 'liveStreams/live-alice/giftEvents/gift-1'), {
+    senderId: 'bob', senderName: 'Bob', giftId: 'rose', giftName: 'Rose',
+    emoji: '🌹', kind: 'free', createdAt: serverTimestamp(),
+  });
+  giftBatch.set(doc(bobDb, 'liveStreams/live-alice/liveRateLimits/bob'), {
+    uid: 'bob', eventType: 'gift', eventId: 'gift-1', lastActionAt: serverTimestamp(),
+  });
+  await assertSucceeds(giftBatch.commit());
 
   await assertSucceeds(updateDoc(doc(aliceDb, 'liveStreams/live-alice'), {
     lastHeartbeat: serverTimestamp(),
