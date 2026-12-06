@@ -196,10 +196,8 @@ function App() {
     return () => unsubscribe();
   }, []);
 
-  // Read the trusted moderator claim from the signed-in Firebase token.
+  // Load only this member's own appeal records for the restricted-account screen.
   useEffect(() => {
-    let active = true;
-    useEffect(() => {
     if (!user?.uid || !accountRestriction) {
       setMemberAppeals([]);
       setMemberAppealsLoading(false);
@@ -231,6 +229,9 @@ function App() {
     return () => { active = false; };
   }, [user?.uid, accountRestriction?.status]);
 
+  // Read the trusted moderator claim from the signed-in Firebase token.
+  useEffect(() => {
+    let active = true;
   if (!user) {
       setIsModerator(false);
       setShowModerator(false);
