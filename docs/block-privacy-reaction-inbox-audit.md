@@ -63,3 +63,17 @@ The shared friends-list rule checks whether the viewer may see the list owner's 
 - Do not create privileged credentials, enable billing, provision a backend, or deploy production changes without explicit owner approval.
 
 No production data, credentials, IAM settings, billing, application code, Firestore rules, or deployments were changed.
+
+
+### Notification deep-link recheck
+
+The notification click handler in `src/App.jsx` routes post-like/comment notifications to the shared-post view, story notifications to the story tray, message notifications to the inbox, friend notifications to the friends panel, and other actor notifications to a direct public-profile lookup.
+
+The direct-read boundary is stronger than the notification-list boundary:
+- `publicProfiles/{actorUid}` direct get is denied when either member has blocked the other.
+- `posts/{postId}` direct get uses `canViewPost`, which checks both block directions and audience.
+- `stories/{storyId}` direct get uses `canViewStory`, which checks both block directions and audience.
+- Message notifications open the inbox rather than supplying message content; the inbox UI currently filters blocked participants, although the owner-scoped inbox query still downloads summaries before filtering.
+- Profile-details reads are separately audience- and block-checked.
+
+Therefore the current notification issue is the delivery/display of stored actor identity and event metadata before a user clicks. The inspected deep links do not bypass the direct profile, post, or story read checks. Preserve those direct-read checks in any future trusted notification service, and add integration tests proving that clicking a historical notification after either block direction does not reveal the protected target. Also test that a denied deep link leaves the user on a safe screen with no stale content in component state.
