@@ -18,6 +18,7 @@ import {
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { uploadToCloudinary } from './cloudinary';
+import SafetyActions from './SafetyActions';
 
 const STORY_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
@@ -386,6 +387,15 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
               <img src={selectedStory.mediaUrl} alt="FACEBOOM story" />
             )}
             {selectedStory.caption && <p>{selectedStory.caption}</p>}
+            {selectedStory.authorId !== user.uid && (
+              <SafetyActions
+                user={user}
+                targetUid={selectedStory.authorId}
+                targetName={selectedStory.authorName}
+                contentType="story"
+                contentId={selectedStory.id}
+              />
+            )}
             {selectedStory.authorId !== user.uid && (
               <div className="fb-story-reactions" aria-label="React to this story">
                 {['❤️', '😂', '😮', '😢', '👍'].map((emoji) => (

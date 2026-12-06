@@ -855,13 +855,16 @@ service cloud.firestore {
             || (request.resource.data.contentType == 'live_stream'
               && exists(/databases/$(database)/documents/liveStreams/$(request.resource.data.contentId))
               && get(/databases/$(database)/documents/liveStreams/$(request.resource.data.contentId)).data.hostUid == request.resource.data.targetUid)
+            || (request.resource.data.contentType == 'story'
+              && exists(/databases/$(database)/documents/stories/$(request.resource.data.contentId))
+              && get(/databases/$(database)/documents/stories/$(request.resource.data.contentId)).data.authorId == request.resource.data.targetUid)
           );
       }
 
       allow create: if activeMember()
         && request.resource.data.reporterId == request.auth.uid
         && reportTargetMatches()
-        && request.resource.data.contentType in ['post', 'account', 'comment', 'message', 'live_stream']
+        && request.resource.data.contentType in ['post', 'account', 'comment', 'message', 'live_stream', 'story']
         && request.resource.data.reason in [
           'harassment', 'hate', 'violence', 'sexual', 'spam', 'privacy', 'other'
         ]
