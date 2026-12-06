@@ -131,7 +131,7 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly([
             'fullName', 'username', 'country', 'photoURL',
-            'coverPhotoURL', 'bio', 'updatedAt'
+            'coverPhotoURL', 'photoPublicId', 'coverPhotoPublicId', 'bio', 'updatedAt'
           ])
       ) || (
         isModerator()

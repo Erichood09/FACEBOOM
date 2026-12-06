@@ -15,6 +15,7 @@ import WalletPanel from './WalletPanel';
 
 import { auth, db } from './firebase';
 import { uploadToCloudinary } from './cloudinary';
+import { mergeProfileMedia } from './profileMedia';
 
 import {
   createUserWithEmailAndPassword,
@@ -101,7 +102,9 @@ function App() {
     country: 'Nigeria',
     bio: '',
     photoURL: '',
-    coverPhotoURL: ''
+    photoPublicId: '',
+    coverPhotoURL: '',
+    coverPhotoPublicId: ''
   });
   const [savedProfile, setSavedProfile] = useState(null);
   const [profilePhotoFile, setProfilePhotoFile] = useState(null);
@@ -260,7 +263,9 @@ function App() {
             country: data.country || 'Nigeria',
             bio: data.bio || '',
             photoURL: data.photoURL || '',
-            coverPhotoURL: data.coverPhotoURL || ''
+            photoPublicId: data.photoPublicId || '',
+            coverPhotoURL: data.coverPhotoURL || '',
+            coverPhotoPublicId: data.coverPhotoPublicId || ''
           };
         } else {
           loadedProfile = {
@@ -269,7 +274,9 @@ function App() {
             country: 'Nigeria',
             bio: '',
             photoURL: '',
-            coverPhotoURL: ''
+            photoPublicId: '',
+            coverPhotoURL: '',
+            coverPhotoPublicId: ''
           };
 
           // Repair older authenticated accounts that do not yet have a private
@@ -1337,28 +1344,34 @@ function App() {
     let profileSaveStage = 'preparing profile data';
 
     try {
-      let photoURL = profile.photoURL || '';
-      let coverPhotoURL = profile.coverPhotoURL || '';
+      let uploadedPhoto = null;
+      let uploadedCover = null;
 
       if (profilePhotoFile) {
         profileSaveStage = 'uploading profile picture';
-        const uploadedPhoto = await uploadToCloudinary(profilePhotoFile);
-        photoURL = uploadedPhoto.url;
+        uploadedPhoto = await uploadToCloudinary(profilePhotoFile);
       }
 
       if (coverPhotoFile) {
         profileSaveStage = 'uploading cover photo';
-        const uploadedCover = await uploadToCloudinary(coverPhotoFile);
-        coverPhotoURL = uploadedCover.url;
+        uploadedCover = await uploadToCloudinary(coverPhotoFile);
       }
+
+      const profileMedia = mergeProfileMedia({
+        photoURL: profile.photoURL,
+        photoPublicId: profile.photoPublicId,
+        coverPhotoURL: profile.coverPhotoURL,
+        coverPhotoPublicId: profile.coverPhotoPublicId,
+        uploadedPhoto,
+        uploadedCover
+      });
 
       const updatedProfile = {
         fullName: profile.fullName.trim(),
         username: cleanedUsername,
         country: profile.country.trim(),
         bio: profile.bio.trim(),
-        photoURL,
-        coverPhotoURL,
+        ...profileMedia,
         updatedAt: new Date().toISOString()
       };
 

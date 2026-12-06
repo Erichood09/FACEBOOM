@@ -15,7 +15,7 @@ A FACEBOOM member can have data in several places:
 - Blocking data: `users/{uid}/blocked` and other members' block documents targeting this member.
 - Messaging: `conversations` and their `messages` subcollections. A conversation contains two participants and shared message history.
 - Reports: `reports` may contain the member as reporter or reported target. Reports may need restricted retention for safety, abuse investigation, and legal obligations rather than unconditional deletion.
-- Cloudinary: profile photos, cover photos, and post media. The upload helper returns a Cloudinary `publicId`. Post creation persists it as `mediaPublicId`. **The current profile-save code persists only `photoURL` and `coverPhotoURL`; it discards the `publicId` returned by profile-picture and cover-photo uploads.** Consequently, the existing profile schema does not reliably identify the underlying Cloudinary assets for deletion. A URL alone is not a reliable substitute for the asset's public ID.
+- Cloudinary: profile photos, cover photos, and post media. The upload helper returns a Cloudinary `publicId`. Post creation persists it as `mediaPublicId`. Profile saves now persist `photoPublicId` and `coverPhotoPublicId` alongside the URLs for newly uploaded/replaced images, and retain existing identifiers when an image is unchanged. These identifiers are stored only in the private `users/{uid}` document, not in the public profile directory. **Legacy profile/cover records created before this change may still have no stored public IDs**, so their assets cannot yet be safely identified for deletion. A URL alone is not a reliable substitute for the asset's public ID.
 
 ## Verified Cloudinary profile-media gap
 
@@ -23,10 +23,13 @@ The source audit of `src/cloudinary.js` and `src/App.jsx` confirmed:
 
 - `uploadToCloudinary(file)` returns `url`, `publicId`, and `type`.
 - Post creation stores `uploadedMedia.publicId` in `mediaPublicId`.
-- Profile save assigns `uploadedPhoto.url` to `photoURL` and `uploadedCover.url` to `coverPhotoURL`, but does not persist either upload's `publicId`.
-- The profile records therefore need a backward-compatible migration path. Existing members' profile/cover assets may not have their public IDs recorded. Before attempting cleanup, determine whether those assets can be safely mapped to their Cloudinary public IDs from trusted asset metadata; do not guess IDs from arbitrary URLs or delete assets based on unverified URL parsing.
+- Profile save now persists `uploadedPhoto.publicId` as `photoPublicId` and `uploadedCover.publicId` as `coverPhotoPublicId`, alongside their URLs.
+- The identifiers are kept in the private `users/{uid}` document. The public `publicProfiles/{uid}` directory continues to receive only image URLs and public profile fields.
+- The upload helper now rejects a successful-looking response that lacks either `secure_url` or `public_id`. The profile-media merge helper preserves identifiers for unchanged images and replaces only the identifier for an image uploaded in the current save.
+- Firestore rules allow an active owner to update these two private metadata fields and continue to reject extra Cloudinary identifiers in public profile documents.
+- Existing members' profile/cover assets from before this change may still have no stored public IDs. Before attempting cleanup, determine whether those assets can be safely mapped to their Cloudinary public IDs from trusted asset metadata; do not guess IDs from arbitrary URLs or delete assets based on unverified URL parsing.
 
-Required schema direction (not implemented): persist separate profile and cover Cloudinary identifiers, for example `photoPublicId` and `coverPhotoPublicId`, alongside their URLs. Update profile upload/save tests to verify that both identifiers are saved, retained when the image is unchanged, and cleared/replaced consistently when the member changes or removes an image. The backend must delete only assets whose ownership is established from trusted member records.
+The schema change is implemented for new profile and cover uploads. Automated tests cover preservation, replacement, missing identifiers, and the rule boundary that keeps IDs out of public directory records. **This does not backfill legacy IDs or implement media deletion.** The backend must delete only assets whose ownership is established from trusted member records.
 
 ## Why a client-only delete button is unsafe/incomplete
 
