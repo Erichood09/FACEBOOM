@@ -1036,6 +1036,7 @@ service cloud.firestore {
         && request.resource.data.reason.size() <= 2000
         && request.resource.data.status == 'open'
         && request.resource.data.createdAt == request.time
+        && request.resource.data.moderatorNote == null
         && request.resource.data.keys().hasOnly([
           'uid', 'reason', 'status', 'createdAt', 'moderatorNote'
         ]);
