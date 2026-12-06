@@ -1460,7 +1460,7 @@ test('story audience is enforced for direct reads and scoped queries', async () 
     collection(bobDb, 'stories'),
     where('authorId', '==', 'alice'),
     where('audience', '==', 'Friends'),
-    where('expiresAt', '>', new Date()),
+    where('expiresAt', '>', new Date(Date.now() + 30_000)),
     orderBy('expiresAt', 'desc')
   )));
   await assertFails(getDoc(doc(malloryDb, 'stories/story-alice')));
@@ -1490,7 +1490,7 @@ test('story audience is enforced for direct reads and scoped queries', async () 
     collection(malloryDb, 'stories'),
     where('authorId', '==', 'alice'),
     where('audience', '==', 'Public'),
-    where('expiresAt', '>', new Date()),
+    where('expiresAt', '>', new Date(Date.now() + 30_000)),
     orderBy('expiresAt', 'desc')
   )));
 
@@ -1530,7 +1530,7 @@ test('expired Stories cannot be read directly or returned by active Story querie
   const activeStories = await getDocs(query(
     collection(bobDb, 'stories'),
     where('audience', '==', 'Public'),
-    where('expiresAt', '>', new Date()),
+    where('expiresAt', '>', new Date(Date.now() + 30_000)),
     orderBy('expiresAt', 'desc')
   ));
   assert.deepEqual(activeStories.docs.map((item) => item.id), ['active-public-story']);
