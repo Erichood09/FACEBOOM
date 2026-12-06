@@ -12,6 +12,8 @@ function displayDate(value) {
 
 export default function ModeratorPanel({ user, onBack }) {
   const [reports, setReports] = useState([]);
+  const [reportFilter, setReportFilter] = useState('needs_attention');
+  const [reportSearch, setReportSearch] = useState('');
   const [appeals, setAppeals] = useState([]);
   const [actions, setActions] = useState([]);
   const [historyCursor, setHistoryCursor] = useState(null);
@@ -223,6 +225,19 @@ export default function ModeratorPanel({ user, onBack }) {
     } finally { setBusy(''); }
   }
 
+  const normalizedReportSearch = reportSearch.trim().toLowerCase();
+  const filteredReports = reports.filter((report) => {
+    const status = report.status || 'open';
+    const matchesStatus = reportFilter === 'all'
+      || (reportFilter === 'needs_attention' && ['open', 'reviewing'].includes(status))
+      || status === reportFilter;
+    const searchable = [
+      report.reason, report.targetUid, report.reporterId,
+      report.contentType, report.contentId, report.details
+    ].filter(Boolean).join(' ').toLowerCase();
+    return matchesStatus && (!normalizedReportSearch || searchable.includes(normalizedReportSearch));
+  });
+
   const normalizedHistorySearch = historySearch.trim().toLowerCase();
   const filteredActions = actions.filter((item) => {
     const matchesType = historyFilter === 'all' || item.action === historyFilter;
@@ -246,7 +261,29 @@ export default function ModeratorPanel({ user, onBack }) {
       {error && <p role="alert" style={{ color: '#b42318' }}>{error}</p>}
 
       <h3>Member reports</h3>
-      {loading ? <p>Loading reports...</p> : reports.length === 0 ? <div style={panel}>There are no reports to review.</div> : reports.map((report) => {
+      <div style={{ ...panel, padding: 12 }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <label style={{ flex: '1 1 190px', fontSize: 13, color: '#555' }}>
+            Report status
+            <select value={reportFilter} onChange={(e) => setReportFilter(e.target.value)} style={field}>
+              <option value="needs_attention">Needs attention</option>
+              <option value="open">Open</option>
+              <option value="reviewing">Reviewing</option>
+              <option value="resolved">Resolved</option>
+              <option value="dismissed">Dismissed</option>
+              <option value="all">All reports</option>
+            </select>
+          </label>
+          <label style={{ flex: '2 1 240px', fontSize: 13, color: '#555' }}>
+            Search reports
+            <input value={reportSearch} onChange={(e) => setReportSearch(e.target.value)} maxLength={100} placeholder="Member ID, reporter, content ID or reason" style={field} />
+          </label>
+        </div>
+        <small style={{ color: '#666' }}>Showing {filteredReports.length} matching reports out of {reports.length} loaded.</small>
+      </div>
+      {loading ? <p>Loading reports...</p> : reports.length === 0 ? <div style={panel}>There are no reports to review.</div>
+        : filteredReports.length === 0 ? <div style={panel}>No reports match this filter or search.</div>
+        : filteredReports.map((report) => {
         const account = states[report.targetUid] || { accountStatus: 'active', warningCount: 0 };
         const until = account.suspensionUntil;
         const restricted = account.accountStatus === 'banned' || (account.accountStatus === 'suspended' && (!until || (until.toDate ? until.toDate().getTime() : new Date(until).getTime()) > Date.now()));
@@ -259,6 +296,7 @@ export default function ModeratorPanel({ user, onBack }) {
             <p><strong>Content:</strong> {report.contentType || 'account'} {report.contentId ? `· ${report.contentId}` : ''}</p>
             {report.targetUid && <p><strong>Reported member:</strong> {report.targetUid}</p>}
             <p><strong>Reported by:</strong> {report.reporterId || 'Unknown'}</p>
+            <small style={{ color: '#666' }}>Submitted: {displayDate(report.createdAt)}</small>
             {report.details && <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{report.details}</p>}
             {report.targetUid && <div style={{ background: '#f7f9fc', padding: 12, borderRadius: 8, margin: '12px 0' }}>
               <strong>Account status: {account.accountStatus || 'active'}</strong>
