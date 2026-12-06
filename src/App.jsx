@@ -123,6 +123,8 @@ function App() {
   const [pendingStoryId, setPendingStoryId] = useState('');
   const [showSavedPosts, setShowSavedPosts] = useState(false);
   const [savedPostIds, setSavedPostIds] = useState([]);
+  const [savedPostItems, setSavedPostItems] = useState([]);
+  const [savedPostsLoading, setSavedPostsLoading] = useState(false);
   const [repostComposerId, setRepostComposerId] = useState('');
   const [repostMessage, setRepostMessage] = useState('');
   const [repostingPostId, setRepostingPostId] = useState('');
@@ -373,6 +375,39 @@ function App() {
       setSavedPostIds(snapshot.docs.map((item) => item.id));
     }, (err) => console.error('Saved posts listener:', err));
   }, [user]);
+
+  // Load the complete saved-post library separately from the 60-post feed window.
+  // Each post is fetched through normal Firestore visibility rules; deleted or
+  // newly private posts are omitted instead of bypassing their audience settings.
+  useEffect(() => {
+    if (!user || !showSavedPosts) {
+      setSavedPostItems([]);
+      setSavedPostsLoading(false);
+      return undefined;
+    }
+    let active = true;
+    setSavedPostsLoading(true);
+    Promise.all(savedPostIds.map(async (postId) => {
+      try {
+        const snapshot = await getDoc(doc(db, 'posts', postId));
+        return snapshot.exists() ? { id: snapshot.id, ...snapshot.data() } : null;
+      } catch (err) {
+        if (err.code !== 'permission-denied') {
+          console.warn('Load saved post:', postId, err);
+        }
+        return null;
+      }
+    })).then((items) => {
+      if (!active) return;
+      setSavedPostItems(items.filter((item) => item && !blockedUserIds.includes(item.authorId))
+        .sort((a, b) => {
+          const time = (value) => value?.toMillis ? value.toMillis() : new Date(value || 0).getTime();
+          return time(b.createdAt) - time(a.createdAt);
+        }));
+      setSavedPostsLoading(false);
+    });
+    return () => { active = false; };
+  }, [user, showSavedPosts, savedPostIds, blockedUserIds]);
 
   // LOAD THE CURRENT MEMBER'S BLOCK LIST
   useEffect(() => {
@@ -1618,10 +1653,10 @@ function App() {
     );
   }
 
-  const visibleFeedPosts = posts.filter((item) => {
+  const feedSourcePosts = showSavedPosts ? savedPostItems : posts;
+  const visibleFeedPosts = feedSourcePosts.filter((item) => {
     if (blockedUserIds.includes(item.authorId)) return false;
     if (sharedPostId && item.id !== sharedPostId) return false;
-    if (showSavedPosts && !savedPostIds.includes(item.id)) return false;
     if (!showSavedPosts) {
       if (feedFilter === 'mine' && item.authorId !== user.uid) return false;
       if (feedFilter === 'friends' && !friendUserIds.includes(item.authorId)) return false;
@@ -2339,11 +2374,11 @@ function App() {
               </div>
             )}
 
-            {feedLoading && <p>Loading posts...</p>}
+            {(feedLoading || (showSavedPosts && savedPostsLoading)) && <p>Loading posts...</p>}
 
-            {!feedLoading && visibleFeedPosts.length === 0 && (
+            {!feedLoading && !(showSavedPosts && savedPostsLoading) && visibleFeedPosts.length === 0 && (
               <div style={cardStyle}>
-                <p>{showSavedPosts ? 'You have not saved any posts yet. Select Save on a post to keep it here.' : 'No posts yet. Be the first to publish!'}</p>
+                <p>{showSavedPosts ? (savedPostIds.length > 0 ? 'Your saved posts are no longer available or visible to your account.' : 'You have not saved any posts yet. Select Save on a post to keep it here.') : 'No posts yet. Be the first to publish!'}</p>
               </div>
             )}
 
