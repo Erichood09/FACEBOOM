@@ -21,6 +21,8 @@ export default function ModeratorPanel({ user, onBack }) {
   const [appealCursor, setAppealCursor] = useState(null);
   const [appealHasMore, setAppealHasMore] = useState(false);
   const [appealLoading, setAppealLoading] = useState(false);
+  const [appealFilter, setAppealFilter] = useState('needs_attention');
+  const [appealSearch, setAppealSearch] = useState('');
   const [actions, setActions] = useState([]);
   const [historyCursor, setHistoryCursor] = useState(null);
   const [historyHasMore, setHistoryHasMore] = useState(false);
@@ -322,6 +324,17 @@ export default function ModeratorPanel({ user, onBack }) {
     return matchesStatus && (!normalizedReportSearch || searchable.includes(normalizedReportSearch));
   });
 
+  const normalizedAppealSearch = appealSearch.trim().toLowerCase();
+  const filteredAppeals = appeals.filter((appeal) => {
+    const status = appeal.status || 'open';
+    const matchesStatus = appealFilter === 'all'
+      || (appealFilter === 'needs_attention' && ['open', 'reviewing'].includes(status))
+      || status === appealFilter;
+    const searchable = [appeal.id, appeal.uid, appeal.reason, appeal.moderatorNote]
+      .filter(Boolean).join(' ').toLowerCase();
+    return matchesStatus && (!normalizedAppealSearch || searchable.includes(normalizedAppealSearch));
+  });
+
   const normalizedHistorySearch = historySearch.trim().toLowerCase();
   const filteredActions = actions.filter((item) => {
     const matchesType = historyFilter === 'all' || item.action === historyFilter;
@@ -415,8 +428,29 @@ export default function ModeratorPanel({ user, onBack }) {
       )}
 
       <h3>Member appeals</h3>
-      <small style={{ display: 'block', color: '#666', marginBottom: 10 }}>Showing {appeals.length} appeal cases loaded.</small>
-      {appeals.length === 0 ? <div style={panel}>There are no appeals awaiting review.</div> : appeals.map((appeal) => (
+      <div style={{ ...panel, padding: 12 }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <label style={{ flex: '1 1 190px', fontSize: 13, color: '#555' }}>
+            Appeal status
+            <select value={appealFilter} onChange={(e) => setAppealFilter(e.target.value)} style={field}>
+              <option value="needs_attention">Needs attention</option>
+              <option value="open">Open</option>
+              <option value="reviewing">Reviewing</option>
+              <option value="accepted">Accepted</option>
+              <option value="rejected">Rejected</option>
+              <option value="all">All appeals</option>
+            </select>
+          </label>
+          <label style={{ flex: '2 1 240px', fontSize: 13, color: '#555' }}>
+            Search appeals
+            <input value={appealSearch} onChange={(e) => setAppealSearch(e.target.value)} maxLength={100} placeholder="Case ID, member ID or appeal reason" style={field} />
+          </label>
+        </div>
+        <small style={{ color: '#666' }}>Showing {filteredAppeals.length} matching appeal cases out of {appeals.length} loaded.</small>
+      </div>
+      {appeals.length === 0 ? <div style={panel}>There are no appeal cases.</div>
+        : filteredAppeals.length === 0 ? <div style={panel}>No appeals match this filter or search.</div>
+        : filteredAppeals.map((appeal) => (
         <article key={appeal.id} style={panel}>
           <p><strong>Appeal case ID:</strong> {appeal.id}</p>
           <p><strong>Member:</strong> {appeal.uid}</p>
