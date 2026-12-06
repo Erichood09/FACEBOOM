@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  collection, doc, getDoc, onSnapshot, orderBy, query,
+  collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, startAfter,
   serverTimestamp, Timestamp, updateDoc, writeBatch
 } from 'firebase/firestore';
 import { db } from './firebase';
@@ -14,6 +14,9 @@ export default function ModeratorPanel({ user, onBack }) {
   const [reports, setReports] = useState([]);
   const [appeals, setAppeals] = useState([]);
   const [actions, setActions] = useState([]);
+  const [historyCursor, setHistoryCursor] = useState(null);
+  const [historyHasMore, setHistoryHasMore] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
   const [historyFilter, setHistoryFilter] = useState('all');
   const [historySearch, setHistorySearch] = useState('');
   const [states, setStates] = useState({});
@@ -46,14 +49,49 @@ export default function ModeratorPanel({ user, onBack }) {
       console.error(err);
       if (alive) { setError('Unable to load moderation reports.'); setLoading(false); }
     });
-    const stopActions = onSnapshot(query(collection(db, 'moderationActions'), orderBy('createdAt', 'desc')), (snap) => {
-      if (alive) setActions(snap.docs.slice(0, 30).map((d) => ({ id: d.id, ...d.data() })));
+    const stopActions = onSnapshot(query(
+      collection(db, 'moderationActions'), orderBy('createdAt', 'desc'), limit(30)
+    ), (snap) => {
+      if (!alive) return;
+      const latest = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const latestIds = new Set(latest.map((item) => item.id));
+      setActions((current) => [
+        ...latest,
+        ...current.filter((item) => !latestIds.has(item.id))
+      ]);
+      setHistoryCursor(snap.docs[snap.docs.length - 1] || null);
+      setHistoryHasMore(snap.docs.length === 30);
     }, (err) => console.error('Moderation history:', err));
     const stopAppeals = onSnapshot(query(collection(db, 'moderationAppeals'), orderBy('createdAt', 'desc')), (snap) => {
       if (alive) setAppeals(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
     }, (err) => console.error('Appeals:', err));
     return () => { alive = false; stopReports(); stopActions(); stopAppeals(); };
   }, []);
+
+  async function loadOlderHistory() {
+    if (!historyCursor || !historyHasMore || historyLoading) return;
+    setHistoryLoading(true);
+    try {
+      const older = await getDocs(query(
+        collection(db, 'moderationActions'),
+        orderBy('createdAt', 'desc'),
+        startAfter(historyCursor),
+        limit(30)
+      ));
+      const page = older.docs.map((d) => ({ id: d.id, ...d.data() }));
+      setActions((current) => {
+        const known = new Set(current.map((item) => item.id));
+        return [...current, ...page.filter((item) => !known.has(item.id))];
+      });
+      setHistoryCursor(older.docs[older.docs.length - 1] || historyCursor);
+      setHistoryHasMore(older.docs.length === 30);
+    } catch (err) {
+      console.error('Unable to load older moderation history:', err);
+      setError('Unable to load older moderation history. Please try again.');
+    } finally {
+      setHistoryLoading(false);
+    }
+  }
 
   async function updateReport(report, status) {
     if (busy) return;
@@ -286,7 +324,7 @@ export default function ModeratorPanel({ user, onBack }) {
             <input value={historySearch} onChange={(e) => setHistorySearch(e.target.value)} maxLength={100} placeholder="Enter a member ID, moderator ID or keyword" style={field} />
           </label>
         </div>
-        <small style={{ color: '#666' }}>Showing {filteredActions.length} of the latest {actions.length} recorded actions.</small>
+        <small style={{ color: '#666' }}>Showing {filteredActions.length} matching entries from {actions.length} loaded audit actions. Load older entries to search further back.</small>
       </div>
       {actions.length === 0 ? <div style={panel}>No moderation actions have been recorded yet.</div>
         : filteredActions.length === 0 ? <div style={panel}>No history entries match these filters.</div>
@@ -298,6 +336,11 @@ export default function ModeratorPanel({ user, onBack }) {
             <small style={{ color: '#666' }}>{displayDate(item.createdAt)}{item.durationHours ? ` · ${item.durationHours} hours` : ''}</small>
           </article>
         ))}
+      {historyHasMore && (
+        <button type="button" style={button} disabled={historyLoading} onClick={loadOlderHistory}>
+          {historyLoading ? 'Loading older history...' : 'Load older history'}
+        </button>
+      )}
     </section>
   );
 }
