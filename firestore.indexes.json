@@ -73,6 +73,10 @@
           "order": "ASCENDING"
         },
         {
+          "fieldPath": "moderatorNote",
+          "order": "ASCENDING"
+        },
+        {
           "fieldPath": "createdAt",
           "order": "DESCENDING"
         }
