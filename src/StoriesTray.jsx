@@ -73,7 +73,8 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
           .map((item) => item.id)
           .filter((friendUid) => !blockedUserIds.includes(friendUid));
         const stories = collection(db, 'stories');
-        const activeStories = where('expiresAt', '>', Timestamp.now());
+        // A small client/server clock-skew buffer keeps the query bound safely ahead of request.time.
+        const activeStories = where('expiresAt', '>', Timestamp.fromMillis(Date.now() + 30_000));
         const storyQueries = [
           query(stories, where('audience', '==', 'Public'), activeStories, orderBy('expiresAt', 'desc'), limit(40)),
           query(stories, where('authorId', '==', user.uid), activeStories, orderBy('expiresAt', 'desc'), limit(40)),
