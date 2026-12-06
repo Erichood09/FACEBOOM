@@ -46,11 +46,16 @@ A browser-only delete button would be unsafe and incomplete. Complete deletion m
 
 A trusted backend is required to verify identity, perform retryable/idempotent cleanup, remove Cloudinary assets using server-side credentials, and delete the Auth account only after cleanup. Firebase Cloud Functions deployment requires Blaze billing. The owner has not approved a billing upgrade; do not enable billing or deploy a paid backend without explicit approval. See `ACCOUNT_DELETION_PLAN.md`.
 
-### 2. Blocking privacy — PARTIALLY IMPLEMENTED
+### 2. Blocking privacy — PARTIALLY IMPLEMENTED; COLLECTION-QUERY EXPOSURE CONFIRMED
 
-Rules deny direct reads of blocked public profiles and individual posts, block new likes/comments on a post after either side blocks the other, deny blocked conversation/message-history reads, and prevent blocked pairs from creating new friend requests, friendships or messages. Client views also filter blocked IDs from selected feed, directory, inbox and comment views.
+Direct document reads of blocked public profiles and posts are denied, and the app filters blocked authors from some feed and comment views. The rules also prevent new likes/comments on a post after either side blocks the post author, deny blocked conversation/message-history reads, and prevent blocked pairs from creating new friend requests, friendships or messages.
 
-However, Firestore collection-list rules for posts, public profiles, likes and comments do not yet provide complete server-enforced privacy for every query. The client-side `not-in` strategy is limited to 30 values. Do not claim all blocked data is inaccessible through every collection query or for arbitrarily large block lists. A query-compatible data-model redesign and expanded emulator tests are still needed before this can be marked complete.
+However, the current rules do not enforce all block relationships on collection queries:
+- `publicProfiles` allows list queries for any active member without checking whether the profile owner blocked the viewer or vice versa. A directory query can therefore return a blocked member's profile document even though a direct document lookup is denied.
+- `posts` allows public-audience posts in list queries without applying the block check used by direct reads. A public feed query can therefore return posts by a blocked author; the current client filters those records after retrieval.
+- Post comment reads check the parent post's visibility and block relationship, but do not apply a block check between the viewer and each comment author. The client filters blocked comment authors after retrieval.
+
+These are confirmed rule/client mismatches, not merely theoretical limitations. Do not claim that blocked members' profile, public post, or comment data is inaccessible through every Firestore collection query. Fixing this safely requires a query-compatible data-model or trusted feed/directory service, plus emulator tests that prove blocked records cannot be fetched. Do not add a broad per-document rule condition without redesigning the queries: Firestore rules are not filters, so such a change can break the entire feed or directory query.
 
 ### 3. Moderation — CORE ACCOUNT ENFORCEMENT IMPLEMENTED; OPERATIONS STILL REQUIRED
 
