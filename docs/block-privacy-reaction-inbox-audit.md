@@ -181,3 +181,26 @@ Consequently, a comment author who is blocked by the post author (or blocks the 
 - With no block and a visible parent post, A can still edit A's own comment.
 - A cannot edit another member's comment.
 - After either block direction, A can still delete only A's own comment if owner cleanup remains the chosen policy.
+
+
+## Block mirror can be deleted independently of the actual block
+
+A further rules integrity issue exists in `firestore.rules` under `/users/{userId}/blockedBy/{blockerUid}`:
+
+```
+allow delete: if activeMember() && request.auth.uid == blockerUid;
+```
+
+This authorizes the blocker to delete the recipient's `blockedBy/{blockerUid}` mirror at any time, even while `users/{blockerUid}/blocked/{userId}` still exists. The normal unblock UI deletes both documents atomically, but Firestore Rules must also prevent a client from issuing a standalone mirror deletion.
+
+The mirror is how the blocked member learns about incoming blocks and filters the blocker from discovery/feed/messaging UI. Deleting only the mirror does not remove the authoritative block or bypass direct interaction checks, but it breaks the consistency of the two-direction block state and can cause the blocked member's client-side hiding to stop working.
+
+**Recommended rule correction:** permit the blocker to delete the mirror only when the authoritative block document is absent in the post-write state, e.g. require `!existsAfter(/databases/$(database)/documents/users/$(blockerUid)/blocked/$(userId))`. This should preserve the existing atomic unblock batch, which removes both records together.
+
+### Regression tests
+
+- Blocker cannot delete only the recipient's `blockedBy` mirror while the authoritative `blocked` document remains.
+- The normal atomic unblock operation can delete both documents together.
+- The blocked member cannot delete or modify the mirror.
+- A failed/partial unblock batch leaves both records unchanged.
+- Removing the mirror must never itself remove or weaken the authoritative block.
