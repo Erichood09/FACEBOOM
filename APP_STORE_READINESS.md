@@ -1,8 +1,8 @@
 # FACEBOOM release readiness
 
-Last reviewed: 2026-11-19  
+Last reviewed: 2026-12-06  
 Production site: https://faceboom-46273.web.app  
-Production deployment: https://github.com/Erichood09/FACEBOOM/actions/runs/44500521612
+Latest verified production deployment: https://github.com/Erichood09/FACEBOOM/actions/runs/47648929460
 
 ## Current product
 
@@ -20,13 +20,20 @@ Implemented web features:
 - Share links and invitation links
 - Responsive web layout and PWA manifest/icon
 
-## Verified production release (2026-11-19)
+## Verified production release (2026-12-06)
 
-The main-branch GitHub Actions deployment run completed successfully:
-- 13 Firestore Emulator security tests passed.
+The latest main-branch GitHub Actions deployment run (#548) completed successfully:
+- Firestore security-rules test suite passed.
+- LiveKit token Worker validation passed.
+- Flutterwave payment Worker test-mode suite passed. This is a test only; the payment Worker is not deployed by this workflow.
 - Vite production build passed.
+- Legacy profile migration completed.
 - Firestore Rules API deployment passed.
+- Firestore indexes deployment passed.
 - Firebase Hosting live deployment passed.
+- Separate Cloudflare LiveKit token Worker deployment passed.
+
+The owner also confirmed that profile editing/saving works on the live website after this deployment. This confirms the reported profile-save problem is no longer reproducible in the owner's test; it does not identify the original cause.
 
 This confirms that the release pipeline completed. It is not a substitute for a complete production end-to-end test across every feature and every account state.
 
