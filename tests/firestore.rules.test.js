@@ -2261,11 +2261,13 @@ test('members can query only their own moderation appeal history', async () => {
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
   const ownAppeals = query(
     collection(aliceDb, 'moderationAppeals'),
-    where('uid', '==', 'alice')
+    where('uid', '==', 'alice'),
+    orderBy('createdAt', 'desc')
   );
   const otherAppeals = query(
     collection(aliceDb, 'moderationAppeals'),
-    where('uid', '==', 'bob')
+    where('uid', '==', 'bob'),
+    orderBy('createdAt', 'desc')
   );
 
   const result = await assertSucceeds(getDocs(ownAppeals));
