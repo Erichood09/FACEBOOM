@@ -946,6 +946,7 @@ test('reports are private to their reporter and moderators, and only moderators 
   });
   resolution.set(doc(moderatorDb, 'moderationActions/report-1-resolution'), {
     targetUid: 'bob',
+    reportId: 'report-1',
     moderatorUid: 'mod',
     action: 'report_resolved',
     reason: 'Report resolved: harassment',
@@ -1810,6 +1811,7 @@ test('moderator report resolution and dismissal are recorded in immutable modera
   });
   batch.set(doc(moderatorDb, 'moderationActions/report-to-resolve-resolution'), {
     targetUid: 'bob',
+    reportId: 'report-to-resolve',
     moderatorUid: 'mod',
     action: 'report_resolved',
     reason: 'Report resolved: spam',
@@ -1842,6 +1844,7 @@ test('moderator report resolution and dismissal are recorded in immutable modera
   });
   dismissBatch.set(doc(moderatorDb, 'moderationActions/report-to-dismiss-dismissal'), {
     targetUid: 'bob',
+    reportId: 'report-to-dismiss',
     moderatorUid: 'mod',
     action: 'report_dismissed',
     reason: 'Report dismissed: other',
