@@ -885,6 +885,41 @@ test('reports are private to their reporter and moderators, and only moderators 
   }));
 });
 
+test('private moderation case notes are moderator-only and append-only', async () => {
+  await seed('reports/private-note-report', {
+    reporterId: 'alice',
+    targetUid: 'bob',
+    contentType: 'account',
+    contentId: 'bob',
+    reason: 'spam',
+    details: '',
+    status: 'open',
+    createdAt: new Date(),
+  });
+  const moderatorDb = testEnv.authenticatedContext('mod', { moderator: true }).firestore();
+  const reporterDb = testEnv.authenticatedContext('alice').firestore();
+  const reportedMemberDb = testEnv.authenticatedContext('bob').firestore();
+  const noteRef = doc(moderatorDb, 'moderationCaseNotes/note-1');
+  const note = {
+    reportId: 'private-note-report',
+    targetUid: 'bob',
+    moderatorUid: 'mod',
+    note: 'Checked the reported account history.',
+    createdAt: serverTimestamp(),
+  };
+
+  await assertSucceeds(setDoc(noteRef, note));
+  await assertSucceeds(getDoc(noteRef));
+  await assertSucceeds(getDocs(query(collection(moderatorDb, 'moderationCaseNotes'), where('reportId', '==', 'private-note-report'))));
+  await assertFails(getDoc(doc(reporterDb, 'moderationCaseNotes/note-1')));
+  await assertFails(getDoc(doc(reportedMemberDb, 'moderationCaseNotes/note-1')));
+  await assertFails(updateDoc(noteRef, { note: 'Changed note' }));
+  await assertFails(setDoc(doc(reporterDb, 'moderationCaseNotes/fake-note'), note));
+  await assertFails(setDoc(doc(moderatorDb, 'moderationCaseNotes/wrong-target'), {
+    ...note, targetUid: 'alice',
+  }));
+});
+
 test('new conversations obey the recipient message-audience setting', async () => {
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
 

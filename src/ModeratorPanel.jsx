@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, startAfter,
-  serverTimestamp, Timestamp, updateDoc, writeBatch
+  serverTimestamp, setDoc, Timestamp, updateDoc, writeBatch
 } from 'firebase/firestore';
 import { db } from './firebase';
 
@@ -17,6 +17,8 @@ export default function ModeratorPanel({ user, onBack }) {
   const [reportLoading, setReportLoading] = useState(false);
   const [reportFilter, setReportFilter] = useState('needs_attention');
   const [reportSearch, setReportSearch] = useState('');
+  const [caseNotes, setCaseNotes] = useState([]);
+  const [noteDrafts, setNoteDrafts] = useState({});
   const [appeals, setAppeals] = useState([]);
   const [appealCursor, setAppealCursor] = useState(null);
   const [appealHasMore, setAppealHasMore] = useState(false);
@@ -81,6 +83,12 @@ export default function ModeratorPanel({ user, onBack }) {
       setHistoryCursor(snap.docs[snap.docs.length - 1] || null);
       setHistoryHasMore(snap.docs.length === 30);
     }, (err) => console.error('Moderation history:', err));
+    const stopCaseNotes = onSnapshot(query(
+      collection(db, 'moderationCaseNotes'), orderBy('createdAt', 'desc'), limit(100)
+    ), (snap) => {
+      if (!alive) return;
+      setCaseNotes(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+    }, (err) => console.error('Private moderation case notes:', err));
     const stopAppeals = onSnapshot(query(
       collection(db, 'moderationAppeals'), orderBy('createdAt', 'desc'), limit(30)
     ), (snap) => {
@@ -94,7 +102,7 @@ export default function ModeratorPanel({ user, onBack }) {
       setAppealCursor(snap.docs[snap.docs.length - 1] || null);
       setAppealHasMore(snap.docs.length === 30);
     }, (err) => console.error('Appeals:', err));
-    return () => { alive = false; stopReports(); stopActions(); stopAppeals(); };
+    return () => { alive = false; stopReports(); stopActions(); stopAppeals(); stopCaseNotes(); };
   }, []);
 
   async function loadOlderReports() {
@@ -176,6 +184,28 @@ export default function ModeratorPanel({ user, onBack }) {
       setError('Unable to load older moderation history. Please try again.');
     } finally {
       setHistoryLoading(false);
+    }
+  }
+
+  async function saveCaseNote(report) {
+    const note = (noteDrafts[report.id] || '').trim();
+    if (!note || !report.targetUid || busy) return;
+    setBusy(`note_${report.id}`);
+    setError('');
+    try {
+      await setDoc(doc(collection(db, 'moderationCaseNotes')), {
+        reportId: report.id,
+        targetUid: report.targetUid,
+        moderatorUid: user.uid,
+        note: note.slice(0, 1000),
+        createdAt: serverTimestamp()
+      });
+      setNoteDrafts((all) => ({ ...all, [report.id]: '' }));
+    } catch (err) {
+      console.error('Unable to save private moderation note:', err);
+      setError('Unable to save the private case note.');
+    } finally {
+      setBusy('');
     }
   }
 
@@ -396,6 +426,26 @@ export default function ModeratorPanel({ user, onBack }) {
             <p><strong>Reported by:</strong> {report.reporterId || 'Unknown'}</p>
             <small style={{ color: '#666' }}>Submitted: {displayDate(report.createdAt)}</small>
             {report.details && <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{report.details}</p>}
+            <div style={{ background: '#f7f9fc', border: '1px solid #e1e6ed', borderRadius: 8, padding: 12, margin: '12px 0' }}>
+              <strong>Private moderator case notes</strong>
+              <small style={{ display: 'block', color: '#666', margin: '4px 0 8px' }}>Only moderators can read these notes. They are kept separately from the report visible to its reporter.</small>
+              {caseNotes.filter((item) => item.reportId === report.id).map((item) => (
+                <div key={item.id} style={{ borderTop: '1px solid #e1e6ed', paddingTop: 8, marginTop: 8 }}>
+                  <p style={{ margin: '2px 0', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{item.note}</p>
+                  <small style={{ color: '#666' }}>Moderator {item.moderatorUid} · {displayDate(item.createdAt)}</small>
+                </div>
+              ))}
+              <textarea
+                style={{ ...field, minHeight: 58 }}
+                maxLength={1000}
+                value={noteDrafts[report.id] || ''}
+                onChange={(e) => setNoteDrafts((all) => ({ ...all, [report.id]: e.target.value }))}
+                placeholder="Add a private note for other moderators (not visible to the reporter or reported member)."
+              />
+              <button type="button" style={button} disabled={!!busy || !noteDrafts[report.id]?.trim()} onClick={() => saveCaseNote(report)}>
+                {busy === `note_${report.id}` ? 'Saving note...' : 'Save private note'}
+              </button>
+            </div>
             {report.targetUid && <div style={{ background: '#f7f9fc', padding: 12, borderRadius: 8, margin: '12px 0' }}>
               <strong>Account status: {account.accountStatus || 'active'}</strong>
               <p style={{ margin: '5px 0', fontSize: 13 }}>Warnings recorded: {account.warningCount || 0}{restricted && until ? ` · Suspended until ${displayDate(until)}` : ''}</p>
