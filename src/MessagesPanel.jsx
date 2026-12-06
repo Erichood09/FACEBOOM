@@ -37,7 +37,7 @@ export default function MessagesPanel({ user, profile, onBack }) {
   const [messages, setMessages] = useState([]);
   const [search, setSearch] = useState('');
   const [inboxSearch, setInboxSearch] = useState('');
-  const [draft, setDraft] = useState('');
+  const [drafts, setDrafts] = useState({});
   const [loadingPeople, setLoadingPeople] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -105,6 +105,11 @@ export default function MessagesPanel({ user, profile, onBack }) {
 
   useEffect(() => {
     if (selectedPerson && blockedUserIds.includes(selectedPerson.uid)) {
+      setDrafts((current) => {
+        const next = { ...current };
+        delete next[selectedPerson.uid];
+        return next;
+      });
       setSelectedPerson(null);
       setMessages([]);
       setError('This member is blocked. You can manage blocked members in Find Friends.');
@@ -148,6 +153,7 @@ export default function MessagesPanel({ user, profile, onBack }) {
   const selectedConversation = selectedPerson
     ? conversations.find((item) => item.id === conversationIdFor(user.uid, selectedPerson.uid))
     : null;
+  const draft = selectedPerson ? (drafts[selectedPerson.uid] || '') : '';
 
   async function openPerson(person) {
     if (!person || blockedUserIds.includes(person.uid)) return;
@@ -302,7 +308,11 @@ export default function MessagesPanel({ user, profile, onBack }) {
           console.warn('Message sent, but its notification could not be created:', notificationError);
         }
       }
-      setDraft('');
+      setDrafts((current) => {
+        const next = { ...current };
+        delete next[otherUid];
+        return next;
+      });
     } catch (err) {
       console.error('Send message:', err);
       setError(err.code === 'permission-denied'
@@ -385,7 +395,7 @@ export default function MessagesPanel({ user, profile, onBack }) {
                 })}
               </div>
               <form onSubmit={sendMessage} style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-                <input value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={4000} placeholder="Write a private message..." style={{ flex: 1, minWidth: 0, padding: 11, border: '1px solid #ccc', borderRadius: 8 }} />
+                <input value={draft} onChange={(event) => setDrafts((current) => ({ ...current, [selectedPerson.uid]: event.target.value }))} maxLength={4000} placeholder="Write a private message..." style={{ flex: 1, minWidth: 0, padding: 11, border: '1px solid #ccc', borderRadius: 8 }} />
                 <button type="submit" disabled={sending || !draft.trim()} style={{ ...buttonStyle, background: '#1877f2', color: '#fff', borderColor: '#1877f2', opacity: sending || !draft.trim() ? 0.6 : 1 }}>{sending ? 'Sending...' : 'Send'}</button>
               </form>
             </>
