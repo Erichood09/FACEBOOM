@@ -307,13 +307,23 @@ export default function ModeratorPanel({ user, onBack }) {
     try {
       const note = (notes[appeal.id] || '').trim();
       const batch = writeBatch(db);
+      if (note) {
+        batch.set(doc(db, 'moderationAppealNotes', `appeal_${appeal.id}_${status}`), {
+          appealId: appeal.id,
+          targetUid: appeal.uid,
+          moderatorUid: user.uid,
+          status,
+          note: note.slice(0, 1000),
+          createdAt: serverTimestamp()
+        });
+      }
       if (status === 'reviewing') {
         batch.set(doc(db, 'moderationActions', `appeal_${appeal.id}_reviewing`), {
           targetUid: appeal.uid,
           appealId: appeal.id,
           moderatorUid: user.uid,
           action: 'appeal_review_started',
-          reason: ('Appeal review started: ' + (note || 'Appeal moved into moderator review.')).slice(0, 500),
+          reason: 'Appeal moved into moderator review.',
           durationHours: null,
           createdAt: serverTimestamp()
         });
@@ -332,18 +342,18 @@ export default function ModeratorPanel({ user, onBack }) {
         });
         batch.set(doc(db, 'moderationActions', `appeal_${appeal.id}_${status}`), {
           targetUid: appeal.uid, appealId: appeal.id, moderatorUid: user.uid, action: 'reinstate',
-          reason: ('Appeal accepted: ' + (note || 'Account reinstated after review.')).slice(0, 500),
+          reason: 'Appeal accepted; account reinstated after review.',
           durationHours: null, createdAt: serverTimestamp()
         });
       } else if (status === 'rejected') {
         batch.set(doc(db, 'moderationActions', `appeal_${appeal.id}_${status}`), {
           targetUid: appeal.uid, appealId: appeal.id, moderatorUid: user.uid, action: 'appeal_rejected',
-          reason: ('Appeal rejected: ' + (note || 'The original moderation decision remains in effect.')).slice(0, 500),
+          reason: 'Appeal rejected; original moderation decision remains in effect.',
           durationHours: null, createdAt: serverTimestamp()
         });
       }
       batch.update(doc(db, 'moderationAppeals', appeal.id), {
-        status, moderatorNote: note, reviewedAt: serverTimestamp()
+        status, reviewedAt: serverTimestamp()
       });
       await batch.commit();
       if (status === 'accepted') setStates((all) => ({
@@ -374,7 +384,7 @@ export default function ModeratorPanel({ user, onBack }) {
     const matchesStatus = appealFilter === 'all'
       || (appealFilter === 'needs_attention' && ['open', 'reviewing'].includes(status))
       || status === appealFilter;
-    const searchable = [appeal.id, appeal.uid, appeal.reason, appeal.moderatorNote]
+    const searchable = [appeal.id, appeal.uid, appeal.reason]
       .filter(Boolean).join(' ').toLowerCase();
     return matchesStatus && (!normalizedAppealSearch || searchable.includes(normalizedAppealSearch));
   });
