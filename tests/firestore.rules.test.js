@@ -10,6 +10,7 @@ import {
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -2215,6 +2216,28 @@ test('moderation audit entries can reference only matching report and appeal cas
   }));
 });
 
+
+test('moderators can remove legacy appeal notes before member history is exposed', async () => {
+  await seed('moderationAppeals/legacy-appeal-note', {
+    uid: 'bob',
+    reason: 'Please review my account restriction.',
+    status: 'rejected',
+    moderatorNote: 'Legacy internal note that must be scrubbed.',
+    createdAt: new Date(),
+    reviewedAt: new Date(),
+  });
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const moderatorDb = testEnv.authenticatedContext('mod', { moderator: true }).firestore();
+  const appealRef = doc(moderatorDb, 'moderationAppeals/legacy-appeal-note');
+
+  const before = await assertSucceeds(getDoc(doc(bobDb, 'moderationAppeals/legacy-appeal-note')));
+  assert.equal(before.data().moderatorNote, 'Legacy internal note that must be scrubbed.');
+  await assertFails(updateDoc(appealRef, { moderatorNote: 'Changed note' }));
+  await assertSucceeds(updateDoc(appealRef, { moderatorNote: deleteField() }));
+  const after = await assertSucceeds(getDoc(doc(bobDb, 'moderationAppeals/legacy-appeal-note')));
+  assert.equal(Object.hasOwn(after.data(), 'moderatorNote'), false);
+  await assertFails(updateDoc(appealRef, { moderatorNote: 'Re-added note' }));
+});
 
 test('appeal status is member-readable while moderator decision notes remain private', async () => {
   await seed('moderationAppeals/private-note-appeal', {
