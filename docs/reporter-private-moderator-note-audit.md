@@ -41,3 +41,9 @@ This is distinct from `moderationCaseNotes`, which has a separate moderator-only
 ## Release boundary
 
 This finding does not authorize changing production rules or migrating production records. First establish whether legacy report notes exist, preserve them safely, then make the rules change with emulator coverage and a reviewed deployment. No application code, Firestore rules/data, credentials, IAM, billing, or production deployment was changed by this audit.
+
+## Additional test-suite confirmation
+
+The current `tests/firestore.rules.test.js` report-access test explicitly expects a moderator batch that writes `moderatorNote: 'Reviewed'` onto a reporter-readable report document to succeed when paired with its audit action. This confirms the field is not merely an unused allowance in the rules: the existing regression suite actively preserves that behavior. The correction must update this test to reject the field while retaining the valid audited status transition without it.
+
+The adjacent private-case-note test already verifies that reporters and reported members cannot read `moderationCaseNotes` documents. That is a useful existing protection to preserve.
