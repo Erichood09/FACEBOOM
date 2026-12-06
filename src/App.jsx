@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import './App.css';
 import FriendsPanel from './FriendsPanel';
 import MessagesPanel from './MessagesPanel';
@@ -123,6 +123,8 @@ function App() {
   const [pendingStoryId, setPendingStoryId] = useState('');
   const [showSavedPosts, setShowSavedPosts] = useState(false);
   const [savedPostIds, setSavedPostIds] = useState([]);
+  const [savedPostItems, setSavedPostItems] = useState([]);
+  const [savedPostsLoading, setSavedPostsLoading] = useState(false);
   const [repostComposerId, setRepostComposerId] = useState('');
   const [repostMessage, setRepostMessage] = useState('');
   const [repostingPostId, setRepostingPostId] = useState('');
@@ -374,6 +376,39 @@ function App() {
     }, (err) => console.error('Saved posts listener:', err));
   }, [user]);
 
+  // Load the complete saved-post library separately from the 60-post feed window.
+  // Each post is fetched through normal Firestore visibility rules; deleted or
+  // newly private posts are omitted instead of bypassing their audience settings.
+  useEffect(() => {
+    if (!user || !showSavedPosts) {
+      setSavedPostItems([]);
+      setSavedPostsLoading(false);
+      return undefined;
+    }
+    let active = true;
+    setSavedPostsLoading(true);
+    Promise.all(savedPostIds.map(async (postId) => {
+      try {
+        const snapshot = await getDoc(doc(db, 'posts', postId));
+        return snapshot.exists() ? { id: snapshot.id, ...snapshot.data() } : null;
+      } catch (err) {
+        if (err.code !== 'permission-denied') {
+          console.warn('Load saved post:', postId, err);
+        }
+        return null;
+      }
+    })).then((items) => {
+      if (!active) return;
+      setSavedPostItems(items.filter((item) => item && !blockedUserIds.includes(item.authorId))
+        .sort((a, b) => {
+          const time = (value) => value?.toMillis ? value.toMillis() : new Date(value || 0).getTime();
+          return time(b.createdAt) - time(a.createdAt);
+        }));
+      setSavedPostsLoading(false);
+    });
+    return () => { active = false; };
+  }, [user, showSavedPosts, savedPostIds, blockedUserIds]);
+
   // LOAD THE CURRENT MEMBER'S BLOCK LIST
   useEffect(() => {
     if (!user) {
@@ -542,11 +577,17 @@ function App() {
     };
   }, [user, blockedUserIds]);
 
+  const observedPosts = useMemo(() => {
+    const unique = new Map();
+    [...posts, ...savedPostItems].forEach((item) => unique.set(item.id, item));
+    return [...unique.values()];
+  }, [posts, savedPostItems]);
+
   // LOAD LIKES
   useEffect(() => {
     if (!user) return;
 
-    const unsubscribers = posts.map((item) => {
+    const unsubscribers = observedPosts.map((item) => {
       const likesRef = collection(db, 'posts', item.id, 'likes');
 
       return onSnapshot(
@@ -571,7 +612,7 @@ function App() {
     });
 
     return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
-  }, [posts, user]);
+  }, [observedPosts, user]);
 
   // LOAD COMMENTS
   useEffect(() => {
@@ -1012,8 +1053,8 @@ function App() {
     }
   }
 
-  // Repost only a public source post. The original content is stored as an
-  // attributed snapshot and Firestore verifies it against the source document.
+  // Repost only a public source post. The repost stores a reference to the
+  // original so deleted or newly private content cannot persist as a copy.
   async function repostPost(postItem) {
     if (!user || !postItem?.id || repostingPostId) return;
     setRepostingPostId(postItem.id);
@@ -1618,10 +1659,10 @@ function App() {
     );
   }
 
-  const visibleFeedPosts = posts.filter((item) => {
+  const feedSourcePosts = showSavedPosts ? savedPostItems : posts;
+  const visibleFeedPosts = feedSourcePosts.filter((item) => {
     if (blockedUserIds.includes(item.authorId)) return false;
     if (sharedPostId && item.id !== sharedPostId) return false;
-    if (showSavedPosts && !savedPostIds.includes(item.id)) return false;
     if (!showSavedPosts) {
       if (feedFilter === 'mine' && item.authorId !== user.uid) return false;
       if (feedFilter === 'friends' && !friendUserIds.includes(item.authorId)) return false;
@@ -2339,11 +2380,11 @@ function App() {
               </div>
             )}
 
-            {feedLoading && <p>Loading posts...</p>}
+            {(feedLoading || (showSavedPosts && savedPostsLoading)) && <p>Loading posts...</p>}
 
-            {!feedLoading && visibleFeedPosts.length === 0 && (
+            {!feedLoading && !(showSavedPosts && savedPostsLoading) && visibleFeedPosts.length === 0 && (
               <div style={cardStyle}>
-                <p>{showSavedPosts ? 'You have not saved any posts yet. Select Save on a post to keep it here.' : 'No posts yet. Be the first to publish!'}</p>
+                <p>{showSavedPosts ? (savedPostIds.length > 0 ? 'Your saved posts are no longer available or visible to your account.' : 'You have not saved any posts yet. Select Save on a post to keep it here.') : 'No posts yet. Be the first to publish!'}</p>
               </div>
             )}
 
