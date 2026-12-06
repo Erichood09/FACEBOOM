@@ -1158,6 +1158,21 @@ test('active members can join live streams, comment while live, and only the hos
   });
   await assertSucceeds(giftBatch.commit());
 
+  // A second event inside the 700 ms window must fail even when the
+  // client submits a correctly paired event and limiter write.
+  await seed('liveStreams/live-alice/liveRateLimits/bob', {
+    uid: 'bob', eventType: 'gift', eventId: 'recent-gift',
+    lastActionAt: new Date(Date.now() - 100),
+  });
+  const tooSoonBatch = writeBatch(bobDb);
+  tooSoonBatch.set(doc(bobDb, 'liveStreams/live-alice/comments/too-soon-comment'), {
+    senderId: 'bob', senderName: 'Bob', text: 'Too soon', createdAt: serverTimestamp(),
+  });
+  tooSoonBatch.set(doc(bobDb, 'liveStreams/live-alice/liveRateLimits/bob'), {
+    uid: 'bob', eventType: 'comment', eventId: 'too-soon-comment', lastActionAt: serverTimestamp(),
+  });
+  await assertFails(tooSoonBatch.commit());
+
   await assertSucceeds(updateDoc(doc(aliceDb, 'liveStreams/live-alice'), {
     lastHeartbeat: serverTimestamp(),
   }));
