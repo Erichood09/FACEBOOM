@@ -1042,10 +1042,8 @@ service cloud.firestore {
         || (signedIn() && resource.data.uid == request.auth.uid);
       allow update: if isModerator()
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['status', 'moderatorNote', 'reviewedAt'])
+          .hasOnly(['status', 'reviewedAt'])
         && request.resource.data.status in ['open', 'reviewing', 'accepted', 'rejected']
-        && request.resource.data.moderatorNote is string
-        && request.resource.data.moderatorNote.size() <= 1000
         && request.resource.data.reviewedAt == request.time
         && (
           (request.resource.data.status == 'reviewing'
@@ -1067,6 +1065,25 @@ service cloud.firestore {
           )
         );
       allow delete: if false;
+    }
+
+    // Moderator-only appeal notes are separated from member-readable appeal status.
+    match /moderationAppealNotes/{noteId} {
+      allow create: if isModerator()
+        && request.resource.data.appealId is string
+        && exists(/databases/$(database)/documents/moderationAppeals/$(request.resource.data.appealId))
+        && get(/databases/$(database)/documents/moderationAppeals/$(request.resource.data.appealId)).data.uid == request.resource.data.targetUid
+        && request.resource.data.moderatorUid == request.auth.uid
+        && request.resource.data.status in ['reviewing', 'accepted', 'rejected']
+        && request.resource.data.note is string
+        && request.resource.data.note.size() > 0
+        && request.resource.data.note.size() <= 1000
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.keys().hasOnly([
+          'appealId', 'targetUid', 'moderatorUid', 'status', 'note', 'createdAt'
+        ]);
+      allow read: if isModerator();
+      allow update, delete: if false;
     }
 
     // FRIEND REQUESTS
