@@ -209,6 +209,7 @@ function App() {
     getDocs(query(
       collection(db, 'moderationAppeals'),
       where('uid', '==', user.uid),
+      where('moderatorNote', '==', null),
       orderBy('createdAt', 'desc'),
       limit(20)
     )).then((snapshot) => {
@@ -940,6 +941,7 @@ function App() {
         uid: user.uid,
         reason: reason.slice(0, 2000),
         status: 'open',
+        moderatorNote: null,
         createdAt: serverTimestamp()
       });
       setAppealText('');

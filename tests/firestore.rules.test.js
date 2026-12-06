@@ -1223,12 +1223,14 @@ test('suspended members can submit private appeals but active members cannot', a
     uid: 'alice',
     reason: 'I believe this suspension was applied in error.',
     status: 'open',
+    moderatorNote: null,
     createdAt: serverTimestamp(),
   }));
   await assertFails(setDoc(doc(bobDb, 'moderationAppeals/appeal-2'), {
     uid: 'bob',
     reason: 'I want to appeal even though my account is active.',
     status: 'open',
+    moderatorNote: null,
     createdAt: serverTimestamp(),
   }));
 });
@@ -2217,25 +2219,25 @@ test('moderation audit entries can reference only matching report and appeal cas
 });
 
 
-test('moderators can remove legacy appeal notes before member history is exposed', async () => {
+test('legacy appeal notes are denied to members until a moderator nulls the private field', async () => {
   await seed('moderationAppeals/legacy-appeal-note', {
     uid: 'bob',
     reason: 'Please review my account restriction.',
     status: 'rejected',
-    moderatorNote: 'Legacy internal note that must be scrubbed.',
+    moderatorNote: 'Legacy internal note that must never be exposed.',
     createdAt: new Date(),
     reviewedAt: new Date(),
   });
   const bobDb = testEnv.authenticatedContext('bob').firestore();
   const moderatorDb = testEnv.authenticatedContext('mod', { moderator: true }).firestore();
   const appealRef = doc(moderatorDb, 'moderationAppeals/legacy-appeal-note');
+  const memberRef = doc(bobDb, 'moderationAppeals/legacy-appeal-note');
 
-  const before = await assertSucceeds(getDoc(doc(bobDb, 'moderationAppeals/legacy-appeal-note')));
-  assert.equal(before.data().moderatorNote, 'Legacy internal note that must be scrubbed.');
+  await assertFails(getDoc(memberRef));
   await assertFails(updateDoc(appealRef, { moderatorNote: 'Changed note' }));
-  await assertSucceeds(updateDoc(appealRef, { moderatorNote: deleteField() }));
-  const after = await assertSucceeds(getDoc(doc(bobDb, 'moderationAppeals/legacy-appeal-note')));
-  assert.equal(Object.hasOwn(after.data(), 'moderatorNote'), false);
+  await assertSucceeds(updateDoc(appealRef, { moderatorNote: null }));
+  const after = await assertSucceeds(getDoc(memberRef));
+  assert.equal(after.data().moderatorNote, null);
   await assertFails(updateDoc(appealRef, { moderatorNote: 'Re-added note' }));
 });
 
@@ -2244,6 +2246,7 @@ test('appeal status is member-readable while moderator decision notes remain pri
     uid: 'bob',
     reason: 'I believe the account restriction was applied in error.',
     status: 'rejected',
+    moderatorNote: null,
     createdAt: new Date(),
     reviewedAt: new Date(),
   });
@@ -2298,22 +2301,24 @@ test('appeal status is member-readable while moderator decision notes remain pri
 test('members can query only their own moderation appeal history', async () => {
   await seed('moderationAppeals/alice-appeal', {
     uid: 'alice', reason: 'Please review my account restriction.',
-    status: 'open', createdAt: new Date(),
+    status: 'open', moderatorNote: null, createdAt: new Date(),
   });
   await seed('moderationAppeals/bob-appeal', {
     uid: 'bob', reason: 'Please review my account restriction.',
-    status: 'reviewing', createdAt: new Date(),
+    status: 'reviewing', moderatorNote: null, createdAt: new Date(),
   });
 
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
   const ownAppeals = query(
     collection(aliceDb, 'moderationAppeals'),
     where('uid', '==', 'alice'),
+    where('moderatorNote', '==', null),
     orderBy('createdAt', 'desc')
   );
   const otherAppeals = query(
     collection(aliceDb, 'moderationAppeals'),
     where('uid', '==', 'bob'),
+    where('moderatorNote', '==', null),
     orderBy('createdAt', 'desc')
   );
 

@@ -37,6 +37,7 @@ export default function SettingsPanel({ user, onBack }) {
     getDocs(query(
       collection(db, 'moderationAppeals'),
       where('uid', '==', user.uid),
+      where('moderatorNote', '==', null),
       orderBy('createdAt', 'desc'),
       limit(20)
     )).then(snapshot => {

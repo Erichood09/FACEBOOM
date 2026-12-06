@@ -1035,16 +1035,17 @@ service cloud.firestore {
         && request.resource.data.reason.size() <= 2000
         && request.resource.data.status == 'open'
         && request.resource.data.createdAt == request.time
+        && request.resource.data.moderatorNote == null
         && request.resource.data.keys().hasOnly([
-          'uid', 'reason', 'status', 'createdAt'
+          'uid', 'reason', 'status', 'createdAt', 'moderatorNote'
         ]);
       allow read: if isModerator()
-        || (signedIn() && resource.data.uid == request.auth.uid);
+        || (signedIn() && resource.data.uid == request.auth.uid
+          && resource.data.moderatorNote == null);
       allow update: if isModerator()
         && (
           (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['moderatorNote'])
-            && 'moderatorNote' in resource.data
-            && !('moderatorNote' in request.resource.data))
+            && request.resource.data.moderatorNote == null)
           || (
             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedAt'])
             && request.resource.data.status in ['open', 'reviewing', 'accepted', 'rejected']
