@@ -38,7 +38,7 @@ The moderation panel supports:
 - View the append-only moderation action history.
 - Search and filter moderation history by action, member, moderator, or reason. The latest 30 actions load first; use **Load older history** to fetch earlier entries. Search covers the entries currently loaded.
 
-A reason is required for each warning, suspension, ban, or reinstatement. Actions record the target UID, moderator UID, action, reason, duration when applicable, and server timestamp.
+A reason is required for each warning, suspension, ban, or reinstatement. Actions record the target UID, moderator UID, action, reason, duration when applicable, and server timestamp. New report-related actions include the originating report ID, while appeal decisions include the originating appeal ID. Firestore rules verify that each referenced case belongs to the same target member, and the moderation history displays these case IDs. Older audit entries without case IDs remain supported.
 
 ## Enforcement and expiry
 
