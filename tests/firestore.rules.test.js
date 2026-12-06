@@ -2094,6 +2094,19 @@ test('comment authors can edit only their own comment text', async () => {
     text: 'x'.repeat(2001),
     editedAt: serverTimestamp(),
   }));
+
+  await seed('posts/comment-edit-post/comments/bob-comment-edit-1', {
+    authorId: 'bob', authorName: 'Bob', text: 'Bob comment', createdAt: new Date(),
+  });
+  const bobOwnComment = doc(bobDb, 'posts/comment-edit-post/comments/bob-comment-edit-1');
+  await assertSucceeds(updateDoc(bobOwnComment, {
+    text: 'Bob edited before block', editedAt: serverTimestamp(),
+  }));
+  await seed('users/alice/blocked/bob', { uid: 'bob' });
+  await assertFails(updateDoc(bobOwnComment, {
+    text: 'Bob edited after block', editedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(deleteDoc(bobOwnComment));
 });
 
 

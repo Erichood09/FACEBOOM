@@ -700,6 +700,10 @@ service cloud.firestore {
         // Authors may edit only their comment text and edit timestamp.
         allow update: if activeMember()
           && resource.data.authorId == request.auth.uid
+          && !blockedEither(
+            request.auth.uid,
+            get(/databases/$(database)/documents/posts/$(postId)).data.authorId
+          )
           && request.resource.data.authorId == resource.data.authorId
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt'])
           && request.resource.data.text is string
