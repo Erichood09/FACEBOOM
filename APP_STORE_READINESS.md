@@ -75,7 +75,7 @@ Privacy Policy, Terms of Service and Community Guidelines are owner-review draft
 - Accurate data retention, deletion and moderation practices
 - Appeals and escalation process
 
-Terms and Community Guidelines acceptance is not yet enforced before members create user-generated content. Do not publish placeholder legal documents or represent that users have accepted terms when the application has not recorded acceptance.
+Terms and Community Guidelines acceptance is not yet enforced before members create user-generated content. The source audit confirmed that the email/password registration handler creates the account and profile without recording legal acceptance, and the Facebook sign-in path can create or authenticate a new FACEBOOM identity through the shared auth/profile loader without an acceptance gate. There are no `termsAccepted` or `guidelinesAccepted` fields/claims in the current source search. Therefore, both registration routes must be covered by any future gate; adding a checkbox only to the email form would leave Facebook registration as a bypass. Do not publish placeholder legal documents or represent that users have accepted terms when the application has not recorded acceptance.
 
 ### 5. Mobile stores — NOT READY
 
