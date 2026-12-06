@@ -1,0 +1,52 @@
+# Block privacy: reaction and inbox audit
+
+Status: source/rules audit only; no application code or Firestore rules changed. Reviewed against main on 2026-12-06.
+
+## Findings
+
+### Post reactions are authorized by the parent post, not the reaction author
+
+In `firestore.rules`, `/posts/{postId}/likes/{likeId}` reads require an active member and `canInteractWithPost(postId)`. This verifies the viewer's relationship with the post author, but does not check whether the individual reaction owner has blocked the viewer or is blocked by the viewer. Because reaction documents are keyed by member ID and contain `userId`, the collection can reveal a blocked member's identity and reaction on a post that remains visible.
+
+Product decision required: should blocked members' reactions be hidden from reaction details and counts? If yes, a trusted per-viewer read service must filter each reaction in both block directions. Firestore rules cannot silently filter individual documents from a broad collection query.
+
+### Story reactions have the same per-author gap
+
+In `firestore.rules`, `/stories/{storyId}/reactions/{reactionUid}` reads verify that the parent story is visible and unexpired, but do not check the reaction owner's block relationship with the viewer. A visible story may therefore reveal a blocked member's reaction identity and emoji.
+
+Apply the same documented policy as post reactions, and test both block directions and expired stories.
+
+### Inbox summaries can remain readable after an incoming block
+
+In `firestore.rules`, `/users/{userId}/inbox/{conversationId}` allows the owner to list/read summaries without checking whether either conversation participant has blocked the other. Conversation and message reads do check both participants. A blocker can delete the other member's inbox summary in the block batch, but the reverse-side summary may remain readable.
+
+The inspected `src/MessagesPanel.jsx` reads the viewer's own `blocked` list and filters conversations using outgoing block IDs; it does not load/use the incoming `blockedBy` list in that path. A member who has been blocked may therefore still see a stale inbox preview and the other participant's identity even though opening the conversation is denied.
+
+Product decision required: should a block immediately hide both participants' inbox summaries and previews? If yes, update block/unblock invalidation and use a trusted two-way filtered inbox read. Do not rely on a one-sided client filter.
+
+### Shared friends lists need per-entry filtering
+
+The shared friends-list rule checks whether the viewer may see the list owner's audience, but does not check the viewer's block relationship with each friend listed. This remains a separate policy and filtering requirement.
+
+## Required regression matrix
+
+| Surface | Test |
+|---|---|
+| Post reactions | A blocks B; visible post by C has reactions from A and B; verify chosen identity/count policy |
+| Story reactions | A blocks B; visible story by C has reactions from A and B; verify chosen policy |
+| Inbox summary | A blocks B; verify both users' previews and participant identity match product policy |
+| Conversation/messages | Neither participant can read or send after a block, including already-open listeners |
+| Shared friends list | A views C's visible list containing B; test A/B block in both directions |
+| Block/unblock | Verify listener updates and stale-cache invalidation |
+| Notifications | Verify historical notifications from a newly blocked actor follow documented policy |
+
+## Release requirements
+
+- Define block semantics separately for content authors, reaction authors, friends-list owners, friends-list entries, and conversation participants.
+- Migrate affected reads to a trusted per-viewer read boundary or proven materialized model.
+- Preserve pagination, live refresh, and block/unblock invalidation.
+- Add Firestore emulator tests and service integration tests for per-record filtering.
+- Do not tighten broad collection rules until legitimate clients are migrated.
+- Do not create privileged credentials, enable billing, provision a backend, or deploy production changes without explicit owner approval.
+
+No production data, credentials, IAM settings, billing, application code, Firestore rules, or deployments were changed.
