@@ -967,6 +967,26 @@ service cloud.firestore {
 
     // Append-only moderation audit trail. Members can see only actions
     // concerning their own account; moderators can review the full history.
+    // Private, append-only moderator notes are separate from reporter-visible reports.
+    match /moderationCaseNotes/{noteId} {
+      allow create: if isModerator()
+        && request.resource.data.moderatorUid == request.auth.uid
+        && request.resource.data.reportId is string
+        && exists(/databases/$(database)/documents/reports/$(request.resource.data.reportId))
+        && get(/databases/$(database)/documents/reports/$(request.resource.data.reportId)).data.targetUid
+          == request.resource.data.targetUid
+        && request.resource.data.targetUid is string
+        && request.resource.data.note is string
+        && request.resource.data.note.size() > 0
+        && request.resource.data.note.size() <= 1000
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.keys().hasOnly([
+          'reportId', 'targetUid', 'moderatorUid', 'note', 'createdAt'
+        ]);
+      allow read: if isModerator();
+      allow update, delete: if false;
+    }
+
     match /moderationActions/{actionId} {
       allow create: if isModerator()
         && request.resource.data.moderatorUid == request.auth.uid
