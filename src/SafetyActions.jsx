@@ -14,7 +14,7 @@ import {
 } from 'firebase/firestore';
 import { db } from './firebase';
 
-export default function SafetyActions({ user, targetUid, targetName, contentType, contentId }) {
+export default function SafetyActions({ user, targetUid, targetName, contentType, contentId, parentContentId, conversationId }) {
   const [reportOpen, setReportOpen] = useState(false);
   const [reason, setReason] = useState('harassment');
   const [details, setDetails] = useState('');
@@ -32,6 +32,8 @@ export default function SafetyActions({ user, targetUid, targetName, contentType
         targetUid: targetUid || '',
         contentType: contentType || 'account',
         contentId: contentId || '',
+        ...(parentContentId ? { parentContentId } : {}),
+        ...(conversationId ? { conversationId } : {}),
         reason,
         details: details.trim().slice(0, 1000),
         status: 'open',

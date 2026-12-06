@@ -828,10 +828,39 @@ service cloud.firestore {
     // USER REPORTS: reporters can create/read their own reports.
     // Trusted moderators need a Firebase Auth custom claim: moderator=true.
     match /reports/{reportId} {
+      // Bind each report to the real owner/sender of its referenced content.
+      function reportTargetMatches() {
+        return request.resource.data.targetUid is string
+          && request.resource.data.targetUid.size() > 0
+          && request.resource.data.targetUid != request.auth.uid
+          && request.resource.data.contentId is string
+          && request.resource.data.contentId.size() > 0
+          && (
+            (request.resource.data.contentType == 'account'
+              && request.resource.data.contentId == request.resource.data.targetUid
+              && exists(/databases/$(database)/documents/users/$(request.resource.data.targetUid)))
+            || (request.resource.data.contentType == 'post'
+              && exists(/databases/$(database)/documents/posts/$(request.resource.data.contentId))
+              && get(/databases/$(database)/documents/posts/$(request.resource.data.contentId)).data.authorId == request.resource.data.targetUid)
+            || (request.resource.data.contentType == 'comment'
+              && request.resource.data.parentContentId is string
+              && exists(/databases/$(database)/documents/posts/$(request.resource.data.parentContentId)/comments/$(request.resource.data.contentId))
+              && get(/databases/$(database)/documents/posts/$(request.resource.data.parentContentId)/comments/$(request.resource.data.contentId)).data.authorId == request.resource.data.targetUid)
+            || (request.resource.data.contentType == 'message'
+              && request.resource.data.conversationId is string
+              && exists(/databases/$(database)/documents/conversations/$(request.resource.data.conversationId))
+              && exists(/databases/$(database)/documents/conversations/$(request.resource.data.conversationId)/messages/$(request.resource.data.contentId))
+              && request.auth.uid in get(/databases/$(database)/documents/conversations/$(request.resource.data.conversationId)).data.participants
+              && get(/databases/$(database)/documents/conversations/$(request.resource.data.conversationId)/messages/$(request.resource.data.contentId)).data.senderId == request.resource.data.targetUid)
+            || (request.resource.data.contentType == 'live_stream'
+              && exists(/databases/$(database)/documents/liveStreams/$(request.resource.data.contentId))
+              && get(/databases/$(database)/documents/liveStreams/$(request.resource.data.contentId)).data.hostUid == request.resource.data.targetUid)
+          );
+      }
+
       allow create: if activeMember()
         && request.resource.data.reporterId == request.auth.uid
-        && request.resource.data.targetUid is string
-        && request.resource.data.contentId is string
+        && reportTargetMatches()
         && request.resource.data.contentType in ['post', 'account', 'comment', 'message', 'live_stream']
         && request.resource.data.reason in [
           'harassment', 'hate', 'violence', 'sexual', 'spam', 'privacy', 'other'
@@ -842,6 +871,7 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && request.resource.data.keys().hasOnly([
           'reporterId', 'targetUid', 'contentType', 'contentId',
+          'parentContentId', 'conversationId',
           'reason', 'details', 'status', 'createdAt'
         ]);
       allow read: if (activeMember() && resource.data.reporterId == request.auth.uid) || isModerator();

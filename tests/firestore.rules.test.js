@@ -743,6 +743,47 @@ test('reports are private to their reporter and moderators, and only moderators 
   const bobDb = testEnv.authenticatedContext('bob').firestore();
   const moderatorDb = testEnv.authenticatedContext('mod', { moderator: true }).firestore();
 
+  await seed('posts/post-bob', { authorId: 'bob', audience: 'Public' });
+  await seed('posts/post-bob/comments/comment-bob', { authorId: 'bob', text: 'Reported comment' });
+  await seed('conversations/alice_bob', { participants: ['alice', 'bob'] });
+  await seed('conversations/alice_bob/messages/message-bob', { senderId: 'bob', text: 'Reported message' });
+  await seed('liveStreams/live-bob', { hostUid: 'bob', status: 'live' });
+
+  const accountReport = {
+    reporterId: 'alice', targetUid: 'bob', contentType: 'account', contentId: 'bob',
+    reason: 'harassment', details: '', status: 'open', createdAt: serverTimestamp(),
+  };
+  await assertSucceeds(setDoc(doc(aliceDb, 'reports/account-report'), accountReport));
+  await assertFails(setDoc(doc(aliceDb, 'reports/self-report'), {
+    ...accountReport, targetUid: 'alice', contentId: 'alice',
+  }));
+
+  await assertSucceeds(setDoc(doc(aliceDb, 'reports/post-report'), {
+    ...accountReport, contentType: 'post', contentId: 'post-bob',
+  }));
+  await assertFails(setDoc(doc(aliceDb, 'reports/forged-post-report'), {
+    ...accountReport, targetUid: 'alice', contentType: 'post', contentId: 'post-bob',
+  }));
+
+  await assertSucceeds(setDoc(doc(aliceDb, 'reports/comment-report'), {
+    ...accountReport, contentType: 'comment', contentId: 'comment-bob', parentContentId: 'post-bob',
+  }));
+  await assertFails(setDoc(doc(aliceDb, 'reports/unbound-comment-report'), {
+    ...accountReport, contentType: 'comment', contentId: 'comment-bob',
+  }));
+
+  await assertSucceeds(setDoc(doc(aliceDb, 'reports/message-report'), {
+    ...accountReport, contentType: 'message', contentId: 'message-bob', conversationId: 'alice_bob',
+  }));
+  await assertFails(setDoc(doc(aliceDb, 'reports/forged-message-report'), {
+    ...accountReport, targetUid: 'alice', contentType: 'message',
+    contentId: 'message-bob', conversationId: 'alice_bob',
+  }));
+
+  await assertSucceeds(setDoc(doc(aliceDb, 'reports/live-report'), {
+    ...accountReport, contentType: 'live_stream', contentId: 'live-bob',
+  }));
+
   await assertSucceeds(getDoc(doc(aliceDb, 'reports/report-1')));
   await assertFails(getDoc(doc(bobDb, 'reports/report-1')));
   await assertSucceeds(getDoc(doc(moderatorDb, 'reports/report-1')));

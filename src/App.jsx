@@ -2638,6 +2638,7 @@ function App() {
                             targetName={comment.authorName}
                             contentType="comment"
                             contentId={comment.id}
+                            parentContentId={item.id}
                           />
                         )}
 
@@ -2729,7 +2730,7 @@ function App() {
                               </div>
                             )}
                             {reply.authorId !== user.uid && (
-                              <SafetyActions user={user} targetUid={reply.authorId} targetName={reply.authorName} contentType="comment" contentId={reply.id} />
+                              <SafetyActions user={user} targetUid={reply.authorId} targetName={reply.authorName} contentType="comment" contentId={reply.id} parentContentId={item.id} />
                             )}
                           </div>
                         ))}
