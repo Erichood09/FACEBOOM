@@ -748,7 +748,17 @@ test('reports are private to their reporter and moderators, and only moderators 
   await seed('conversations/alice_bob', { participants: ['alice', 'bob'] });
   await seed('conversations/alice_bob/messages/message-bob', { senderId: 'bob', text: 'Reported message' });
   await seed('liveStreams/live-bob', { hostUid: 'bob', status: 'live' });
-  await seed('stories/story-bob', { authorId: 'bob', audience: 'Public' });
+  await seed('liveStreams/ended-live-bob', { hostUid: 'bob', status: 'ended' });
+  await seed('stories/story-bob', {
+    authorId: 'bob', audience: 'Public', expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+  });
+  await seed('stories/private-story-bob', {
+    authorId: 'bob', audience: 'Friends', expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+  });
+  await seed('stories/expired-story-bob', {
+    authorId: 'bob', audience: 'Public', expiresAt: new Date(Date.now() - 60 * 60 * 1000),
+  });
+  await seed('posts/private-post-bob', { authorId: 'bob', audience: 'Friends' });
 
   const accountReport = {
     reporterId: 'alice', targetUid: 'bob', contentType: 'account', contentId: 'bob',
@@ -764,6 +774,10 @@ test('reports are private to their reporter and moderators, and only moderators 
   }));
   await assertFails(setDoc(doc(aliceDb, 'reports/forged-post-report'), {
     ...accountReport, targetUid: 'alice', contentType: 'post', contentId: 'post-bob',
+  }));
+
+  await assertFails(setDoc(doc(aliceDb, 'reports/private-post-report'), {
+    ...accountReport, contentType: 'post', contentId: 'private-post-bob',
   }));
 
   await assertSucceeds(setDoc(doc(aliceDb, 'reports/comment-report'), {
@@ -785,11 +799,22 @@ test('reports are private to their reporter and moderators, and only moderators 
     ...accountReport, contentType: 'live_stream', contentId: 'live-bob',
   }));
 
+  await assertFails(setDoc(doc(aliceDb, 'reports/ended-live-report'), {
+    ...accountReport, contentType: 'live_stream', contentId: 'ended-live-bob',
+  }));
+
   await assertSucceeds(setDoc(doc(aliceDb, 'reports/story-report'), {
     ...accountReport, contentType: 'story', contentId: 'story-bob',
   }));
   await assertFails(setDoc(doc(aliceDb, 'reports/forged-story-report'), {
     ...accountReport, targetUid: 'alice', contentType: 'story', contentId: 'story-bob',
+  }));
+
+  await assertFails(setDoc(doc(aliceDb, 'reports/private-story-report'), {
+    ...accountReport, contentType: 'story', contentId: 'private-story-bob',
+  }));
+  await assertFails(setDoc(doc(aliceDb, 'reports/expired-story-report'), {
+    ...accountReport, contentType: 'story', contentId: 'expired-story-bob',
   }));
 
   await assertSucceeds(getDoc(doc(aliceDb, 'reports/report-1')));
