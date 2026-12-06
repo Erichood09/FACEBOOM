@@ -1459,7 +1459,9 @@ test('story audience is enforced for direct reads and scoped queries', async () 
   await assertSucceeds(getDocs(query(
     collection(bobDb, 'stories'),
     where('authorId', '==', 'alice'),
-    where('audience', '==', 'Friends')
+    where('audience', '==', 'Friends'),
+    where('expiresAt', '>', new Date()),
+    orderBy('expiresAt', 'desc')
   )));
   await assertFails(getDoc(doc(malloryDb, 'stories/story-alice')));
   await assertFails(getDocs(query(
@@ -1487,7 +1489,9 @@ test('story audience is enforced for direct reads and scoped queries', async () 
   await assertSucceeds(getDocs(query(
     collection(malloryDb, 'stories'),
     where('authorId', '==', 'alice'),
-    where('audience', '==', 'Public')
+    where('audience', '==', 'Public'),
+    where('expiresAt', '>', new Date()),
+    orderBy('expiresAt', 'desc')
   )));
 
   await seed('users/alice/settings/privacy', { storyAudience: 'Only me' });
@@ -1504,6 +1508,32 @@ test('story audience is enforced for direct reads and scoped queries', async () 
     expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
   }));
   await assertFails(getDoc(doc(bobDb, 'stories/private-story')));
+});
+
+test('expired Stories cannot be read directly or returned by active Story queries', async () => {
+  await seed('stories/expired-public-story', {
+    authorId: 'alice', audience: 'Public',
+    expiresAt: new Date(Date.now() - 60 * 60 * 1000),
+  });
+  await seed('stories/active-public-story', {
+    authorId: 'alice', audience: 'Public',
+    expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+  });
+
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+
+  await assertFails(getDoc(doc(aliceDb, 'stories/expired-public-story')));
+  await assertFails(getDoc(doc(bobDb, 'stories/expired-public-story')));
+  await assertSucceeds(getDoc(doc(bobDb, 'stories/active-public-story')));
+
+  const activeStories = await getDocs(query(
+    collection(bobDb, 'stories'),
+    where('audience', '==', 'Public'),
+    where('expiresAt', '>', new Date()),
+    orderBy('expiresAt', 'desc')
+  ));
+  assert.deepEqual(activeStories.docs.map((item) => item.id), ['active-public-story']);
 });
 
 test('story creation cannot override the saved story audience', async () => {
