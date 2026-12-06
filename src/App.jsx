@@ -47,6 +47,37 @@ import {
   limit
 } from 'firebase/firestore';
 
+function SharedPostPreview({ postId }) {
+  const [source, setSource] = useState(null);
+  const [unavailable, setUnavailable] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setSource(null);
+    setUnavailable(false);
+    if (!postId) { setUnavailable(true); return () => { active = false; }; }
+    getDoc(doc(db, 'posts', postId)).then((snapshot) => {
+      if (!active) return;
+      if (snapshot.exists() && snapshot.data().audience === 'Public') setSource({ id: snapshot.id, ...snapshot.data() });
+      else setUnavailable(true);
+    }).catch(() => { if (active) setUnavailable(true); });
+    return () => { active = false; };
+  }, [postId]);
+  if (!source) return <div className="fb-repost-card"><p>{unavailable ? 'Original post unavailable.' : 'Loading original post…'}</p></div>;
+  return <div className="fb-repost-card">
+    <div className="fb-repost-source">
+      <strong>{source.authorName || 'FACEBOOM User'}</strong>
+      {source.authorUsername && <span>@{source.authorUsername}</span>}
+      <small>Original public post · {source.createdAt ? (source.createdAt.toDate ? source.createdAt.toDate().toLocaleString() : new Date(source.createdAt).toLocaleString()) : ''}</small>
+    </div>
+    {source.text && <p>{source.text}</p>}
+    {source.mediaUrl && <div className="fb-repost-media">
+      {source.mediaType === 'video'
+        ? <video src={source.mediaUrl} controls preload="metadata">Your browser does not support video playback.</video>
+        : <img src={source.mediaUrl} alt="Original shared post attachment" loading="lazy" />}
+    </div>}
+  </div>;
+}
+
 function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -92,6 +123,9 @@ function App() {
   const [pendingStoryId, setPendingStoryId] = useState('');
   const [showSavedPosts, setShowSavedPosts] = useState(false);
   const [savedPostIds, setSavedPostIds] = useState([]);
+  const [repostComposerId, setRepostComposerId] = useState('');
+  const [repostMessage, setRepostMessage] = useState('');
+  const [repostingPostId, setRepostingPostId] = useState('');
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const [showWallet, setShowWallet] = useState(() => new URLSearchParams(window.location.search).get('wallet') === 'return');
   const [isModerator, setIsModerator] = useState(false);
@@ -975,6 +1009,46 @@ function App() {
     } catch (err) {
       console.error('Save post error:', err);
       setFeedError('Unable to update your saved posts. Please try again.');
+    }
+  }
+
+  // Repost only a public source post. The original content is stored as an
+  // attributed snapshot and Firestore verifies it against the source document.
+  async function repostPost(postItem) {
+    if (!user || !postItem?.id || repostingPostId) return;
+    setRepostingPostId(postItem.id);
+    setFeedError('');
+    try {
+      const sourceSnapshot = await getDoc(doc(db, 'posts', postItem.id));
+      if (!sourceSnapshot.exists()) throw new Error('This original post is no longer available.');
+      const source = sourceSnapshot.data();
+      if (source.audience !== 'Public') {
+        throw new Error('Only public posts can be reposted at this time.');
+      }
+
+      const privacySnapshot = await getDoc(doc(db, 'users', user.uid, 'settings', 'privacy'));
+      const audience = privacySnapshot.exists()
+        ? (privacySnapshot.data().futurePosts || 'Friends')
+        : 'Friends';
+      const sharedPost = { postId: postItem.id };
+
+      await addDoc(collection(db, 'posts'), {
+        authorId: user.uid,
+        authorName: profile.fullName || user.email,
+        authorUsername: profile.username || '',
+        authorPhotoURL: profile.photoURL || '',
+        text: repostMessage.trim(),
+        audience,
+        createdAt: serverTimestamp(),
+        sharedPost
+      });
+      setRepostComposerId('');
+      setRepostMessage('');
+    } catch (err) {
+      console.error('Repost error:', err);
+      setFeedError(err.message || 'Unable to repost this post. Please try again.');
+    } finally {
+      setRepostingPostId('');
     }
   }
 
@@ -2338,6 +2412,8 @@ function App() {
                     </p>
                   ) : null}
 
+                  {item.sharedPost?.postId && <SharedPostPreview postId={item.sharedPost.postId} />}
+
                   {/* DISPLAY POST PHOTO OR VIDEO */}
                   {item.mediaUrl && (
                     <div style={postMediaContainerStyle}>
@@ -2386,6 +2462,17 @@ function App() {
                       <button type="button" className="fb-post-action" style={likeButtonStyle} onClick={() => toggleSavedPost(item)} aria-pressed={savedPostIds.includes(item.id)}>
                         {savedPostIds.includes(item.id) ? '★ Saved' : '☆ Save'}
                       </button>
+                      {!item.sharedPost && item.authorId !== user.uid && item.audience === 'Public' && (
+                        <button
+                          type="button"
+                          className="fb-post-action"
+                          onClick={() => {
+                            setRepostComposerId((current) => current === item.id ? '' : item.id);
+                            setRepostMessage('');
+                          }}
+                          aria-expanded={repostComposerId === item.id}
+                        >↻ Repost</button>
+                      )}
                       <div className="fb-post-like-summary" aria-label={`${likes.count} reactions`}>
                 <div className="fb-post-reaction-breakdown">
                   {Object.entries(likes.reactionCounts || {})
@@ -2412,6 +2499,31 @@ function App() {
                         </>
                       )}
                     </div>
+                    {repostComposerId === item.id && (
+                      <div className="fb-repost-composer">
+                        <label htmlFor={`repost-message-${item.id}`}>Add a message (optional)</label>
+                        <textarea
+                          id={`repost-message-${item.id}`}
+                          value={repostMessage}
+                          maxLength={5000}
+                          onChange={(event) => setRepostMessage(event.target.value)}
+                          placeholder="Say something about this post..."
+                        />
+                        <div className="fb-repost-composer-actions">
+                          <small>{repostMessage.length}/5000</small>
+                          <div>
+                            <button type="button" className="fb-repost-cancel" disabled={repostingPostId === item.id} onClick={() => {
+                              setRepostComposerId('');
+                              setRepostMessage('');
+                            }}>Cancel</button>
+                            <button type="button" disabled={repostingPostId === item.id} onClick={() => repostPost(item)}>
+                              {repostingPostId === item.id ? 'Reposting...' : 'Share now'}
+                            </button>
+                          </div>
+                        </div>
+                        <small className="fb-repost-privacy-note">Only public original posts can be reposted. Your repost uses your own post audience setting.</small>
+                      </div>
+                    )}
 
                   {/* COMMENTS */}
                   <button

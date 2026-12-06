@@ -1780,3 +1780,37 @@ test('members can reply to an existing top-level comment but cannot create neste
     parentCommentId: 'root-comment', createdAt: serverTimestamp(),
   }));
 });
+
+
+test('members can repost only a reference to an existing public post', async () => {
+  await seed('posts/public-original', {
+    authorId: 'alice', authorName: 'Alice', authorUsername: 'alice',
+    authorPhotoURL: 'https://example.com/alice.png', text: 'A public announcement',
+    mediaUrl: '', mediaType: '', audience: 'Public', createdAt: new Date(),
+  });
+  await seed('posts/private-original', {
+    authorId: 'alice', text: 'A private update', audience: 'Friends', createdAt: new Date(),
+  });
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  await assertSucceeds(setDoc(doc(bobDb, 'posts/valid-repost'), {
+    authorId: 'bob', authorName: 'Bob', authorUsername: 'bob', authorPhotoURL: '',
+    text: 'Sharing this with my friends', audience: 'Friends',
+    createdAt: serverTimestamp(), sharedPost: { postId: 'public-original' },
+  }));
+  await assertFails(setDoc(doc(bobDb, 'posts/private-repost'), {
+    authorId: 'bob', text: '', audience: 'Friends',
+    createdAt: serverTimestamp(), sharedPost: { postId: 'private-original' },
+  }));
+  await assertFails(setDoc(doc(bobDb, 'posts/missing-source-repost'), {
+    authorId: 'bob', text: '', audience: 'Friends',
+    createdAt: serverTimestamp(), sharedPost: { postId: 'missing-original' },
+  }));
+  await assertFails(setDoc(doc(bobDb, 'posts/forged-snapshot-repost'), {
+    authorId: 'bob', text: '', audience: 'Friends',
+    createdAt: serverTimestamp(), sharedPost: { postId: 'public-original', text: 'Forged copied content' },
+  }));
+  await assertFails(setDoc(doc(bobDb, 'posts/malformed-repost'), {
+    authorId: 'bob', text: '', audience: 'Friends',
+    createdAt: serverTimestamp(), sharedPost: 'public-original',
+  }));
+});

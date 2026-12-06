@@ -484,6 +484,16 @@ service cloud.firestore {
         );
     }
 
+    function validPublicRepost(data) {
+      return data.sharedPost is map
+        && data.sharedPost.keys().hasAll(['postId'])
+        && data.sharedPost.keys().hasOnly(['postId'])
+        && data.sharedPost.postId is string
+        && data.sharedPost.postId.size() > 0
+        && exists(/databases/$(database)/documents/posts/$(data.sharedPost.postId))
+        && get(/databases/$(database)/documents/posts/$(data.sharedPost.postId)).data.audience == 'Public';
+    }
+
     function canInteractWithPost(postId) {
       let postPath = /databases/$(database)/documents/posts/$(postId);
       let postData = get(postPath).data;
@@ -619,7 +629,13 @@ service cloud.firestore {
           == ((!exists(/databases/$(database)/documents/users/$(request.auth.uid)/settings/privacy)
             || !('futurePosts' in get(/databases/$(database)/documents/users/$(request.auth.uid)/settings/privacy).data))
             ? 'Friends'
-            : get(/databases/$(database)/documents/users/$(request.auth.uid)/settings/privacy).data.futurePosts);
+            : get(/databases/$(database)/documents/users/$(request.auth.uid)/settings/privacy).data.futurePosts)
+        && (
+          !('sharedPost' in request.resource.data)
+          || validPublicRepost(request.resource.data)
+        )
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 5000;
 
       // Authors may edit only the text and edit timestamp of their own posts.
       // Audience, author identity, media and creation metadata remain immutable.
