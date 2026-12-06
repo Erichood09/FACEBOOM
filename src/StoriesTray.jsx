@@ -229,10 +229,9 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
     const timer = window.setTimeout(() => {
       const now = Date.now();
       setStories((current) => current.filter((story) => story.expiresAt?.toMillis?.() > now));
-      setSelectedIndex((current) => {
-        const currentStory = visibleStories[current];
-        return currentStory?.expiresAt?.toMillis?.() <= now ? -1 : current;
-      });
+      // Close the viewer on an expiry boundary so its selected index cannot
+      // accidentally point at a different Story after the tray list shrinks.
+      setSelectedIndex(-1);
     }, Math.max(0, nextExpiry - Date.now()) + 25);
     return () => window.clearTimeout(timer);
   }, [stories, visibleStories]);
