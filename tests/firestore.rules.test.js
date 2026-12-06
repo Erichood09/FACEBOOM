@@ -1792,6 +1792,16 @@ test('moderator rejection of an appeal is recorded in immutable moderation histo
 
 
 test('moderator report resolution and dismissal are recorded in immutable moderation history', async () => {
+  await seed('reports/another-report-for-bob-resolution', {
+    reporterId: 'alice',
+    targetUid: 'bob',
+    contentType: 'account',
+    contentId: 'bob',
+    reason: 'other',
+    details: 'A separate report',
+    status: 'open',
+    createdAt: new Date(),
+  });
   await seed('reports/report-to-resolve', {
     reporterId: 'alice',
     targetUid: 'bob',
@@ -1803,6 +1813,24 @@ test('moderator report resolution and dismissal are recorded in immutable modera
     createdAt: new Date(),
   });
   const moderatorDb = testEnv.authenticatedContext('mod', { moderator: true }).firestore();
+
+  const mismatchedResolution = writeBatch(moderatorDb);
+  mismatchedResolution.update(doc(moderatorDb, 'reports/report-to-resolve'), {
+    status: 'resolved',
+    resolvedAt: serverTimestamp(),
+    auditId: 'mismatched-report-resolution',
+  });
+  mismatchedResolution.set(doc(moderatorDb, 'moderationActions/mismatched-report-resolution'), {
+    targetUid: 'bob',
+    reportId: 'another-report-for-bob-resolution',
+    moderatorUid: 'mod',
+    action: 'report_resolved',
+    reason: 'This resolution audit belongs to another report.',
+    durationHours: null,
+    createdAt: serverTimestamp(),
+  });
+  await assertFails(mismatchedResolution.commit());
+
   const batch = writeBatch(moderatorDb);
   batch.update(doc(moderatorDb, 'reports/report-to-resolve'), {
     status: 'resolved',
@@ -1825,6 +1853,23 @@ test('moderator report resolution and dismissal are recorded in immutable modera
   await assertFails(updateDoc(doc(moderatorDb, 'moderationActions/report-to-resolve-resolution'), {
     reason: 'Tampered report history',
   }));
+
+  const mismatchedReopen = writeBatch(moderatorDb);
+  mismatchedReopen.update(doc(moderatorDb, 'reports/report-to-resolve'), {
+    status: 'open',
+    resolvedAt: null,
+    auditId: 'mismatched-report-reopen',
+  });
+  mismatchedReopen.set(doc(moderatorDb, 'moderationActions/mismatched-report-reopen'), {
+    targetUid: 'bob',
+    reportId: 'another-report-for-bob-resolution',
+    moderatorUid: 'mod',
+    action: 'report_reopened',
+    reason: 'This reopen audit belongs to another report.',
+    durationHours: null,
+    createdAt: serverTimestamp(),
+  });
+  await assertFails(mismatchedReopen.commit());
 
   await seed('reports/report-to-dismiss', {
     reporterId: 'alice',
