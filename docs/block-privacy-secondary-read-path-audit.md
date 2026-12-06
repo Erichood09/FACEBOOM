@@ -91,3 +91,28 @@ Before broad Firestore list rules are tightened, account for all these callers:
 Do not deny all `publicProfiles` list reads until the registration username check has migrated and legacy username claim completeness is proven. Do not deny shared friends list reads until the UI is migrated or the rules intentionally preserve a safe, product-approved read model. Coordinate any rules change with client deployment and test registration, profile navigation, discovery, messages, feed, comments, and friends-list visibility using at least two accounts that block one another in both directions.
 
 No conclusion in this audit means block privacy is fixed. The current gaps remain until the backend, client migration, restrictive rules, and two-account production tests are complete.
+
+
+## 5. Shared friends list component does not apply viewer block state
+
+Follow-up source recheck: `src/SharedProfileFriends.jsx` accepts only `user` and `profileUid`. It subscribes to the first 50 documents in `users/{profileUid}/friends` and renders every returned friend card. It does not subscribe to the viewer's `blocked` or `blockedBy` collections, accept block IDs from its parent, or filter each friend UID.
+
+The rules still check whether the viewer may see the list owner's friends list, but do not filter individual entries based on the viewer's relationship with each listed friend. This confirms the issue is not merely a missing server-side filter: the current component also has no client-side suppression. Preserve the list-owner audience check and add a per-entry two-way block test.
+
+## 6. Feed listeners refresh on block changes, but reactions/comments remain broad reads
+
+Follow-up source recheck: `src/App.jsx`.
+
+- The app listens to both the viewer's `blocked` and `blockedBy` collections. A change updates `blockedUserIds`, which tears down and recreates the feed listeners.
+- Feed publication filters post authors in the client. The public-post query still listens to the broad Public audience query, so a blocked author's public post can still be delivered to the browser before it is hidden.
+- Comment listeners subscribe to each visible post's full comments collection. Rendering filters comments by the viewer's combined block IDs, but the records are downloaded first.
+- Like listeners subscribe to each post's full likes collection. The UI derives total count and emoji counts from every returned like; unlike comments, it does not currently filter blocked reaction authors even in the rendered aggregate.
+
+Therefore block-state changes trigger a feed resubscription and the visible post/comment author filter updates, but this does not close the data-delivery gap. Reaction aggregates currently include blocked users' likes. The product decision on whether blocked reactions affect counts must be applied consistently to post and story reactions.
+
+### Additional regression cases
+
+- Open a shared profile with a visible friends list containing A; have A block viewer B and then reverse the direction. Confirm A's card is removed without requiring a full page reload.
+- Keep a public post by C visible while A (a commenter or liker) blocks viewer B. Confirm A's comment and reaction are not delivered to B by the final read service, and the chosen count policy is applied.
+- Change block state while feed/comment/reaction listeners are open; verify stale records disappear immediately and are not reintroduced by old snapshots or cached state.
+- Confirm feed listener teardown and resubscription do not briefly republish stale blocked-author posts while the new authorized snapshot is loading.
