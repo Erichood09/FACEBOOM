@@ -387,6 +387,37 @@ test('profile details respect the owner audience while the public directory rema
   await assertSucceeds(getDoc(doc(malloryDb, 'profileDetails/alice')));
 });
 
+test('profile details can only be created and updated by their active owner with the allowed fields', async () => {
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+
+  await assertSucceeds(setDoc(doc(aliceDb, 'profileDetails/alice'), {
+    country: 'Nigeria',
+    bio: 'Hello FACEBOOM',
+    audience: 'Friends',
+    updatedAt: serverTimestamp(),
+  }));
+
+  await assertSucceeds(updateDoc(doc(aliceDb, 'profileDetails/alice'), {
+    bio: 'Updated biography',
+    updatedAt: serverTimestamp(),
+  }));
+
+  await assertFails(setDoc(doc(bobDb, 'profileDetails/alice'), {
+    country: 'Nigeria',
+    bio: 'Forged details',
+    audience: 'Public',
+    updatedAt: serverTimestamp(),
+  }));
+
+  await assertFails(updateDoc(doc(aliceDb, 'profileDetails/alice'), {
+    audience: 'Everyone',
+    updatedAt: serverTimestamp(),
+  }));
+
+  await assertFails(deleteDoc(doc(aliceDb, 'profileDetails/alice')));
+});
+
 test('friends-list visibility follows the owner setting and respects friendship and blocks', async () => {
   await seed('users/alice/friends/bob', { uid: 'bob', fullName: 'Bob', username: 'bob' });
   await seed('users/alice/friends/mallory', { uid: 'mallory', fullName: 'Mallory', username: 'mallory' });
