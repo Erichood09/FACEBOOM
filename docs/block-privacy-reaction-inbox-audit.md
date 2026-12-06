@@ -77,3 +77,48 @@ The direct-read boundary is stronger than the notification-list boundary:
 - Profile-details reads are separately audience- and block-checked.
 
 Therefore the current notification issue is the delivery/display of stored actor identity and event metadata before a user clicks. The inspected deep links do not bypass the direct profile, post, or story read checks. Preserve those direct-read checks in any future trusted notification service, and add integration tests proving that clicking a historical notification after either block direction does not reveal the protected target. Also test that a denied deep link leaves the user on a safe screen with no stale content in component state.
+
+
+## Block-action cleanup and UI rendering recheck
+
+### What the current block button actually changes
+
+Source: `src/SafetyActions.jsx`.
+
+When a member blocks another member, the client first commits a batch that:
+- creates the blocker's `users/{blockerUid}/blocked/{targetUid}` record;
+- creates the reciprocal `users/{targetUid}/blockedBy/{blockerUid}` mirror;
+- deletes the friendship records in both directions.
+
+It then separately queries and deletes friend-request records in both directions, followed by inbox summaries for the target member. The inbox cleanup is not part of the original block batch. It runs after the block is already active, in subsequent operations.
+
+This means a successful block record does not prove all cleanup completed. The UI explicitly reports that the member remains blocked if later cleanup fails, but some records may remain. In particular:
+- the cleanup query only enumerates the blocker's inbox summaries with `otherUid == targetUid`; it then attempts to delete both participants' summaries;
+- inbox list rules still allow each owner to read their own summaries without checking the other participant's current block state;
+- if the cleanup query or a later batch fails, a residual summary can still be downloaded by its owner even though the conversation/message rules deny interaction.
+
+The server-side read contract must therefore enforce block state independently of best-effort document cleanup. Cleanup is useful for hygiene, not authorization.
+
+Unblocking deletes the block and reciprocal mirror only. It does not restore the friendship or old inbox summary; the UI says a new message is required to create a fresh conversation summary. Preserve this behavior in migration tests.
+
+### Existing reaction UI renders every reaction returned by Firestore
+
+Source: `src/StoriesTray.jsx`.
+
+For a selected story, the client subscribes to the full `stories/{storyId}/reactions` collection and stores every returned reaction. It computes emoji counts by reducing the entire returned array, then displays those counts. Thus the issue is not only a possible reaction identity/detail leak: blocked reaction records contribute to visible aggregate counts as well.
+
+The same policy question applies to post likes: decide whether a blocked member's reaction should be omitted from identity/details only, or also excluded from counts. Do not silently change counts in the UI without making the policy consistent across post and story reactions.
+
+### Notifications are not cleaned up by the block operation
+
+The block handler does not query, redact, or delete historical notifications in either participant's notification collection. The notification panel reads the latest 50 owner-scoped notifications and displays stored `actorName` and event text without consulting the current block lists. Therefore blocking does not itself remove existing actor identity/event metadata from notification history.
+
+A future trusted notification read must apply the approved historical-notification policy at delivery time. Deleting notification documents as best-effort cleanup is not a substitute for that read-time authorization, and any retention/deletion policy must be explicit.
+
+### Additional tests
+
+- Force inbox-summary cleanup to fail after the block batch succeeds; verify the residual summary is not delivered by the trusted read path.
+- Leave an old notification in place, block its actor in either direction, and verify the selected history policy is applied before it reaches the client.
+- Keep a visible story by C with a reaction by A; have A block viewer B; verify both reaction identity and aggregate count follow the approved policy.
+- Verify unblocking removes only the block relationship and does not silently recreate friendship or old inbox summaries.
+- Test large inbox cleanup batches and partial failure/retry behavior; the authorization result must remain correct throughout.
