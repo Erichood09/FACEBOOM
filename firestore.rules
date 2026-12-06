@@ -1165,8 +1165,8 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
-      // Append-only live reactions. Client pacing is only a UI safeguard;
-      // production anti-spam enforcement should be moved to a trusted endpoint.
+      // Append-only live reactions. A per-member Firestore limiter record
+      // enforces the minimum interval for every interaction type.
       match /heartEvents/{heartId} {
         allow read: if activeMember()
           && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live';
