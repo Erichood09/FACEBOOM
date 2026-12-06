@@ -122,3 +122,23 @@ A future trusted notification read must apply the approved historical-notificati
 - Keep a visible story by C with a reaction by A; have A block viewer B; verify both reaction identity and aggregate count follow the approved policy.
 - Verify unblocking removes only the block relationship and does not silently recreate friendship or old inbox summaries.
 - Test large inbox cleanup batches and partial failure/retry behavior; the authorization result must remain correct throughout.
+
+
+## Notification creation can reuse stale source records after a block
+
+Follow-up Firestore Rules recheck: `firestore.rules`, `/users/{userId}/notifications/{notificationId}` create rule (approximately lines 275–335).
+
+The notification rule validates the actor UID, recipient UID, preference, and event-specific source record. However, it does not independently require `!blockedEither(request.auth.uid, userId)`.
+
+For friend requests and acceptances, the corresponding friend-request create/update rules also check the current block relationship. For post likes, comments, story reactions, and messages, their source writes likewise enforce block/audience/conversation checks when those source records are created. That protects a correctly atomic event batch at the time of interaction.
+
+There is still a gap: the notification rule uses `existsAfter` / `getAfter` to validate that a source record exists and belongs to the actor, but those checks also succeed for a source record that was created earlier. If actor A and recipient B interacted while allowed, then A blocks B (or B blocks A), A may be able to attempt a later notification create referencing the already-existing like/comment/story reaction/message. The notification create rule itself does not re-check the current two-way block state. This is a separate authorization check from the original source write.
+
+**Required rule-level fix before release:** add an explicit two-way block check between `request.auth.uid` and the notification recipient `userId` to the notification create rule, and test both block directions with previously existing source records. Keep the event-specific source validation and notification preference checks. Do not change the deployed rules until the complete client/read-service migration and emulator regression suite are ready.
+
+### Additional notification-create tests
+
+- Create a valid source interaction while A and B are not blocked; then block A/B in either direction and attempt to create a notification referencing the existing source record. The notification create must be denied.
+- Repeat for each source-backed notification type: post_like, post_comment, story_reaction, and message.
+- Confirm a new valid interaction and its notification still succeed when neither direction is blocked.
+- Confirm friend_request and friend_accept remain denied under either block direction, including a stale pending/accepted request record.
