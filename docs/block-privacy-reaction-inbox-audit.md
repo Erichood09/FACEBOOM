@@ -142,3 +142,23 @@ There is still a gap: the notification rule uses `existsAfter` / `getAfter` to v
 - Repeat for each source-backed notification type: post_like, post_comment, story_reaction, and message.
 - Confirm a new valid interaction and its notification still succeed when neither direction is blocked.
 - Confirm friend_request and friend_accept remain denied under either block direction, including a stale pending/accepted request record.
+
+
+## Reaction deletion after a block: owner cleanup differs by content type
+
+Follow-up rule recheck of `firestore.rules`:
+
+- Post likes: a member may delete their own like by matching the like document ID or stored `userId`. This delete path does not require the parent post to remain visible. A block therefore does not prevent the liker from removing their own post reaction.
+- Comments: a member may delete their own comment by matching `authorId`. This delete path does not require the parent post to remain visible. A block therefore does not prevent the commenter from removing their own comment.
+- Story reactions: deletion requires the reaction document ID to match the caller and `canReactToParentStory()` to pass. That helper requires the story author to remain visible to the reacting member and the story to remain unexpired. If the story author blocks the reacting member, the reaction owner can no longer delete their own reaction through the current rule. The story author cannot delete another member's reaction through this nested rule either.
+
+This can leave a story-reaction document stranded until the story expires or is otherwise removed. It is a cleanup/consistency issue distinct from the more serious read-side issue: other viewers can currently read the full reactions collection without per-reaction-author block filtering.
+
+**Design requirement:** decide whether reaction owners should retain a narrowly scoped delete permission for their own reaction after the parent story becomes inaccessible or expires. If so, the delete rule should validate only ownership and safe document shape/existence, without granting read access or permitting create/update after a block. Add tests proving the owner can remove only their own reaction and cannot read or modify other reactions. Consider a bounded server cleanup for expired story reactions if Firestore TTL or a trusted cleanup job is adopted.
+
+### Additional tests
+
+- Member A reacts to C's story; C blocks A; A attempts to delete A's own reaction. Record the intended policy and verify it.
+- A cannot delete another member's story reaction.
+- A cannot create/update a story reaction after C blocks A.
+- Confirm expiry and block state do not accidentally grant reaction reads to unrelated viewers.
