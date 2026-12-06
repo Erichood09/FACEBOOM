@@ -12,6 +12,9 @@ function displayDate(value) {
 
 export default function ModeratorPanel({ user, onBack }) {
   const [reports, setReports] = useState([]);
+  const [reportCursor, setReportCursor] = useState(null);
+  const [reportHasMore, setReportHasMore] = useState(false);
+  const [reportLoading, setReportLoading] = useState(false);
   const [reportFilter, setReportFilter] = useState('needs_attention');
   const [reportSearch, setReportSearch] = useState('');
   const [appeals, setAppeals] = useState([]);
@@ -30,9 +33,13 @@ export default function ModeratorPanel({ user, onBack }) {
 
   useEffect(() => {
     let alive = true;
-    const stopReports = onSnapshot(query(collection(db, 'reports'), orderBy('createdAt', 'desc')), async (snap) => {
+    const stopReports = onSnapshot(query(
+      collection(db, 'reports'), orderBy('createdAt', 'desc'), limit(30)
+    ), async (snap) => {
       const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      setReports(items);
+      if (!alive) return;
+      setReportCursor(snap.docs[snap.docs.length - 1] || null);
+      setReportHasMore(snap.docs.length === 30);
       const ids = [...new Set(items.map((r) => r.targetUid).filter(Boolean))];
       const pairs = await Promise.all(ids.map(async (uid) => {
         try {
@@ -44,6 +51,11 @@ export default function ModeratorPanel({ user, onBack }) {
       }));
       if (alive) {
         setStates((current) => ({ ...current, ...Object.fromEntries(pairs) }));
+        const latestIds = new Set(items.map((item) => item.id));
+        setReports((current) => [
+          ...items,
+          ...current.filter((item) => !latestIds.has(item.id))
+        ]);
         setLoading(false);
         setError('');
       }
@@ -69,6 +81,38 @@ export default function ModeratorPanel({ user, onBack }) {
     }, (err) => console.error('Appeals:', err));
     return () => { alive = false; stopReports(); stopActions(); stopAppeals(); };
   }, []);
+
+  async function loadOlderReports() {
+    if (!reportCursor || !reportHasMore || reportLoading) return;
+    setReportLoading(true);
+    try {
+      const older = await getDocs(query(
+        collection(db, 'reports'), orderBy('createdAt', 'desc'), startAfter(reportCursor), limit(30)
+      ));
+      const page = older.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const ids = [...new Set(page.map((item) => item.targetUid).filter(Boolean))];
+      const pairs = await Promise.all(ids.map(async (uid) => {
+        try {
+          const snapshot = await getDoc(doc(db, 'moderationAccounts', uid));
+          return [uid, snapshot.exists() ? snapshot.data() : { uid, accountStatus: 'active', warningCount: 0 }];
+        } catch {
+          return [uid, { uid, accountStatus: 'unknown', warningCount: 0 }];
+        }
+      }));
+      setStates((current) => ({ ...current, ...Object.fromEntries(pairs) }));
+      setReports((current) => {
+        const known = new Set(current.map((item) => item.id));
+        return [...current, ...page.filter((item) => !known.has(item.id))];
+      });
+      setReportCursor(older.docs[older.docs.length - 1] || reportCursor);
+      setReportHasMore(older.docs.length === 30);
+    } catch (err) {
+      console.error('Unable to load older reports:', err);
+      setError('Unable to load older reports. Please try again.');
+    } finally {
+      setReportLoading(false);
+    }
+  }
 
   async function loadOlderHistory() {
     if (!historyCursor || !historyHasMore || historyLoading) return;
@@ -322,6 +366,12 @@ export default function ModeratorPanel({ user, onBack }) {
           </article>
         );
       })}
+
+      {reportHasMore && (
+        <button type="button" style={button} disabled={reportLoading} onClick={loadOlderReports}>
+          {reportLoading ? 'Loading older reports...' : 'Load older reports'}
+        </button>
+      )}
 
       <h3>Member appeals</h3>
       {appeals.length === 0 ? <div style={panel}>There are no appeals awaiting review.</div> : appeals.map((appeal) => (
