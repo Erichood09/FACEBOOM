@@ -20,7 +20,6 @@ export default function ModeratorPanel({ user, onBack }) {
   const [caseNotes, setCaseNotes] = useState([]);
   const [noteDrafts, setNoteDrafts] = useState({});
   const [appeals, setAppeals] = useState([]);
-  const legacyAppealNoteCleanup = useRef(new Set());
   const [appealCursor, setAppealCursor] = useState(null);
   const [appealHasMore, setAppealHasMore] = useState(false);
   const [appealLoading, setAppealLoading] = useState(false);
