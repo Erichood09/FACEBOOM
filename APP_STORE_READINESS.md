@@ -2,11 +2,11 @@
 
 Last reviewed: 2026-12-06  
 Production site: https://faceboom-46273.web.app  
-Latest verified production deployment: https://github.com/Erichood09/FACEBOOM/actions/runs/47648929460
+Latest verified production deployment: https://github.com/Erichood09/FACEBOOM/actions/runs/47649879407
 
 ## Current product
 
-FACEBOOM is a React/Vite web application hosted on Firebase Hosting. It now includes a Progressive Web App manifest and app icon so supported browsers can offer installation to a device home screen. This does not create a native Android or iOS binary.
+FACEBOOM is a React/Vite web application hosted on Firebase Hosting. It includes a Progressive Web App manifest and app icon so supported browsers can offer installation to a device home screen. This does not create a native Android or iOS binary.
 
 Implemented web features:
 - Firebase Authentication: email/password registration, login and password reset
@@ -22,18 +22,19 @@ Implemented web features:
 
 ## Verified production release (2026-12-06)
 
-The latest main-branch GitHub Actions deployment run (#548) completed successfully:
+The latest verified main-branch GitHub Actions deployment run (#551) completed successfully:
 - Firestore security-rules test suite passed.
 - LiveKit token Worker validation passed.
 - Flutterwave payment Worker test-mode suite passed. This is a test only; the payment Worker is not deployed by this workflow.
 - Vite production build passed.
-- Legacy profile migration completed.
 - Firestore Rules API deployment passed.
 - Firestore indexes deployment passed.
 - Firebase Hosting live deployment passed.
 - Separate Cloudflare LiveKit token Worker deployment passed.
 
-The owner also confirmed that profile editing/saving works on the live website after this deployment. This confirms the reported profile-save problem is no longer reproducible in the owner's test; it does not identify the original cause.
+The owner confirmed that profile editing/saving works on the live website. This confirms the reported profile-save problem is no longer reproducible in the owner's test; it does not identify the original cause.
+
+The documentation-only private-message evidence review design (PR #143) was merged after its automated checks passed. It does not implement moderator access to message bodies or change Firestore privacy rules. See `docs/private-message-evidence-review-design.md`.
 
 This confirms that the release pipeline completed. It is not a substitute for a complete production end-to-end test across every feature and every account state.
 
@@ -55,7 +56,10 @@ However, Firestore collection-list rules for posts, public profiles, likes and c
 
 Users can submit reports; reports are private to their reporter and trusted moderators. The moderator panel supports report status updates, reasoned warnings, 24-hour/7-day/30-day suspensions, permanent bans, reinstatement, member appeals and append-only action history. Firestore Security Rules enforce account status across the main member operations, and timed suspensions expire automatically. A trusted moderator claim has been provisioned for the project; see `MODERATOR_SETUP.md` for secure administration details.
 
-Remaining work includes staffed moderation coverage, case assignment, response targets, content takedown and Cloudinary media removal, email/push notifications, and a privacy-reviewed process for reports involving private messages. Moderators do not receive general access to private conversation contents. A suspension or ban does not delete the Firebase Authentication identity or existing posts/media.
+Private-message reporting is supported, but moderators do not receive general access to private conversation contents. PR #143 documents a proposed report-ID-only evidence-review flow with server-side identity/status checks, minimal disclosure, and mandatory append-only access auditing. That endpoint is NOT implemented or deployed. Keep participant-only Firestore message access intact.
+
+Remaining work includes staffed moderation coverage, case assignment, response targets, content takedown and Cloudinary media removal, email/push notifications, and implementation of a privacy-reviewed process for reports involving private messages. A suspension or ban does not delete the Firebase Authentication identity or existing posts/media.
+
 ### 4. Legal pages and acceptance — NOT READY
 
 Privacy Policy, Terms of Service and Community Guidelines are owner-review drafts, not publishable legal documents. Required owner-supplied details remain unknown:
