@@ -979,9 +979,17 @@ service cloud.firestore {
           || (request.resource.data.durationHours is int
             && request.resource.data.durationHours in [24, 168, 720]))
         && request.resource.data.createdAt == request.time
+        && (!('reportId' in request.resource.data)
+          || (request.resource.data.reportId is string
+            && exists(/databases/$(database)/documents/reports/$(request.resource.data.reportId))
+            && get(/databases/$(database)/documents/reports/$(request.resource.data.reportId)).data.targetUid == request.resource.data.targetUid))
+        && (!('appealId' in request.resource.data)
+          || (request.resource.data.appealId is string
+            && exists(/databases/$(database)/documents/moderationAppeals/$(request.resource.data.appealId))
+            && get(/databases/$(database)/documents/moderationAppeals/$(request.resource.data.appealId)).data.uid == request.resource.data.targetUid))
         && request.resource.data.keys().hasOnly([
           'targetUid', 'moderatorUid', 'action', 'reason',
-          'durationHours', 'createdAt'
+          'durationHours', 'reportId', 'appealId', 'createdAt'
         ]);
       allow read: if isModerator()
         || (signedIn() && resource.data.targetUid == request.auth.uid);
