@@ -162,3 +162,22 @@ This can leave a story-reaction document stranded until the story expires or is 
 - A cannot delete another member's story reaction.
 - A cannot create/update a story reaction after C blocks A.
 - Confirm expiry and block state do not accidentally grant reaction reads to unrelated viewers.
+
+
+## Blocked comment authors can still edit existing comments
+
+Follow-up Firestore Rules comparison: `firestore.rules` under `/posts/{postId}/comments/{commentId}`.
+
+Comment creation requires `canInteractWithPost(postId)`, so a member cannot create a new comment after either side blocks the other. However, the comment update rule currently checks only that the caller owns the comment, preserves `authorId`, changes only `text` and `editedAt`, and validates the text. It does **not** call `canInteractWithPost(postId)`.
+
+Consequently, a comment author who is blocked by the post author (or blocks the post author) can still edit an existing comment while the parent post remains visible to other members. This differs from post-like updates and story-reaction updates, which re-check current parent visibility/block state.
+
+**Recommended rule correction:** require `canInteractWithPost(postId)` on comment updates, preserving the existing ownership and field-diff checks. Keep comment deletion available to the owner as a narrow cleanup action after a block; deletion does not expose or change another member's content.
+
+### Regression tests
+
+- A comments on C's public post; C blocks A; A's attempt to edit the existing comment must be denied.
+- A comments on C's post; A blocks C; A's attempt to edit the comment must be denied.
+- With no block and a visible parent post, A can still edit A's own comment.
+- A cannot edit another member's comment.
+- After either block direction, A can still delete only A's own comment if owner cleanup remains the chosen policy.
