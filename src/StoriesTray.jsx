@@ -217,6 +217,26 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
 
   const selectedStory = visibleStories[selectedIndex];
 
+  // Firestore snapshots do not emit merely because an expiry timestamp passes.
+  // Schedule the next expiry locally so stale tray cards and an open viewer disappear on time.
+  useEffect(() => {
+    if (!stories.length) return undefined;
+    const expiryTimes = stories
+      .map((story) => story.expiresAt?.toMillis?.())
+      .filter((expiry) => Number.isFinite(expiry) && expiry > 0);
+    if (!expiryTimes.length) return undefined;
+    const nextExpiry = Math.min(...expiryTimes);
+    const timer = window.setTimeout(() => {
+      const now = Date.now();
+      setStories((current) => current.filter((story) => story.expiresAt?.toMillis?.() > now));
+      setSelectedIndex((current) => {
+        const currentStory = visibleStories[current];
+        return currentStory?.expiresAt?.toMillis?.() <= now ? -1 : current;
+      });
+    }, Math.max(0, nextExpiry - Date.now()) + 25);
+    return () => window.clearTimeout(timer);
+  }, [stories, visibleStories]);
+
   useEffect(() => {
     setStoryReactions([]);
     if (!selectedStory?.id || !user?.uid) return undefined;
