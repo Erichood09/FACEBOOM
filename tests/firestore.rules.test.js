@@ -1223,12 +1223,14 @@ test('suspended members can submit private appeals but active members cannot', a
     uid: 'alice',
     reason: 'I believe this suspension was applied in error.',
     status: 'open',
+    moderatorNote: null,
     createdAt: serverTimestamp(),
   }));
   await assertFails(setDoc(doc(bobDb, 'moderationAppeals/appeal-2'), {
     uid: 'bob',
     reason: 'I want to appeal even though my account is active.',
     status: 'open',
+    moderatorNote: null,
     createdAt: serverTimestamp(),
   }));
 });
