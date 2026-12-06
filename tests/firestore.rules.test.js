@@ -2111,3 +2111,53 @@ test('moderators can inspect a private-message report record but cannot read the
   await assertSucceeds(getDoc(doc(aliceDb, 'conversations/alice_bob/messages/reported-message')));
   await assertSucceeds(getDoc(doc(bobDb, 'conversations/alice_bob/messages/reported-message')));
 });
+
+test('suspended and banned moderator accounts lose moderator access; expired suspensions regain it', async () => {
+  await seed('reports/moderator-access-check', {
+    reporterId: 'alice',
+    targetUid: 'bob',
+    contentType: 'account',
+    contentId: 'bob',
+    reason: 'spam',
+    details: '',
+    status: 'open',
+    createdAt: new Date(),
+  });
+  await seed('moderationCaseNotes/moderator-access-note', {
+    reportId: 'moderator-access-check',
+    targetUid: 'bob',
+    moderatorUid: 'mod',
+    note: 'Private case note',
+    createdAt: new Date(),
+  });
+
+  const moderatorDb = testEnv.authenticatedContext('mod', { moderator: true }).firestore();
+  const reportRef = doc(moderatorDb, 'reports/moderator-access-check');
+  const noteRef = doc(moderatorDb, 'moderationCaseNotes/moderator-access-note');
+
+  await seed('users/mod', {
+    accountStatus: 'suspended',
+    suspensionUntil: new Date(Date.now() + 60 * 60 * 1000),
+  });
+  await assertFails(getDoc(reportRef));
+  await assertFails(getDoc(noteRef));
+  await assertFails(setDoc(doc(moderatorDb, 'moderationActions/suspended-mod-action'), {
+    targetUid: 'bob',
+    moderatorUid: 'mod',
+    action: 'warning',
+    reason: 'This must be denied while the moderator is suspended.',
+    durationHours: null,
+    createdAt: serverTimestamp(),
+  }));
+
+  await seed('users/mod', { accountStatus: 'banned', suspensionUntil: null });
+  await assertFails(getDoc(reportRef));
+  await assertFails(getDoc(noteRef));
+
+  await seed('users/mod', {
+    accountStatus: 'suspended',
+    suspensionUntil: new Date(Date.now() - 60 * 60 * 1000),
+  });
+  await assertSucceeds(getDoc(reportRef));
+  await assertSucceeds(getDoc(noteRef));
+});
