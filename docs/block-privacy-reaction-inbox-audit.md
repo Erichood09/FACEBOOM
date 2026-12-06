@@ -8,11 +8,15 @@ Status: source/rules audit only; no application code or Firestore rules changed.
 
 In `firestore.rules`, `/posts/{postId}/likes/{likeId}` reads require an active member and `canInteractWithPost(postId)`. This verifies the viewer's relationship with the post author, but does not check whether the individual reaction owner has blocked the viewer or is blocked by the viewer. Because reaction documents are keyed by member ID and contain `userId`, the collection can reveal a blocked member's identity and reaction on a post that remains visible.
 
+The existing rules test around `tests/firestore.rules.test.js` 589–616 verifies that a viewer cannot read the likes/comments collection after the **post author** blocks that viewer. It does not test a reaction author blocking the viewer while the post author remains unrelated. The missing case is therefore not covered by that passing test.
+
 Product decision required: should blocked members' reactions be hidden from reaction details and counts? If yes, a trusted per-viewer read service must filter each reaction in both block directions. Firestore rules cannot silently filter individual documents from a broad collection query.
 
 ### Story reactions have the same per-author gap
 
 In `firestore.rules`, `/stories/{storyId}/reactions/{reactionUid}` reads verify that the parent story is visible and unexpired, but do not check the reaction owner's block relationship with the viewer. A visible story may therefore reveal a blocked member's reaction identity and emoji.
+
+The existing story-reaction test around `tests/firestore.rules.test.js` 1577–1643 verifies owner-keyed writes, audience, and expiry, but does not seed a block between the viewer and a different reaction author before reading that reaction. Add that missing two-account case.
 
 Apply the same documented policy as post reactions, and test both block directions and expired stories.
 
@@ -28,7 +32,7 @@ Product decision required: should a block immediately hide both participants' in
 
 Source: `src/NotificationsPanel.jsx` and `firestore.rules` `/users/{userId}/notifications/{notificationId}`.
 
-The notification panel subscribes to the member's latest 50 notifications and renders `actorName` and the event without checking the actor against the member's `blocked` and `blockedBy` sets. The Firestore rule allows the owner to list their notifications; it does not filter records by actor. A notification from a member who has since blocked the viewer (or whom the viewer has blocked) can therefore remain visible, including the actor's stored display name and the fact of an interaction.
+The notification panel subscribes to the member's latest 50 notifications and renders `actorName` and the event without checking the actor against the member's `blocked` and `blockedBy` sets. The Firestore rule at `/users/{userId}/notifications/{notificationId}` allows the owner to get/list notifications; it does not filter records by actor. Existing tests around lines 52–80 and 1646–1694 cover recipient privacy, valid atomic creation, and notification preferences, but do not test a later block between recipient and actor. A notification from a member who has since blocked the viewer (or whom the viewer has blocked) can therefore remain visible, including the actor's stored display name and the fact of an interaction.
 
 Product decision required: define whether historical notifications from a newly blocked actor should be hidden, retained, or shown in a neutralized form. If hidden, filter at the trusted read boundary rather than only after delivery to the browser. Also ensure notification deep links cannot reveal content that is no longer accessible.
 
@@ -46,6 +50,7 @@ The shared friends-list rule checks whether the viewer may see the list owner's 
 | Conversation/messages | Neither participant can read or send after a block, including already-open listeners |
 | Shared friends list | A views C's visible list containing B; test A/B block in both directions |
 | Notifications | A and B interact; either side blocks the other; verify actor identity, event, and deep link policy |
+| Reaction author vs. parent author | Keep parent C unblocked; have reaction author A block viewer B; verify B cannot retrieve A's reaction under the selected policy |
 | Block/unblock | Verify listener updates and stale-cache invalidation |
 | Block/unblock | Verify listener updates and stale-cache invalidation |
 
