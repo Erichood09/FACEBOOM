@@ -991,6 +991,13 @@ test('private moderation case notes are moderator-only and append-only', async (
   await assertFails(getDoc(doc(reporterDb, 'moderationCaseNotes/note-1')));
   await assertFails(getDoc(doc(reportedMemberDb, 'moderationCaseNotes/note-1')));
   await assertFails(updateDoc(noteRef, { note: 'Changed note' }));
+  await assertFails(deleteDoc(noteRef));
+  await assertFails(setDoc(doc(moderatorDb, 'moderationCaseNotes/forged-moderator'), {
+    ...note, moderatorUid: 'alice',
+  }));
+  await assertFails(setDoc(doc(moderatorDb, 'moderationCaseNotes/extra-field'), {
+    ...note, internalFlag: true,
+  }));
   await assertFails(setDoc(doc(reporterDb, 'moderationCaseNotes/fake-note'), note));
   await assertFails(setDoc(doc(moderatorDb, 'moderationCaseNotes/wrong-target'), {
     ...note, targetUid: 'alice',
