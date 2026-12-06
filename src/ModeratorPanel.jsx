@@ -102,8 +102,8 @@ export default function ModeratorPanel({ user, onBack }) {
       const latest = snap.docs.map((d) => {
         const data = d.data();
         if (data.moderatorNote !== null
-          && !legacyAppealNoteCleanup.current.has(d.id)) {
-          legacyAppealNoteCleanup.current.add(d.id);
+          && !legacyAppealNoteCleanup.current.has(`appeal_${d.id}`)) {
+          legacyAppealNoteCleanup.current.add(`appeal_${d.id}`);
           updateDoc(d.ref, { moderatorNote: null }).catch((error) => {
             legacyAppealNoteCleanup.current.delete(d.id);
             console.error('Unable to remove legacy member-readable appeal note:', error);
@@ -197,8 +197,8 @@ export default function ModeratorPanel({ user, onBack }) {
       ));
       const page = older.docs.map((d) => {
         const data = d.data();
-        if (data.moderatorNote !== null && !legacyAppealNoteCleanup.current.has(d.id)) {
-          legacyAppealNoteCleanup.current.add(d.id);
+        if (data.moderatorNote !== null && !legacyAppealNoteCleanup.current.has(`appeal_${d.id}`)) {
+          legacyAppealNoteCleanup.current.add(`appeal_${d.id}`);
           updateDoc(d.ref, { moderatorNote: null }).catch((error) => {
             legacyAppealNoteCleanup.current.delete(d.id);
             console.error('Unable to protect legacy appeal note:', error);
