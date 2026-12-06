@@ -211,3 +211,25 @@ The mirror is how the blocked member learns about incoming blocks and filters th
 The current `src/SafetyActions.jsx` unblock path deletes the owner's `blocked/{targetUid}` record and the target's `blockedBy/{ownerUid}` mirror in one Firestore batch. Therefore, the proposed `!existsAfter(authoritativeBlockPath)` condition on mirror deletion is compatible with the existing normal unblock flow and closes the standalone-delete path without requiring a client redesign.
 
 The same file commits the two block records together before beginning friend-request and inbox cleanup. Those later cleanup steps run in separate batches; failures can leave stale friend-request or inbox-summary documents, but the authoritative block remains in place and Firestore conversation/message writes independently reject blocked pairs. This remains a cleanup/metadata exposure issue, not a way to send new messages through the blocked conversation.
+
+
+## Authoritative block can be created without its reciprocal mirror
+
+A final block-state consistency check found the inverse of the standalone-mirror deletion issue.
+
+In `firestore.rules`, creation of `users/{userId}/blocked/{blockedUid}` validates ownership, active account status, the target UID, and the allowed fields. It does not require the matching `users/{blockedUid}/blockedBy/{userId}` mirror to exist in the post-write state.
+
+The current `src/SafetyActions.jsx` UI creates both documents in one batch, but Firestore Rules also authorize direct client writes that bypass that UI. A client can therefore create only the authoritative block record. Direct post/profile/conversation checks that consult `blockedEither` still enforce the block, but the target's `blockedBy` listener will not learn about it. That can leave discovery/feed/message presentation and other client-side block filtering inconsistent.
+
+**Recommended rule correction:** require the matching reciprocal `blockedBy` mirror to exist after creation of the authoritative block, using `existsAfter(/databases/$(database)/documents/users/$(blockedUid)/blockedBy/$(userId))`. Keep the reciprocal mirror's existing create-side requirement that the authoritative block exists after the write. Together, those conditions require the normal two-document atomic batch.
+
+### Regression tests
+
+- Creating only the authoritative `blocked` document is denied.
+- Creating only the reciprocal `blockedBy` mirror is denied.
+- Creating both records in the normal atomic batch succeeds.
+- Normal atomic unblock deletes both records successfully.
+- A failed block batch leaves neither record; no half-block state is committed.
+- Direct authorization still denies interactions whenever either authoritative block record exists.
+
+This is a rules-level consistency gap, not evidence that direct authorization checks are bypassed. Do not deploy the proposed rule change until the complete emulator suite is passing and the coordinated block-read migration is ready.
