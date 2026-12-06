@@ -47,7 +47,7 @@ The shared friends-list rule checks whether the viewer may see the list owner's 
 | Shared friends list | A views C's visible list containing B; test A/B block in both directions |
 | Notifications | A and B interact; either side blocks the other; verify actor identity, event, and deep link policy |
 | Block/unblock | Verify listener updates and stale-cache invalidation |
-| Notifications | Verify historical notifications from a newly blocked actor follow documented policy |
+| Block/unblock | Verify listener updates and stale-cache invalidation |
 
 ## Release requirements
 
