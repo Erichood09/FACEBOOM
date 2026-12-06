@@ -440,6 +440,11 @@ export default function ModeratorPanel({ user, onBack }) {
             <p><strong>Reported by:</strong> {report.reporterId || 'Unknown'}</p>
             <small style={{ color: '#666' }}>Submitted: {displayDate(report.createdAt)}</small>
             {report.details && <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{report.details}</p>}
+            {report.contentType === 'message' && (
+              <p role="note" style={{ background: '#fff8e6', border: '1px solid #f0d58a', borderRadius: 8, padding: 10, color: '#684d00' }}>
+                <strong>Private message evidence is protected.</strong> Moderators can review this report and the reporter’s details, but cannot open the private conversation or message. Do not treat the report alone as proof of a violation; request or await a secure evidence-review process before making a decision that depends on the message content.
+              </p>
+            )}
             <div style={{ background: '#f7f9fc', border: '1px solid #e1e6ed', borderRadius: 8, padding: 12, margin: '12px 0' }}>
               <strong>Private moderator case notes</strong>
               <small style={{ display: 'block', color: '#666', margin: '4px 0 8px' }}>Only moderators can read these notes. They are kept separately from the report visible to its reporter.</small>
