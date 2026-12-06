@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, limit, orderBy, query, setDoc, serverTimestamp, where } from 'firebase/firestore';
 import { db } from './firebase';
 
 const defaults = {
@@ -29,6 +29,28 @@ export default function SettingsPanel({ user, onBack }) {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [appeals, setAppeals] = useState([]);
+  const [appealsLoading, setAppealsLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    getDocs(query(
+      collection(db, 'moderationAppeals'),
+      where('uid', '==', user.uid),
+      where('moderatorNote', '==', null),
+      orderBy('createdAt', 'desc'),
+      limit(20)
+    )).then(snapshot => {
+      if (!active) return;
+      const records = snapshot.docs.map(item => ({ id: item.id, ...item.data() }));
+      records.sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+      setAppeals(records);
+    }).catch(err => {
+      console.error('Load appeal history:', err);
+      if (active) setError('Unable to load appeal history.');
+    }).finally(() => { if (active) setAppealsLoading(false); });
+    return () => { active = false; };
+  }, [user.uid]);
 
   useEffect(() => {
     let active = true;
@@ -91,6 +113,28 @@ export default function SettingsPanel({ user, onBack }) {
       <Section title="Privacy and Activity">
         <ToggleSetting label="Show when you're active" help="Online presence is not implemented yet, so this setting cannot currently change what others see." checked={settings.activeStatus} disabled onChange={v => update('activeStatus', v)} />
         <ToggleSetting label="Show read receipts" help="When off, message senders won't be told that you have read their messages." checked={settings.readReceipts} onChange={v => update('readReceipts', v)} />
+      </Section>
+      <Section title="Your account appeals">
+        <p>Review the latest status of appeals submitted from this account, including decisions after an account restriction has been lifted.</p>
+        {appealsLoading ? <p>Loading your appeal history...</p> : appeals.length === 0 ? (
+          <p>No appeals have been submitted from this account.</p>
+        ) : (
+          <ul>
+            {appeals.map(appeal => {
+              const labels = {
+                open: 'Submitted — waiting for review',
+                reviewing: 'Under moderator review',
+                accepted: 'Accepted — account restriction lifted',
+                rejected: 'Not accepted — original decision remains'
+              };
+              const date = appeal.createdAt?.toDate?.();
+              return <li key={appeal.id}>
+                <strong>{labels[appeal.status] || 'Status updated'}</strong>
+                {date && <div><small>Submitted: {date.toLocaleString()}</small></div>}
+              </li>;
+            })}
+          </ul>
+        )}
       </Section>
       <Section title="Notifications">
         <ToggleSetting label="Friend requests" checked={settings.notifyFriendRequests} onChange={v => update('notifyFriendRequests', v)} />

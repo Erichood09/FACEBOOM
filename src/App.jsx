@@ -140,6 +140,8 @@ function App() {
   const [appealText, setAppealText] = useState('');
   const [appealMessage, setAppealMessage] = useState('');
   const [appealBusy, setAppealBusy] = useState(false);
+  const [memberAppeals, setMemberAppeals] = useState([]);
+  const [memberAppealsLoading, setMemberAppealsLoading] = useState(false);
   const [sharedProfile, setSharedProfile] = useState(null);
   const [sharedProfileLoading, setSharedProfileLoading] = useState(false);
   const [sharedProfileError, setSharedProfileError] = useState('');
@@ -194,10 +196,45 @@ function App() {
     return () => unsubscribe();
   }, []);
 
+  // Load only this member's own appeal records for the restricted-account screen.
+  useEffect(() => {
+    if (!user?.uid || !accountRestriction) {
+      setMemberAppeals([]);
+      setMemberAppealsLoading(false);
+      return undefined;
+    }
+
+    let active = true;
+    setMemberAppealsLoading(true);
+    getDocs(query(
+      collection(db, 'moderationAppeals'),
+      where('uid', '==', user.uid),
+      where('moderatorNote', '==', null),
+      orderBy('createdAt', 'desc'),
+      limit(20)
+    )).then((snapshot) => {
+      if (!active) return;
+      const records = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
+      records.sort((left, right) => {
+        const leftDate = left.createdAt?.toMillis?.() || 0;
+        const rightDate = right.createdAt?.toMillis?.() || 0;
+        return rightDate - leftDate;
+      });
+      setMemberAppeals(records);
+    }).catch((error) => {
+      console.error('Unable to load appeal history:', error);
+      if (active) setMemberAppeals([]);
+    }).finally(() => {
+      if (active) setMemberAppealsLoading(false);
+    });
+
+    return () => { active = false; };
+  }, [user?.uid, accountRestriction?.status]);
+
   // Read the trusted moderator claim from the signed-in Firebase token.
   useEffect(() => {
     let active = true;
-    if (!user) {
+  if (!user) {
       setIsModerator(false);
       setShowModerator(false);
       return undefined;
@@ -904,6 +941,7 @@ function App() {
         uid: user.uid,
         reason: reason.slice(0, 2000),
         status: 'open',
+        moderatorNote: null,
         createdAt: serverTimestamp()
       });
       setAppealText('');
@@ -1676,6 +1714,33 @@ function App() {
             </button>
           </form>
           {appealMessage && <p role="status">{appealMessage}</p>}
+          <section aria-labelledby="appeal-history-heading" style={{ marginTop: 20, textAlign: 'left' }}>
+            <h3 id="appeal-history-heading">Your appeal history</h3>
+            {memberAppealsLoading ? (
+              <p>Loading your appeals...</p>
+            ) : memberAppeals.length === 0 ? (
+              <p>No appeals have been submitted from this account yet.</p>
+            ) : (
+              <ul style={{ paddingLeft: 20 }}>
+                {memberAppeals.map((appeal) => {
+                  const status = appeal.status || 'open';
+                  const labels = {
+                    open: 'Submitted — waiting for review',
+                    reviewing: 'Under moderator review',
+                    accepted: 'Accepted — account restriction lifted',
+                    rejected: 'Not accepted — original decision remains'
+                  };
+                  const date = appeal.createdAt?.toDate?.();
+                  return (
+                    <li key={appeal.id} style={{ marginBottom: 12 }}>
+                      <strong>{labels[status] || 'Status updated'}</strong>
+                      {date && <div><small>Submitted: {date.toLocaleString()}</small></div>}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
           <button type="button" style={cancelButtonStyle} onClick={handleLogout}>Log Out</button>
         </div>
       </div>
