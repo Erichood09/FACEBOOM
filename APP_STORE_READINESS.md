@@ -2,7 +2,7 @@
 
 Last reviewed: 2026-12-06  
 Production site: https://faceboom-46273.web.app  
-Latest verified production deployment: https://github.com/Erichood09/FACEBOOM/actions/runs/47649879407
+Latest verified production deployment: https://github.com/Erichood09/FACEBOOM/actions/runs/47651518217
 
 ## Current product
 
@@ -22,7 +22,7 @@ Implemented web features:
 
 ## Verified production release (2026-12-06)
 
-The latest verified main-branch GitHub Actions deployment run (#551) completed successfully:
+The latest verified main-branch GitHub Actions deployment run (#567) completed successfully:
 - Firestore security-rules test suite passed.
 - LiveKit token Worker validation passed.
 - Flutterwave payment Worker test-mode suite passed. This is a test only; the payment Worker is not deployed by this workflow.
@@ -30,11 +30,11 @@ The latest verified main-branch GitHub Actions deployment run (#551) completed s
 - Firestore Rules API deployment passed.
 - Firestore indexes deployment passed.
 - Firebase Hosting live deployment passed.
-- Separate Cloudflare LiveKit token Worker deployment passed.
+- Firebase Hosting live deployment passed. The workflow's separate LiveKit token Worker deployment is not part of this run; the previously verified Worker deployment remains documented in the earlier release record.
 
 The owner confirmed that profile editing/saving works on the live website. This confirms the reported profile-save problem is no longer reproducible in the owner's test; it does not identify the original cause.
 
-The documentation-only private-message evidence review design (PR #143) was merged after its automated checks passed. It does not implement moderator access to message bodies or change Firestore privacy rules. See `docs/private-message-evidence-review-design.md`.
+The documentation-only private-message evidence review design (PR #143) and privacy settings functionality audit (PR #149) were merged after their automated checks passed. PR #149 records which settings are enforced and which controls remain unimplemented; it does not itself change application behavior. See `docs/settings-functionality-audit.md`. It does not implement moderator access to message bodies or change Firestore privacy rules. See `docs/private-message-evidence-review-design.md`.
 
 This confirms that the release pipeline completed. It is not a substitute for a complete production end-to-end test across every feature and every account state.
 
