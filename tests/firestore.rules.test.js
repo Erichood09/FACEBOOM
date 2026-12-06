@@ -711,6 +711,13 @@ test('block mirrors are visible only to the blocked member and cannot be forged'
   });
   await assertSucceeds(batch.commit());
 
+  const mismatchedBatch = writeBatch(moderatorDb);
+  mismatchedBatch.update(doc(moderatorDb, 'reports/another-report-for-bob'), {
+    status: 'reviewing',
+    auditId: 'report-to-review-started',
+  });
+  await assertFails(mismatchedBatch.commit());
+
   const bobDb = testEnv.authenticatedContext('bob').firestore();
   await assertSucceeds(getDoc(doc(bobDb, 'users/bob/blockedBy/alice')));
   await assertFails(getDoc(doc(aliceDb, 'users/bob/blockedBy/alice')));
@@ -1752,6 +1759,16 @@ test('moderator starting a report review is recorded in immutable moderation his
     status: 'open',
     createdAt: new Date(),
   });
+  await seed('reports/another-report-for-bob', {
+    reporterId: 'alice',
+    targetUid: 'bob',
+    contentType: 'account',
+    contentId: 'bob',
+    reason: 'other',
+    details: 'A separate case',
+    status: 'open',
+    createdAt: new Date(),
+  });
 
   const moderatorDb = testEnv.authenticatedContext('mod', { moderator: true }).firestore();
   const reportRef = doc(moderatorDb, 'reports/report-to-review');
@@ -1765,6 +1782,7 @@ test('moderator starting a report review is recorded in immutable moderation his
   });
   batch.set(doc(moderatorDb, 'moderationActions/report-to-review-started'), {
     targetUid: 'bob',
+    reportId: 'report-to-review',
     moderatorUid: 'mod',
     action: 'report_review_started',
     reason: 'Report review started: spam',
