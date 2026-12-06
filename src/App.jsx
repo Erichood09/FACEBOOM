@@ -1334,17 +1334,20 @@ function App() {
     }
 
     setSavingProfile(true);
+    let profileSaveStage = 'preparing profile data';
 
     try {
       let photoURL = profile.photoURL || '';
       let coverPhotoURL = profile.coverPhotoURL || '';
 
       if (profilePhotoFile) {
+        profileSaveStage = 'uploading profile picture';
         const uploadedPhoto = await uploadToCloudinary(profilePhotoFile);
         photoURL = uploadedPhoto.url;
       }
 
       if (coverPhotoFile) {
+        profileSaveStage = 'uploading cover photo';
         const uploadedCover = await uploadToCloudinary(coverPhotoFile);
         coverPhotoURL = uploadedCover.url;
       }
@@ -1361,6 +1364,7 @@ function App() {
 
       // Firestore transactions accept document references, not queries.
       // Check existing public profiles before starting the atomic claim transaction.
+      profileSaveStage = 'checking username availability';
       const matchingProfiles = await getDocs(
         query(collection(db, 'publicProfiles'), where('username', '==', updatedProfile.username))
       );
@@ -1369,7 +1373,9 @@ function App() {
         throw new Error('That username is already taken. Please choose another one.');
       }
 
+      profileSaveStage = 'saving username and profile records';
       await runTransaction(db, async (transaction) => {
+        profileSaveStage = 'checking username claim';
         const newClaimRef = doc(db, 'usernameClaims', updatedProfile.username);
         const newClaim = await transaction.get(newClaimRef);
         if (newClaim.exists() && newClaim.data().uid !== user.uid) {
@@ -1377,6 +1383,7 @@ function App() {
         }
 
         const previousUsername = (savedProfile?.username || '').trim().toLowerCase();
+        profileSaveStage = 'reading profile privacy settings';
         const privacyRef = doc(db, 'users', user.uid, 'settings', 'privacy');
         const privacySnapshot = await transaction.get(privacyRef);
         const profileAudience = privacySnapshot.exists()
@@ -1385,10 +1392,12 @@ function App() {
         let oldClaim = null;
         let oldClaimRef = null;
         if (previousUsername && previousUsername !== updatedProfile.username) {
+          profileSaveStage = 'checking previous username claim';
           oldClaimRef = doc(db, 'usernameClaims', previousUsername);
           oldClaim = await transaction.get(oldClaimRef);
         }
 
+        profileSaveStage = 'writing profile documents';
         transaction.set(newClaimRef, {
           uid: user.uid,
           createdAt: newClaim.exists() ? (newClaim.data().createdAt || serverTimestamp()) : serverTimestamp()
@@ -1414,6 +1423,7 @@ function App() {
         });
       });
 
+      profileSaveStage = 'updating the profile screen';
       setProfile(updatedProfile);
       setSavedProfile(updatedProfile);
       clearProfileImageSelections();
@@ -1421,7 +1431,7 @@ function App() {
       setProfileMessage('Your profile has been saved successfully.');
 
     } catch (err) {
-      console.error('Profile save error:', err);
+      console.error(`Profile save error during stage: ${profileSaveStage}`, err);
       setProfileError(err.message || 'Unable to save your profile. Please try again.');
     } finally {
       setSavingProfile(false);
