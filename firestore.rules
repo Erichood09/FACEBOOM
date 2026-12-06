@@ -890,7 +890,6 @@ service cloud.firestore {
         && request.resource.data.details.size() <= 1000
         && request.resource.data.status == 'open'
         && request.resource.data.createdAt == request.time
-        && request.resource.data.moderatorNote == null
         && request.resource.data.keys().hasOnly([
           'reporterId', 'targetUid', 'contentType', 'contentId',
           'parentContentId', 'conversationId',
