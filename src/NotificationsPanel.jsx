@@ -104,7 +104,7 @@ export default function NotificationsPanel({ user, onBack, onOpenNotification })
       await batch.commit();
     } catch (err) {
       console.error('Mark all notifications read:', err);
-      setError('Unable to mark all notifications as read. Please try again.');
+      setError('Unable to mark the latest 50 notifications as read. Please try again.');
     } finally {
       setMarkingAll(false);
     }
@@ -135,7 +135,7 @@ export default function NotificationsPanel({ user, onBack, onOpenNotification })
         </div>
         <div className="fb-notification-heading-actions">
           <button type="button" onClick={markAllRead} disabled={unreadCount === 0 || markingAll}>
-            {markingAll ? 'Updating...' : 'Mark all as read'}
+            {markingAll ? 'Updating...' : 'Mark latest 50 as read'}
           </button>
           <button type="button" onClick={onBack} style={{ padding: '9px 13px', border: '1px solid #d0d7de', borderRadius: 8, cursor: 'pointer' }}>Back</button>
         </div>
