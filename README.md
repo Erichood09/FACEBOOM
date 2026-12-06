@@ -16,7 +16,7 @@ https://faceboom-46273.web.app
 - One-to-one private messaging
 - Reporting and blocking controls
 - Private in-app notifications for incoming friend requests
-- Moderator report queue, reasoned warnings, temporary/permanent account restrictions, reinstatement, member appeals and append-only moderation history protected by the Firebase Auth custom claim `moderator: true`
+- Moderator report queue with status filters/search, verified report-to-content ownership, Story reporting, reasoned warnings, temporary/permanent account restrictions, reinstatement, member appeals and paginated append-only moderation history protected by the Firebase Auth custom claim `moderator: true`
 - Share links and invitation links
 - Progressive Web App manifest for supported browsers to install the website
 
