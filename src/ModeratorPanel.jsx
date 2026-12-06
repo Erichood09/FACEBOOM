@@ -157,6 +157,7 @@ export default function ModeratorPanel({ user, onBack }) {
         changes.auditId = actionRef.id;
         batch.set(actionRef, {
           targetUid: report.targetUid,
+          reportId: report.id,
           moderatorUid: user.uid,
           action,
           reason: (status === 'reviewing' ? 'Report review started: '
@@ -203,7 +204,7 @@ export default function ModeratorPanel({ user, onBack }) {
         warningCount, latestWarning, warningAt, updatedAt: serverTimestamp()
       });
       batch.set(doc(collection(db, 'moderationActions')), {
-        targetUid: uid, moderatorUid: user.uid, action, reason,
+        targetUid: uid, reportId: report.id, moderatorUid: user.uid, action, reason,
         durationHours, createdAt: serverTimestamp()
       });
       await batch.commit();
@@ -225,6 +226,7 @@ export default function ModeratorPanel({ user, onBack }) {
       if (status === 'reviewing') {
         batch.set(doc(db, 'moderationActions', `appeal_${appeal.id}_reviewing`), {
           targetUid: appeal.uid,
+          appealId: appeal.id,
           moderatorUid: user.uid,
           action: 'appeal_review_started',
           reason: ('Appeal review started: ' + (note || 'Appeal moved into moderator review.')).slice(0, 500),
@@ -245,13 +247,13 @@ export default function ModeratorPanel({ user, onBack }) {
           updatedAt: serverTimestamp()
         });
         batch.set(doc(db, 'moderationActions', `appeal_${appeal.id}_${status}`), {
-          targetUid: appeal.uid, moderatorUid: user.uid, action: 'reinstate',
+          targetUid: appeal.uid, appealId: appeal.id, moderatorUid: user.uid, action: 'reinstate',
           reason: ('Appeal accepted: ' + (note || 'Account reinstated after review.')).slice(0, 500),
           durationHours: null, createdAt: serverTimestamp()
         });
       } else if (status === 'rejected') {
         batch.set(doc(db, 'moderationActions', `appeal_${appeal.id}_${status}`), {
-          targetUid: appeal.uid, moderatorUid: user.uid, action: 'appeal_rejected',
+          targetUid: appeal.uid, appealId: appeal.id, moderatorUid: user.uid, action: 'appeal_rejected',
           reason: ('Appeal rejected: ' + (note || 'The original moderation decision remains in effect.')).slice(0, 500),
           durationHours: null, createdAt: serverTimestamp()
         });
@@ -337,6 +339,7 @@ export default function ModeratorPanel({ user, onBack }) {
               <strong>{String(report.reason || 'Other concern').replaceAll('_', ' ')}</strong>
               <span style={{ fontSize: 13, color: '#555' }}>Report status: {report.status || 'open'}</span>
             </div>
+            <p><strong>Case ID:</strong> {report.id}</p>
             <p><strong>Content:</strong> {report.contentType || 'account'} {report.contentId ? `· ${report.contentId}` : ''}</p>
             {report.targetUid && <p><strong>Reported member:</strong> {report.targetUid}</p>}
             <p><strong>Reported by:</strong> {report.reporterId || 'Unknown'}</p>
@@ -376,6 +379,7 @@ export default function ModeratorPanel({ user, onBack }) {
       <h3>Member appeals</h3>
       {appeals.length === 0 ? <div style={panel}>There are no appeals awaiting review.</div> : appeals.map((appeal) => (
         <article key={appeal.id} style={panel}>
+          <p><strong>Appeal case ID:</strong> {appeal.id}</p>
           <p><strong>Member:</strong> {appeal.uid}</p>
           <p><strong>Status:</strong> {appeal.status}</p>
           <p style={{ whiteSpace: 'pre-wrap' }}>{appeal.reason}</p>
@@ -420,6 +424,7 @@ export default function ModeratorPanel({ user, onBack }) {
           <article key={item.id} style={{ ...panel, padding: 12 }}>
             <strong>{String(item.action || 'action').replaceAll('_', ' ').toUpperCase()}</strong>
             <p style={{ margin: '5px 0' }}>Member: {item.targetUid} · Moderator: {item.moderatorUid}</p>
+            {(item.reportId || item.appealId) && <p style={{ margin: '5px 0', fontSize: 13, color: '#555' }}>{item.reportId ? `Report case: ${item.reportId}` : `Appeal case: ${item.appealId}`}</p>}
             <p style={{ margin: '5px 0' }}>{item.reason}</p>
             <small style={{ color: '#666' }}>{displayDate(item.createdAt)}{item.durationHours ? ` · ${item.durationHours} hours` : ''}</small>
           </article>
