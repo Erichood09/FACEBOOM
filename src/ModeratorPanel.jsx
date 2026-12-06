@@ -149,7 +149,18 @@ export default function ModeratorPanel({ user, onBack }) {
       const older = await getDocs(query(
         collection(db, 'reports'), orderBy('createdAt', 'desc'), startAfter(reportCursor), limit(30)
       ));
-      const page = older.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const page = older.docs.map((d) => {
+        const data = d.data();
+        if (Object.prototype.hasOwnProperty.call(data, 'moderatorNote')
+          && !legacyAppealNoteCleanup.current.has(d.id)) {
+          legacyAppealNoteCleanup.current.add(d.id);
+          updateDoc(d.ref, { moderatorNote: deleteField() }).catch((error) => {
+            legacyAppealNoteCleanup.current.delete(d.id);
+            console.error('Unable to remove legacy member-readable appeal note:', error);
+          });
+        }
+        return { id: d.id, ...data };
+      });
       const ids = [...new Set(page.map((item) => item.targetUid).filter(Boolean))];
       const pairs = await Promise.all(ids.map(async (uid) => {
         try {
