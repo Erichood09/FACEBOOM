@@ -29,7 +29,6 @@ The latest verified main-branch GitHub Actions deployment run (#567) completed s
 - Vite production build passed.
 - Firestore Rules API deployment passed.
 - Firestore indexes deployment passed.
-- Firebase Hosting live deployment passed.
 - Firebase Hosting live deployment passed. The workflow's separate LiveKit token Worker deployment is not part of this run; the previously verified Worker deployment remains documented in the earlier release record.
 
 The owner confirmed that profile editing/saving works on the live website. This confirms the reported profile-save problem is no longer reproducible in the owner's test; it does not identify the original cause.
