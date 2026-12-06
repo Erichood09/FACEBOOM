@@ -2022,3 +2022,47 @@ test('moderation audit entries can reference only matching report and appeal cas
     durationHours: null, createdAt: serverTimestamp(),
   }));
 });
+
+
+test('moderators can inspect a private-message report record but cannot read the private conversation or message directly', async () => {
+  await seed('conversations/alice_bob', {
+    participants: ['alice', 'bob'],
+    createdBy: 'alice',
+    lastMessage: 'Please stop contacting me.',
+    lastSenderId: 'bob',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+  await seed('conversations/alice_bob/messages/reported-message', {
+    text: 'Please stop contacting me.',
+    senderId: 'bob',
+    senderName: 'Bob',
+    createdAt: new Date(),
+    readAt: null,
+  });
+  await seed('reports/private-message-report', {
+    reporterId: 'alice',
+    targetUid: 'bob',
+    contentType: 'message',
+    contentId: 'reported-message',
+    conversationId: 'alice_bob',
+    reason: 'harassment',
+    details: 'Repeated unwanted contact.',
+    status: 'open',
+    createdAt: new Date(),
+  });
+
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const moderatorDb = testEnv.authenticatedContext('mod', { moderator: true }).firestore();
+
+  // The moderator can review the report metadata, but not use that report
+  // as a back door into either participant's private conversation.
+  await assertSucceeds(getDoc(doc(moderatorDb, 'reports/private-message-report')));
+  await assertFails(getDoc(doc(moderatorDb, 'conversations/alice_bob')));
+  await assertFails(getDoc(doc(moderatorDb, 'conversations/alice_bob/messages/reported-message')));
+
+  // Both actual participants retain their normal access.
+  await assertSucceeds(getDoc(doc(aliceDb, 'conversations/alice_bob/messages/reported-message')));
+  await assertSucceeds(getDoc(doc(bobDb, 'conversations/alice_bob/messages/reported-message')));
+});
