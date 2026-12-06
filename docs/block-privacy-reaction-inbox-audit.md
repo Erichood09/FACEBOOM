@@ -250,3 +250,20 @@ The current `src/SafetyActions.jsx` unblock flow deletes both documents in one a
 - The blocked member cannot delete the authoritative record or reciprocal mirror.
 - A failed atomic unblock leaves both records unchanged.
 - Standalone deletion of either half of the pair is denied.
+
+
+## Existing friend requests remain readable after a block
+
+The `/friendRequests/{requestId}` read rule permits either participant to read a request based only on `fromUid` or `toUid`. It does not check `blockedEither(fromUid, toUid)`.
+
+The create rule and accept/update rule do check current block state, so a blocked pair cannot create a new request or accept a pending request after the block. However, if a request was created before either member blocked the other, it remains readable until cleanup deletes it. `src/FriendsPanel.jsx` subscribes to incoming and outgoing request queries and filters only for `status === 'pending'`; it does not filter either block list in those snapshot callbacks. Since block cleanup is a later, separate operation and can fail, the stale request can continue to deliver the other member's stored name, username, photo URL, and request metadata to the client and can remain visible in the Requests UI.
+
+**Recommended correction:** make the read rule deny a friend-request read when either direction is currently blocked, and clear or safely neutralize any corresponding in-memory request state when block subscriptions change. Keep participant ownership checks and existing create/accept constraints. Because Firestore Rules are not query filters, verify that the existing broad participant queries remain valid under the revised condition; if query proof fails, migrate those reads to the trusted filtered service rather than weakening the rule.
+
+### Regression tests
+
+- Create a pending request while A and B are unblocked; A blocks B; both participants' reads are denied under the selected policy, even if cleanup fails.
+- Repeat with B blocking A.
+- A blocked pair cannot accept a stale pending request.
+- Unblocked participants can still read and accept valid pending requests.
+- Block/unblock listener updates clear stale request cards and do not restore old requests automatically.
