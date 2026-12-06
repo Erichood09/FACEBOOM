@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import './App.css';
 import FriendsPanel from './FriendsPanel';
 import MessagesPanel from './MessagesPanel';
@@ -577,11 +577,17 @@ function App() {
     };
   }, [user, blockedUserIds]);
 
+  const observedPosts = useMemo(() => {
+    const unique = new Map();
+    [...posts, ...savedPostItems].forEach((item) => unique.set(item.id, item));
+    return [...unique.values()];
+  }, [posts, savedPostItems]);
+
   // LOAD LIKES
   useEffect(() => {
     if (!user) return;
 
-    const unsubscribers = posts.map((item) => {
+    const unsubscribers = observedPosts.map((item) => {
       const likesRef = collection(db, 'posts', item.id, 'likes');
 
       return onSnapshot(
@@ -606,7 +612,7 @@ function App() {
     });
 
     return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
-  }, [posts, user]);
+  }, [observedPosts, user]);
 
   // LOAD COMMENTS
   useEffect(() => {
@@ -1047,8 +1053,8 @@ function App() {
     }
   }
 
-  // Repost only a public source post. The original content is stored as an
-  // attributed snapshot and Firestore verifies it against the source document.
+  // Repost only a public source post. The repost stores a reference to the
+  // original so deleted or newly private content cannot persist as a copy.
   async function repostPost(postItem) {
     if (!user || !postItem?.id || repostingPostId) return;
     setRepostingPostId(postItem.id);
