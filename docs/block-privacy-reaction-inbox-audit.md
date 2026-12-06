@@ -52,7 +52,6 @@ The shared friends-list rule checks whether the viewer may see the list owner's 
 | Notifications | A and B interact; either side blocks the other; verify actor identity, event, and deep link policy |
 | Reaction author vs. parent author | Keep parent C unblocked; have reaction author A block viewer B; verify B cannot retrieve A's reaction under the selected policy |
 | Block/unblock | Verify listener updates and stale-cache invalidation |
-| Block/unblock | Verify listener updates and stale-cache invalidation |
 
 ## Release requirements
 
