@@ -24,6 +24,14 @@ The inspected `src/MessagesPanel.jsx` subscribes to both the viewer's `blocked` 
 
 Product decision required: should a block immediately hide both participants' inbox summaries and previews? If yes, update block/unblock invalidation and use a trusted two-way filtered inbox read. Do not rely on a one-sided client filter.
 
+### Notifications are delivered before actor block filtering
+
+Source: `src/NotificationsPanel.jsx` and `firestore.rules` `/users/{userId}/notifications/{notificationId}`.
+
+The notification panel subscribes to the member's latest 50 notifications and renders `actorName` and the event without checking the actor against the member's `blocked` and `blockedBy` sets. The Firestore rule allows the owner to list their notifications; it does not filter records by actor. A notification from a member who has since blocked the viewer (or whom the viewer has blocked) can therefore remain visible, including the actor's stored display name and the fact of an interaction.
+
+Product decision required: define whether historical notifications from a newly blocked actor should be hidden, retained, or shown in a neutralized form. If hidden, filter at the trusted read boundary rather than only after delivery to the browser. Also ensure notification deep links cannot reveal content that is no longer accessible.
+
 ### Shared friends lists need per-entry filtering
 
 The shared friends-list rule checks whether the viewer may see the list owner's audience, but does not check the viewer's block relationship with each friend listed. This remains a separate policy and filtering requirement.
@@ -37,6 +45,7 @@ The shared friends-list rule checks whether the viewer may see the list owner's 
 | Inbox summary | A blocks B; verify both users' previews and participant identity match product policy |
 | Conversation/messages | Neither participant can read or send after a block, including already-open listeners |
 | Shared friends list | A views C's visible list containing B; test A/B block in both directions |
+| Notifications | A and B interact; either side blocks the other; verify actor identity, event, and deep link policy |
 | Block/unblock | Verify listener updates and stale-cache invalidation |
 | Notifications | Verify historical notifications from a newly blocked actor follow documented policy |
 
