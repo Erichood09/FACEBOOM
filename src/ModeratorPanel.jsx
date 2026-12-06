@@ -497,7 +497,7 @@ export default function ModeratorPanel({ user, onBack }) {
               </div>
             </div>}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button type="button" style={button} disabled={!!busy || report.status === 'reviewing'} onClick={() => updateReport(report, 'reviewing')}>Mark reviewing</button>
+              <button type="button" style={button} disabled={!!busy || report.status !== 'open'} onClick={() => updateReport(report, 'reviewing')}>Mark reviewing</button>
               <button type="button" style={button} disabled={!!busy || ['resolved', 'dismissed'].includes(report.status)} onClick={() => updateReport(report, 'resolved')}>Resolve report</button>
               <button type="button" style={button} disabled={!!busy || ['resolved', 'dismissed'].includes(report.status)} onClick={() => updateReport(report, 'dismissed')}>Dismiss report</button>
               <button type="button" style={button} disabled={!!busy || report.status === 'open'} onClick={() => updateReport(report, 'open')}>Reopen report</button>
