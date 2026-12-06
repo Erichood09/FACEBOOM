@@ -1,0 +1,90 @@
+# Blocking privacy remediation design
+
+Status: design only; no application or Firestore rules changed  
+Reviewed: 2026-12-06
+
+## Problem statement
+
+The current client uses Firestore collection queries that can return records belonging to a member on the other side of a block relationship. The client then removes some of those records before rendering them. This is a presentation filter, not a database privacy boundary.
+
+Confirmed current paths:
+
+- `src/FriendsPanel.jsx`: loads `publicProfiles`. It applies a document-ID `not-in` filter only when the combined block list has at most 30 entries. When the list is empty or exceeds 30 entries, it queries the directory without that exclusion and filters results in the browser.
+- `src/App.jsx`: loads public posts with an audience-only query, then removes blocked authors in the client. Its own-post and confirmed-friend queries are separately scoped.
+- `src/App.jsx`: loads each visible post's comments ordered by creation time, then removes blocked comment authors in the client.
+- `firestore.rules`: `publicProfiles` allows list for any active member; `posts` permits public-audience documents in list queries without a block predicate; post-comment reads inherit parent-post visibility but do not test the comment author's block relationship.
+
+Firestore Security Rules are not query filters. A rule condition that depends on each result document's author and a dynamic block lookup cannot be used to silently remove only matching results from a broad query. Tightening such a rule without changing the client query can cause the whole query to fail, including legitimate records.
+
+## Security objective
+
+A blocked relationship must be enforced before private-to-that-relationship profile, post, or comment data is returned to the member's browser. This applies in both directions:
+
+- If Alice blocks Bob, Bob must not retrieve Alice's protected profile, posts, or comments.
+- If Bob blocks Alice, Alice must not retrieve Bob's protected profile, posts, or comments.
+- The protection must remain correct for empty, small, and arbitrarily large block lists.
+- Removing a block must restore only the access otherwise permitted by the content audience and friendship rules.
+- Existing participant-only private messaging rules must remain unchanged.
+
+## Options
+
+### Option A — trusted read service (preferred for a strict boundary)
+
+Move directory, feed, and comment-list reads that require per-author block evaluation behind a trusted server endpoint. The client sends its Firebase ID token and narrow pagination/filter parameters. The server verifies the token and active account status, loads the caller's authoritative block and blocked-by relationships, applies existing audience/friendship rules, and returns only permitted records.
+
+The endpoint must:
+- Derive the caller UID from a verified Firebase ID token; never trust a client-supplied UID.
+- Enforce block relationships in both directions before returning records.
+- Enforce Public/Friends/Only-me audience rules and existing friend relationship semantics.
+- Return minimal fields and bounded pages; validate sort order, cursors, limits and filters.
+- Avoid logging message or post body content unnecessarily.
+- Prevent cache sharing across users; use private/no-store responses where applicable.
+- Apply rate limits and audit operational errors without recording secrets.
+- Keep Firestore client rules restrictive so users cannot bypass the endpoint with direct collection queries.
+- Include integration tests for unauthorized, blocked, unblocked, non-friend, private-audience and large-block-list cases.
+
+Trade-offs: strongest and most straightforward enforcement model, but it requires a maintained trusted backend, credential handling, deployment, monitoring, and a verified cost/billing decision. Firebase Admin SDK / Cloud Functions may require enabling Blaze billing. A separate Cloudflare Worker is another possible host but requires a carefully secured Firebase token verifier and privileged Firestore access. Neither backend should be deployed until the owner explicitly approves the selected provider, billing implications and operational ownership.
+
+### Option B — materialized per-member feeds/directories
+
+Create server-maintained per-member result collections containing only records permitted for that member, and update them when posts, profile visibility, friendships, or blocks change.
+
+Trade-offs: reads can remain simple for the client, but write fan-out, backfills, race conditions, block/unblock cleanup, storage growth and consistency are substantial. It is not a safe quick patch and still requires trusted server-side writes.
+
+### Option C — client-supplied `not-in` exclusions
+
+This is not an acceptable final security solution. Firestore `not-in` has a finite operand limit, and the rules cannot establish that a client-supplied exclusion list is complete. Client filtering also occurs after data has already been downloaded.
+
+## Recommended implementation sequence
+
+1. Keep current behavior and document the limitation honestly until a tested replacement is ready. Do not add a broad block check to list rules while leaving incompatible queries in place.
+2. Choose the trusted backend host only after reviewing cost, billing, secrets, monitoring and who will operate it.
+3. Implement read-only directory, feed and comment endpoints with server-side identity, audience and bidirectional block checks.
+4. Add automated integration tests proving that blocked records are never present in endpoint responses, including block lists larger than 30.
+5. Switch the client to the endpoints and verify pagination, feed filters, directory search, comments, saved posts and profile navigation.
+6. Only then deny the corresponding broad client-side Firestore list reads and deploy the tightened rules.
+7. Verify production behavior with two real test accounts in both block directions, including after block/unblock and after refresh.
+
+## Required regression matrix
+
+| Scenario | Expected result |
+|---|---|
+| No block; public profile/post | Visible |
+| Viewer blocks author | Author's profile, posts and comments omitted/denied |
+| Author blocks viewer | Author's profile, posts and comments omitted/denied |
+| Friends-only post; mutual friendship | Visible unless either side blocked |
+| Friends-only post; no mutual friendship | Denied |
+| Only-me post; different member | Denied |
+| Block list has 30 entries | Same privacy result as any other size |
+| Block list has more than 30 entries | Same privacy result; no unfiltered fallback |
+| Block removed | Access restored only if audience permits |
+| Direct document read bypass attempt | Denied when a block exists |
+| Direct collection query bypass attempt | Denied or returns only server-authorized records |
+
+## Explicit non-goals and safeguards
+
+- Do not weaken or remove existing private conversation/message participant checks.
+- Do not grant moderators general access to private messages.
+- Do not put Firebase service-account credentials, Cloudinary API secrets, or other privileged credentials in the browser or repository.
+- Do not enable Firebase billing, attach a payment method, or deploy a paid backend without explicit owner approval.
+- Do not claim the block privacy issue is fixed until the new server boundary and regression suite are deployed and verified.
