@@ -792,6 +792,7 @@ service cloud.firestore {
           && request.resource.data.text.size() > 0
           && request.resource.data.text.matches('.*\\S.*')
           && request.resource.data.text.size() <= 2000
+          && request.resource.data.createdAt == request.time
           && request.resource.data.keys().hasOnly([
             'authorId', 'authorName', 'authorUsername',
             'text', 'createdAt', 'parentCommentId'
