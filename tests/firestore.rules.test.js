@@ -628,6 +628,41 @@ test('profile details can only be created and updated by their active owner with
   await assertFails(deleteDoc(doc(aliceDb, 'profileDetails/alice')));
 });
 
+test('friend records accept supported profile fields and reject injected fields', async () => {
+  await seed('friendRequests/bob_alice', {
+    fromUid: 'bob', toUid: 'alice', status: 'pending',
+  });
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const batch = writeBatch(aliceDb);
+  batch.update(doc(aliceDb, 'friendRequests/bob_alice'), {
+    status: 'accepted', respondedAt: serverTimestamp(),
+  });
+  batch.set(doc(aliceDb, 'users/alice/friends/bob'), {
+    uid: 'bob', fullName: 'Bob', username: 'bob',
+    country: 'Nigeria', bio: '', photoURL: '', coverPhotoURL: '',
+    friendSince: serverTimestamp(),
+  });
+  batch.set(doc(aliceDb, 'users/bob/friends/alice'), {
+    uid: 'alice', fullName: 'Alice', username: 'alice',
+    country: 'Nigeria', bio: '', photoURL: '', coverPhotoURL: '',
+    friendSince: serverTimestamp(),
+  });
+  await assertSucceeds(batch.commit());
+
+  await seed('friendRequests/mallory_alice', {
+    fromUid: 'mallory', toUid: 'alice', status: 'pending',
+  });
+  const badBatch = writeBatch(aliceDb);
+  badBatch.update(doc(aliceDb, 'friendRequests/mallory_alice'), {
+    status: 'accepted', respondedAt: serverTimestamp(),
+  });
+  badBatch.set(doc(aliceDb, 'users/alice/friends/mallory'), {
+    uid: 'mallory', fullName: 'Mallory', isModerator: true,
+  });
+  badBatch.set(doc(aliceDb, 'users/mallory/friends/alice'), { uid: 'alice' });
+  await assertFails(badBatch.commit());
+});
+
 test('friends-list visibility follows the owner setting and respects friendship and blocks', async () => {
   await seed('users/alice/friends/bob', { uid: 'bob', fullName: 'Bob', username: 'bob' });
   await seed('users/alice/friends/mallory', { uid: 'mallory', fullName: 'Mallory', username: 'mallory' });
