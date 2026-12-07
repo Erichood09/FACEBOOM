@@ -639,7 +639,15 @@ test('blocking prevents new friend requests and new messages', async () => {
     createdAt: serverTimestamp(),
   }));
 
+  await assertSucceeds(getDoc(doc(aliceDb, 'friendRequests/alice_bob')));
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  await assertSucceeds(getDoc(doc(bobDb, 'friendRequests/alice_bob')));
+
   await seed('users/bob/blocked/alice', { uid: 'alice' });
+
+  // Existing requests become unreadable to both participants after a block.
+  await assertFails(getDoc(doc(aliceDb, 'friendRequests/alice_bob')));
+  await assertFails(getDoc(doc(bobDb, 'friendRequests/alice_bob')));
 
   await assertFails(setDoc(doc(aliceDb, 'friendRequests/alice_bob-2'), {
     fromUid: 'alice',
