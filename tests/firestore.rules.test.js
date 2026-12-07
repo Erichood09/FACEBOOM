@@ -362,6 +362,32 @@ test('post like and comment notifications must be committed atomically with the 
   }));
 });
 
+test('comment creation permits supported display and reply fields but rejects injected fields', async () => {
+  await seed('posts/public-post', { authorId: 'bob', audience: 'Public' });
+  await seed('posts/public-post/comments/parent-comment', {
+    authorId: 'bob', text: 'Parent', createdAt: new Date(),
+  });
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+
+  await assertSucceeds(setDoc(doc(aliceDb, 'posts/public-post/comments/valid-comment'), {
+    authorId: 'alice',
+    authorName: 'Alice',
+    authorUsername: 'alice',
+    text: 'A valid reply',
+    createdAt: serverTimestamp(),
+    parentCommentId: 'parent-comment',
+  }));
+
+  await assertFails(setDoc(doc(aliceDb, 'posts/public-post/comments/injected-comment'), {
+    authorId: 'alice',
+    authorName: 'Alice',
+    authorUsername: 'alice',
+    text: 'Injected field',
+    createdAt: serverTimestamp(),
+    isModerator: true,
+  }));
+});
+
 test('comments inherit the parent post audience and block restrictions', async () => {
   await seed('posts/friends-post', { authorId: 'alice', audience: 'Friends' });
   await seed('posts/friends-post/comments/alice-comment', {
