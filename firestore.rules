@@ -263,7 +263,11 @@ service cloud.firestore {
           && existsAfter(
             /databases/$(database)/documents/users/$(blockerUid)/blocked/$(userId)
           );
-        allow delete: if activeMember() && request.auth.uid == blockerUid;
+        allow delete: if activeMember()
+          && request.auth.uid == blockerUid
+          && !existsAfter(
+            /databases/$(database)/documents/users/$(blockerUid)/blocked/$(userId)
+          );
         allow update: if false;
       }
 
@@ -354,7 +358,10 @@ service cloud.firestore {
             || (request.resource.data.fullName is string
               && request.resource.data.fullName.size() <= 120));
         allow update: if false;
-        allow delete: if ownsUser(userId) && activeMember();
+        allow delete: if ownsUser(userId) && activeMember()
+          && !existsAfter(
+            /databases/$(database)/documents/users/$(blockedUid)/blockedBy/$(userId)
+          );
       }
     }
 
