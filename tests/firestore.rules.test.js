@@ -207,6 +207,42 @@ test('blocked members cannot create new notifications in either direction', asyn
   }));
 });
 
+test('conversation previews must reference the real latest message', async () => {
+  await seed('conversations/alice_bob', {
+    participants: ['alice', 'bob'],
+    createdBy: 'alice',
+    lastMessage: 'Hello',
+    lastSenderId: 'alice',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const conversationRef = doc(aliceDb, 'conversations/alice_bob');
+
+  await assertFails(updateDoc(conversationRef, {
+    lastMessage: 'Forged preview',
+    lastSenderId: 'alice',
+    lastMessageId: 'missing-message',
+    updatedAt: serverTimestamp(),
+  }));
+
+  const batch = writeBatch(aliceDb);
+  batch.update(conversationRef, {
+    lastMessage: 'Actual new message',
+    lastSenderId: 'alice',
+    lastMessageId: 'actual-message',
+    updatedAt: serverTimestamp(),
+  });
+  batch.set(doc(aliceDb, 'conversations/alice_bob/messages/actual-message'), {
+    text: 'Actual new message',
+    senderId: 'alice',
+    senderName: 'Alice',
+    createdAt: serverTimestamp(),
+    readAt: null,
+  });
+  await assertSucceeds(batch.commit());
+});
+
 test('disabled message notifications do not block message delivery', async () => {
   await seed('users/bob/settings/privacy', {
     whoCanMessage: 'Everyone',
@@ -220,6 +256,7 @@ test('disabled message notifications do not block message delivery', async () =>
     createdBy: 'alice',
     lastMessage: 'Hello Bob',
     lastSenderId: 'alice',
+    lastMessageId: 'first-message',
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
@@ -229,6 +266,24 @@ test('disabled message notifications do not block message delivery', async () =>
     senderName: 'Alice',
     createdAt: serverTimestamp(),
     readAt: null,
+  });
+  batch.set(doc(aliceDb, 'users/alice/inbox/alice_bob'), {
+    conversationId: 'alice_bob',
+    participants: ['alice', 'bob'],
+    otherUid: 'bob',
+    lastMessage: 'Hello Bob',
+    lastSenderId: 'alice',
+    lastMessageId: 'first-message',
+    updatedAt: serverTimestamp(),
+  });
+  batch.set(doc(aliceDb, 'users/bob/inbox/alice_bob'), {
+    conversationId: 'alice_bob',
+    participants: ['alice', 'bob'],
+    otherUid: 'alice',
+    lastMessage: 'Hello Bob',
+    lastSenderId: 'alice',
+    lastMessageId: 'first-message',
+    updatedAt: serverTimestamp(),
   });
 
   await assertSucceeds(batch.commit());
@@ -907,6 +962,15 @@ test('inbox summaries cannot attribute the latest message to a non-participant',
     updatedAt: serverTimestamp(),
   }));
 
+  await assertFails(setDoc(doc(aliceDb, 'users/alice/inbox/alice_bob'), {
+    conversationId: 'alice_bob',
+    participants: ['alice', 'bob'],
+    otherUid: 'bob',
+    lastMessage: 'Forged preview text',
+    lastSenderId: 'alice',
+    updatedAt: serverTimestamp(),
+  }));
+
   await assertSucceeds(setDoc(doc(aliceDb, 'users/alice/inbox/alice_bob'), {
     conversationId: 'alice_bob',
     participants: ['alice', 'bob'],
@@ -1534,51 +1598,48 @@ test('private moderation case notes are moderator-only and append-only', async (
 test('new conversations obey the recipient message-audience setting', async () => {
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
 
+  async function attemptNewConversation(otherUid, text, conversationId = [ 'alice', otherUid ].sort().join('_')) {
+    const messageId = 'first-message';
+    const batch = writeBatch(aliceDb);
+    batch.set(doc(aliceDb, 'conversations', conversationId), {
+      participants: ['alice', otherUid].sort(),
+      createdBy: 'alice',
+      lastMessage: text,
+      lastSenderId: 'alice',
+      lastMessageId: messageId,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    batch.set(doc(aliceDb, 'conversations', conversationId, 'messages', messageId), {
+      text,
+      senderId: 'alice',
+      senderName: 'Alice',
+      createdAt: serverTimestamp(),
+    });
+    return batch.commit();
+  }
+
   // The recipient can allow anyone to start a conversation.
   await seed('users/bob/settings/privacy', { whoCanMessage: 'Everyone' });
-  await assertSucceeds(setDoc(doc(aliceDb, 'conversations/alice_bob'), {
-    participants: ['alice', 'bob'],
-    createdBy: 'alice',
-    lastMessage: 'Hello Bob',
-    lastSenderId: 'alice',
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  }));
+  await assertSucceeds(attemptNewConversation('bob', 'Hello Bob'));
 
   // A different recipient uses Friends: a stranger is denied.
   await seed('users/mallory/settings/privacy', { whoCanMessage: 'Friends' });
-  await assertFails(setDoc(doc(aliceDb, 'conversations/alice_mallory'), {
-    participants: ['alice', 'mallory'],
-    createdBy: 'alice',
-    lastMessage: 'Hello Mallory',
-    lastSenderId: 'alice',
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  }));
+  await assertFails(attemptNewConversation('mallory', 'Hello Mallory'));
 
   // An accepted friendship on both user paths permits the new conversation.
   await seed('users/mallory/friends/alice', { uid: 'alice' });
   await seed('users/alice/friends/mallory', { uid: 'mallory' });
-  await assertSucceeds(setDoc(doc(aliceDb, 'conversations/alice_mallory'), {
-    participants: ['alice', 'mallory'],
-    createdBy: 'alice',
-    lastMessage: 'Hello Mallory',
-    lastSenderId: 'alice',
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  }));
+  await assertSucceeds(attemptNewConversation('mallory', 'Hello Mallory'));
 
   // Unsupported legacy audiences fail closed, even for an existing friend.
   for (const audience of ['No one', 'Friends of friends']) {
     await seed('users/bob/settings/privacy', { whoCanMessage: audience });
-    await assertFails(setDoc(doc(aliceDb, `conversations/alice_bob-${audience.replaceAll(' ', '-')}`), {
-      participants: ['alice', 'bob'],
-      createdBy: 'alice',
-      lastMessage: 'This should be denied',
-      lastSenderId: 'alice',
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    }));
+    await assertFails(attemptNewConversation(
+      'bob',
+      'This should be denied',
+      `alice_bob-${audience.replaceAll(' ', '-')}`
+    ));
   }
 });
 
@@ -1595,6 +1656,7 @@ test('a first message and both inbox summaries can be created atomically', async
     createdBy: 'alice',
     lastMessage: 'First hello',
     lastSenderId: 'alice',
+    lastMessageId: 'first-message',
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
@@ -1612,6 +1674,7 @@ test('a first message and both inbox summaries can be created atomically', async
       otherUid,
       lastMessage: 'First hello',
       lastSenderId: 'alice',
+      lastMessageId: 'first-message',
       updatedAt: serverTimestamp(),
     });
   }

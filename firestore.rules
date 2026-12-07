@@ -286,6 +286,17 @@ service cloud.firestore {
               : request.resource.data.participants[0])
           && existsAfter(conversationPath())
           && getAfter(conversationPath()).data.participants == request.resource.data.participants
+          && getAfter(conversationPath()).data.lastMessage == request.resource.data.lastMessage
+          && getAfter(conversationPath()).data.lastSenderId == request.resource.data.lastSenderId
+          && (
+            !('lastMessageId' in getAfter(conversationPath()).data)
+              ? !('lastMessageId' in request.resource.data)
+              : request.resource.data.lastMessageId is string
+                && request.resource.data.lastMessageId == getAfter(conversationPath()).data.lastMessageId
+                && existsAfter(/databases/$(database)/documents/conversations/$(conversationId)/messages/$(request.resource.data.lastMessageId))
+                && getAfter(/databases/$(database)/documents/conversations/$(conversationId)/messages/$(request.resource.data.lastMessageId)).data.text == request.resource.data.lastMessage
+                && getAfter(/databases/$(database)/documents/conversations/$(conversationId)/messages/$(request.resource.data.lastMessageId)).data.senderId == request.resource.data.lastSenderId
+          )
           && !blockedEither(
             request.resource.data.participants[0],
             request.resource.data.participants[1]
@@ -297,7 +308,7 @@ service cloud.firestore {
           && request.resource.data.updatedAt == request.time
           && request.resource.data.keys().hasOnly([
             'conversationId', 'participants', 'otherUid',
-            'lastMessage', 'lastSenderId', 'updatedAt'
+            'lastMessage', 'lastSenderId', 'lastMessageId', 'updatedAt'
           ]);
 
         // A blocker may atomically remove the other member's inbox summary
@@ -847,6 +858,17 @@ service cloud.firestore {
           && request.auth.uid in resource.data.participants;
       }
 
+      function latestMessageMatches() {
+        let messagePath = /databases/$(database)/documents/conversations/$(conversationId)/messages/$(request.resource.data.lastMessageId);
+        return request.resource.data.lastMessageId is string
+          && request.resource.data.lastMessageId.size() > 0
+          && request.resource.data.lastMessageId.size() <= 128
+          && existsAfter(messagePath)
+          && getAfter(messagePath).data.text == request.resource.data.lastMessage
+          && getAfter(messagePath).data.senderId == request.auth.uid
+          && getAfter(messagePath).data.createdAt == request.time;
+      }
+
       // A signed-in sender may check whether a deterministic conversation
       // document exists before creating it. Existing conversations remain
       // readable only by their two participants.
@@ -864,11 +886,11 @@ service cloud.firestore {
       allow create: if activeMember()
         && request.resource.data.keys().hasAll([
           'participants', 'createdBy', 'lastMessage',
-          'lastSenderId', 'createdAt', 'updatedAt'
+          'lastSenderId', 'lastMessageId', 'createdAt', 'updatedAt'
         ])
         && request.resource.data.keys().hasOnly([
           'participants', 'createdBy', 'lastMessage',
-          'lastSenderId', 'createdAt', 'updatedAt'
+          'lastSenderId', 'lastMessageId', 'createdAt', 'updatedAt'
         ])
         && request.resource.data.participants is list
         && request.resource.data.participants.size() == 2
@@ -886,17 +908,19 @@ service cloud.firestore {
         && request.resource.data.lastMessage is string
         && request.resource.data.lastMessage.size() > 0
         && request.resource.data.lastMessage.size() <= 4000
+        && latestMessageMatches()
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time;
 
       allow update: if isParticipant()
         && !blockedEither(resource.data.participants[0], resource.data.participants[1])
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['lastMessage', 'lastSenderId', 'updatedAt'])
+          .hasOnly(['lastMessage', 'lastSenderId', 'lastMessageId', 'updatedAt'])
         && request.resource.data.lastSenderId == request.auth.uid
         && request.resource.data.lastMessage is string
         && request.resource.data.lastMessage.size() > 0
         && request.resource.data.lastMessage.size() <= 4000
+        && latestMessageMatches()
         && request.resource.data.updatedAt == request.time;
 
       allow delete: if false;

@@ -25,6 +25,7 @@ function inboxSummary(userUid, otherUid, conversationId, conversation) {
     otherUid,
     lastMessage: conversation.lastMessage || '',
     lastSenderId: conversation.lastSenderId || '',
+    ...(conversation.lastMessageId ? { lastMessageId: conversation.lastMessageId } : {}),
     updatedAt: serverTimestamp()
   };
 }
@@ -244,6 +245,7 @@ export default function MessagesPanel({ user, profile, onBack }) {
       const existing = await getDoc(conversationRef);
       const participants = [user.uid, otherUid].sort();
       const batch = writeBatch(db);
+      const messageRef = doc(collection(db, 'conversations', conversationId, 'messages'));
 
       if (!existing.exists()) {
         batch.set(conversationRef, {
@@ -251,6 +253,7 @@ export default function MessagesPanel({ user, profile, onBack }) {
           createdBy: user.uid,
           lastMessage: text,
           lastSenderId: user.uid,
+          lastMessageId: messageRef.id,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp()
         });
@@ -258,11 +261,10 @@ export default function MessagesPanel({ user, profile, onBack }) {
         batch.update(conversationRef, {
           lastMessage: text,
           lastSenderId: user.uid,
+          lastMessageId: messageRef.id,
           updatedAt: serverTimestamp()
         });
       }
-
-      const messageRef = doc(collection(db, 'conversations', conversationId, 'messages'));
       batch.set(messageRef, {
         text,
         senderId: user.uid,
@@ -275,6 +277,7 @@ export default function MessagesPanel({ user, profile, onBack }) {
         participants,
         lastMessage: text,
         lastSenderId: user.uid,
+        lastMessageId: messageRef.id,
         updatedAt: serverTimestamp()
       };
       batch.set(doc(db, 'users', user.uid, 'inbox', conversationId), {
