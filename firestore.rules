@@ -1250,6 +1250,10 @@ service cloud.firestore {
         allow list: if activeMember() && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid == request.auth.uid;
         allow create: if activeMember()
           && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live'
+          && !blockedEither(
+            get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid,
+            request.auth.uid
+          )
           && request.auth.uid == guestUid
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.status == 'pending'
@@ -1259,6 +1263,7 @@ service cloud.firestore {
         allow update: if activeMember()
           && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live'
           && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid == request.auth.uid
+          && !blockedEither(request.auth.uid, guestUid)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'respondedAt'])
           && request.resource.data.respondedAt == request.time
           && (
