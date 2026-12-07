@@ -1278,8 +1278,7 @@ service cloud.firestore {
         && (!('toUsername' in request.resource.data)
           || (request.resource.data.toUsername is string
             && request.resource.data.toUsername.size() <= 40))
-        && (!('createdAt' in request.resource.data)
-          || request.resource.data.createdAt == request.time)
+        && request.resource.data.createdAt == request.time
         && !blockedEither(request.auth.uid, request.resource.data.toUid);
 
       allow update: if activeMember()
