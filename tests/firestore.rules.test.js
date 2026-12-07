@@ -267,6 +267,24 @@ test('disabled message notifications do not block message delivery', async () =>
     createdAt: serverTimestamp(),
     readAt: null,
   });
+  batch.set(doc(aliceDb, 'users/alice/inbox/alice_bob'), {
+    conversationId: 'alice_bob',
+    participants: ['alice', 'bob'],
+    otherUid: 'bob',
+    lastMessage: 'Hello Bob',
+    lastSenderId: 'alice',
+    lastMessageId: 'first-message',
+    updatedAt: serverTimestamp(),
+  });
+  batch.set(doc(aliceDb, 'users/bob/inbox/alice_bob'), {
+    conversationId: 'alice_bob',
+    participants: ['alice', 'bob'],
+    otherUid: 'alice',
+    lastMessage: 'Hello Bob',
+    lastSenderId: 'alice',
+    lastMessageId: 'first-message',
+    updatedAt: serverTimestamp(),
+  });
 
   await assertSucceeds(batch.commit());
 
