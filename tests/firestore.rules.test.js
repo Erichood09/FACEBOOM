@@ -1375,6 +1375,34 @@ test('live guest requests can only be created or approved while the broadcast is
   }));
 });
 
+test('blocked members cannot request or receive approval to join a live broadcast as guests', async () => {
+  await seed('liveStreams/block-check-room', {
+    hostUid: 'alice', hostName: 'Alice', title: 'Block check',
+    status: 'live', createdAt: new Date(), lastHeartbeat: new Date(),
+  });
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const guestRequest = doc(bobDb, 'liveStreams/block-check-room/guestRequests/bob');
+
+  await seed('users/alice/blocked/bob', { uid: 'bob', createdAt: new Date() });
+  await assertFails(setDoc(guestRequest, {
+    uid: 'bob', displayName: 'Bob', status: 'pending', createdAt: serverTimestamp(),
+  }));
+
+  await seed('users/alice/blocked/bob', { uid: 'bob', createdAt: new Date() });
+  await seed('liveStreams/block-check-room/guestRequests/bob', {
+    uid: 'bob', displayName: 'Bob', status: 'pending', createdAt: new Date(),
+  });
+  await assertFails(updateDoc(doc(aliceDb, 'liveStreams/block-check-room/guestRequests/bob'), {
+    status: 'approved', respondedAt: serverTimestamp(),
+  }));
+
+  await seed('users/alice/blocked/bob', { uid: 'bob', createdAt: new Date() });
+  await assertFails(setDoc(doc(bobDb, 'liveStreams/block-check-room/guestRequests/bob-reverse'), {
+    uid: 'bob', displayName: 'Bob', status: 'pending', createdAt: serverTimestamp(),
+  }));
+});
+
 test('only the host can revoke an approved live guest while the broadcast is live', async () => {
   await seed('liveStreams/revocable-room', {
     hostUid: 'alice',
