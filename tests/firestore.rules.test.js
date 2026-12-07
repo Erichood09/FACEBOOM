@@ -75,6 +75,31 @@ test('friend requests must use the canonical sender_recipient document ID', asyn
   }));
 });
 
+test('pending friend requests cannot be accepted from suspended or banned senders', async () => {
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+
+  await seed('friendRequests/alice_bob', {
+    fromUid: 'alice', toUid: 'bob', status: 'pending',
+  });
+  await seed('users/alice', {
+    accountStatus: 'suspended',
+    suspensionUntil: new Date(Date.now() + 60 * 60 * 1000),
+  });
+  await assertFails(updateDoc(doc(bobDb, 'friendRequests/alice_bob'), {
+    status: 'accepted', respondedAt: serverTimestamp(),
+  }));
+
+  await seed('users/alice', { accountStatus: 'banned' });
+  await assertFails(updateDoc(doc(bobDb, 'friendRequests/alice_bob'), {
+    status: 'accepted', respondedAt: serverTimestamp(),
+  }));
+
+  await seed('users/alice', { accountStatus: 'active' });
+  await assertSucceeds(updateDoc(doc(bobDb, 'friendRequests/alice_bob'), {
+    status: 'accepted', respondedAt: serverTimestamp(),
+  }));
+});
+
 test('friend requests require an existing active recipient account', async () => {
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
 
