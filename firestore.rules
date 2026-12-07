@@ -149,7 +149,12 @@ service cloud.firestore {
       allow create: if ownsUser(userId)
         && request.resource.data.accountStatus == 'active'
         && request.resource.data.email == request.auth.token.email
-        && request.resource.data.email is string;
+        && request.resource.data.email is string
+        && request.resource.data.keys().hasOnly([
+          'fullName', 'username', 'country', 'bio',
+          'photoURL', 'photoPublicId', 'coverPhotoURL', 'coverPhotoPublicId',
+          'invitedBy', 'email', 'accountStatus', 'createdAt'
+        ]);
 
       allow update: if (
         ownsUser(userId)
