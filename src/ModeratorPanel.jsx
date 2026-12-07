@@ -543,9 +543,9 @@ export default function ModeratorPanel({ user, onBack }) {
           <p style={{ whiteSpace: 'pre-wrap' }}>{appeal.reason}</p>
           <textarea style={{ ...field, minHeight: 60 }} maxLength={1000} placeholder="Moderator decision notes (optional)" value={notes[appeal.id] || ''} onChange={(e) => setNotes((all) => ({ ...all, [appeal.id]: e.target.value }))} />
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button type="button" style={button} disabled={!!busy || appeal.status === 'reviewing'} onClick={() => reviewAppeal(appeal, 'reviewing')}>Mark reviewing</button>
-            <button type="button" style={button} disabled={!!busy || appeal.status === 'accepted'} onClick={() => reviewAppeal(appeal, 'accepted')}>Accept & reinstate</button>
-            <button type="button" style={danger} disabled={!!busy || appeal.status === 'rejected'} onClick={() => reviewAppeal(appeal, 'rejected')}>Reject appeal</button>
+            <button type="button" style={button} disabled={!!busy || appeal.status !== 'open'} onClick={() => reviewAppeal(appeal, 'reviewing')}>Mark reviewing</button>
+            <button type="button" style={button} disabled={!!busy || !['open', 'reviewing'].includes(appeal.status)} onClick={() => reviewAppeal(appeal, 'accepted')}>Accept & reinstate</button>
+            <button type="button" style={danger} disabled={!!busy || !['open', 'reviewing'].includes(appeal.status)} onClick={() => reviewAppeal(appeal, 'rejected')}>Reject appeal</button>
           </div>
         </article>
       ))}
