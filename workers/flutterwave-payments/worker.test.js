@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isTestConfiguration, paymentCreditResult, paymentMatchesOrder, safeEqual } from './src/index.js';
+import { isTestConfiguration, paymentCreditResult, paymentMatchesOrder, paymentOrderCanBeVerified, safeEqual } from './src/index.js';
 
 const order = {
   tx_ref: 'FB-test-reference',
@@ -64,4 +64,12 @@ test('reports coins as added only when this verification inserts the unique ledg
   assert.deepEqual(paymentCreditResult(250, 0, 250), {
     verified: true, balance: 250, coinsAdded: 0, alreadyCredited: true
   });
+});
+
+
+test('allows verification only for pending orders or already-paid idempotent retries', () => {
+  assert.equal(paymentOrderCanBeVerified({ status: 'pending' }), true);
+  assert.equal(paymentOrderCanBeVerified({ status: 'paid' }), true);
+  assert.equal(paymentOrderCanBeVerified({ status: 'failed' }), false);
+  assert.equal(paymentOrderCanBeVerified(null), false);
 });
