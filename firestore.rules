@@ -286,6 +286,8 @@ service cloud.firestore {
               : request.resource.data.participants[0])
           && existsAfter(conversationPath())
           && getAfter(conversationPath()).data.participants == request.resource.data.participants
+          && getAfter(conversationPath()).data.lastMessage == request.resource.data.lastMessage
+          && getAfter(conversationPath()).data.lastSenderId == request.resource.data.lastSenderId
           && !blockedEither(
             request.resource.data.participants[0],
             request.resource.data.participants[1]
