@@ -49,6 +49,22 @@ async function seed(path, data) {
   });
 }
 
+async function submitReport(db, reportId, data) {
+  // Reset the fixture to an expired window so each independent report-target
+  // validation can be tested without waiting for the real cooldown.
+  await seed('reportRateLimits/alice', {
+    lastReportAt: new Date(Date.now() - 11 * 60 * 1000),
+    lastReportId: 'previous-report',
+  });
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'reports', reportId), data);
+  batch.set(doc(db, 'reportRateLimits/alice'), {
+    lastReportAt: serverTimestamp(),
+    lastReportId: reportId,
+  });
+  return batch.commit();
+}
+
 test('friend-request notifications can only be created atomically for a real request and are private to the recipient', async () => {
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
   const bobDb = testEnv.authenticatedContext('bob').firestore();
@@ -882,12 +898,12 @@ test('reports are private to their reporter and moderators, and only moderators 
     reporterId: 'alice', targetUid: 'bob', contentType: 'account', contentId: 'bob',
     reason: 'harassment', details: '', status: 'open', createdAt: serverTimestamp(),
   };
-  await assertSucceeds(setDoc(doc(aliceDb, 'reports/account-report'), accountReport));
+  await assertSucceeds(submitReport(aliceDb, 'account-report', accountReport));
   await assertFails(setDoc(doc(aliceDb, 'reports/self-report'), {
     ...accountReport, targetUid: 'alice', contentId: 'alice',
   }));
 
-  await assertSucceeds(setDoc(doc(aliceDb, 'reports/post-report'), {
+  await assertSucceeds(submitReport(aliceDb, 'post-report', {
     ...accountReport, contentType: 'post', contentId: 'post-bob',
   }));
   await assertFails(setDoc(doc(aliceDb, 'reports/forged-post-report'), {
@@ -898,14 +914,14 @@ test('reports are private to their reporter and moderators, and only moderators 
     ...accountReport, contentType: 'post', contentId: 'private-post-bob',
   }));
 
-  await assertSucceeds(setDoc(doc(aliceDb, 'reports/comment-report'), {
+  await assertSucceeds(submitReport(aliceDb, 'comment-report', {
     ...accountReport, contentType: 'comment', contentId: 'comment-bob', parentContentId: 'post-bob',
   }));
   await assertFails(setDoc(doc(aliceDb, 'reports/unbound-comment-report'), {
     ...accountReport, contentType: 'comment', contentId: 'comment-bob',
   }));
 
-  await assertSucceeds(setDoc(doc(aliceDb, 'reports/message-report'), {
+  await assertSucceeds(submitReport(aliceDb, 'message-report', {
     ...accountReport, contentType: 'message', contentId: 'message-bob', conversationId: 'alice_bob',
   }));
   await assertFails(setDoc(doc(aliceDb, 'reports/forged-message-report'), {
@@ -913,7 +929,7 @@ test('reports are private to their reporter and moderators, and only moderators 
     contentId: 'message-bob', conversationId: 'alice_bob',
   }));
 
-  await assertSucceeds(setDoc(doc(aliceDb, 'reports/live-report'), {
+  await assertSucceeds(submitReport(aliceDb, 'live-report', {
     ...accountReport, contentType: 'live_stream', contentId: 'live-bob',
   }));
 
@@ -921,7 +937,7 @@ test('reports are private to their reporter and moderators, and only moderators 
     ...accountReport, contentType: 'live_stream', contentId: 'ended-live-bob',
   }));
 
-  await assertSucceeds(setDoc(doc(aliceDb, 'reports/story-report'), {
+  await assertSucceeds(submitReport(aliceDb, 'story-report', {
     ...accountReport, contentType: 'story', contentId: 'story-bob',
   }));
   await assertFails(setDoc(doc(aliceDb, 'reports/forged-story-report'), {
