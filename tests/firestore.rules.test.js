@@ -890,6 +890,7 @@ test('blocking prevents new likes and comments on the other member posts', async
 
   await assertSucceeds(setDoc(doc(aliceDb, 'posts/post-2/likes/alice'), {
     userId: 'alice',
+    createdAt: serverTimestamp(),
   }));
   await assertSucceeds(setDoc(doc(aliceDb, 'posts/post-2/comments/comment-before-block'), {
     authorId: 'alice',
@@ -902,6 +903,7 @@ test('blocking prevents new likes and comments on the other member posts', async
   await assertFails(getDocs(collection(aliceDb, 'posts/post-2/comments')));
   await assertFails(setDoc(doc(aliceDb, 'posts/post-3/likes/alice'), {
     userId: 'alice',
+    createdAt: serverTimestamp(),
   }));
   await assertFails(setDoc(doc(aliceDb, 'posts/post-2/comments/comment-after-block'), {
     authorId: 'alice',
