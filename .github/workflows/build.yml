@@ -2,8 +2,6 @@ name: FACEBOOM build and Firebase deployment
 
 permissions:
   contents: read
-  checks: write
-  pull-requests: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -67,6 +65,34 @@ jobs:
           VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ github.event_name == 'pull_request' && '136081680775' || '' }}
           VITE_FIREBASE_APP_ID: ${{ github.event_name == 'pull_request' && '1:136081680775:web:476178ab8d6daec8734b22' || '' }}
         run: npm run build
+      - name: Upload production build artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: faceboom-production-build
+          path: dist
+          if-no-files-found: error
+
+
+
+  deploy-firebase:
+    name: Deploy Firebase rules, indexes and Hosting
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: write
+    steps:
+      - name: Check out trusted main source
+        uses: actions/checkout@v5
+
+      - name: Download production build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: faceboom-production-build
+          path: dist
 
       - name: Migrate legacy public profile details before enforcing privacy rules
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -211,15 +237,8 @@ jobs:
           projectId: faceboom-46273
           channelId: live
 
-      - name: Deploy Firebase Hosting preview
-        if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'deploy-preview')
-        uses: FirebaseExtended/action-hosting-deploy@v0
-        with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_FACEBOOM_46273 }}
-          projectId: faceboom-46273
-          channelId: pr-${{ github.event.pull_request.number }}
-          expires: 7d
+
+
 
 
   deploy-livekit-worker:
