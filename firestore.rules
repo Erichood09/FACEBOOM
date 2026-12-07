@@ -753,6 +753,10 @@ service cloud.firestore {
         allow create: if activeMember()
           && likeId == request.auth.uid
           && request.resource.data.userId == request.auth.uid
+          && request.resource.data.keys().hasOnly(['userId', 'reaction', 'createdAt'])
+          && (!('reaction' in request.resource.data)
+            || request.resource.data.reaction in ['👍', '❤️', '🥰', '😂', '😮', '😢', '😡'])
+          && request.resource.data.createdAt == request.time
           && canInteractWithPost(postId);
 
         allow update: if activeMember()
