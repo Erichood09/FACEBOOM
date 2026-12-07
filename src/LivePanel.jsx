@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { collection, addDoc, doc, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, limit, runTransaction } from 'firebase/firestore';
+import { collection, doc, writeBatch, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, limit, runTransaction } from 'firebase/firestore';
 import { Room, RoomEvent } from 'livekit-client';
 import { db } from './firebase';
 
@@ -467,7 +467,9 @@ export default function LivePanel({ user, profile, onBack }) {
     setReportBusy(true);
     setError('');
     try {
-      await addDoc(collection(db, 'reports'), {
+      const reportRef = doc(collection(db, 'reports'));
+      const batch = writeBatch(db);
+      batch.set(reportRef, {
         reporterId: user.uid,
         targetUid: activeStream.hostUid,
         contentType: 'live_stream',
@@ -477,6 +479,11 @@ export default function LivePanel({ user, profile, onBack }) {
         status: 'open',
         createdAt: serverTimestamp()
       });
+      batch.set(doc(db, 'reportRateLimits', user.uid), {
+        lastReportAt: serverTimestamp(),
+        lastReportId: reportRef.id
+      });
+      await batch.commit();
       setReportDetails('');
       setStatus('Thank you. Your report has been sent to the FACEBOOM moderation team.');
     } catch (err) {
