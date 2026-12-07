@@ -36,6 +36,20 @@ service cloud.firestore {
         );
     }
 
+    // Existing requests cannot be accepted after their sender becomes ineligible.
+    function friendRequestSenderEligible(senderUid) {
+      let senderPath = /databases/$(database)/documents/users/$(senderUid);
+      return exists(senderPath)
+        && (
+          get(senderPath).data.accountStatus == 'active'
+          || (
+            get(senderPath).data.accountStatus == 'suspended'
+            && get(senderPath).data.suspensionUntil is timestamp
+            && get(senderPath).data.suspensionUntil <= request.time
+          )
+        );
+    }
+
     // Friend-request audience is enforced at the database boundary.
     // Until mutual-friend lookup is available, Friends of friends fails closed.
     function canReceiveFriendRequest(recipientUid) {
@@ -1194,6 +1208,7 @@ service cloud.firestore {
       allow update: if activeMember()
         && resource.data.toUid == request.auth.uid
         && resource.data.status == 'pending'
+        && friendRequestSenderEligible(resource.data.fromUid)
         && !blockedEither(resource.data.fromUid, resource.data.toUid)
         && request.resource.data.status == 'accepted'
         && request.resource.data.diff(resource.data).affectedKeys()
