@@ -744,7 +744,7 @@ function App() {
     if (input) input.value = '';
   }
 
-  // SEND A PASSWORD RESET LINK
+  // SEND A PASSWORD RESET LINK WITHOUT REVEALING WHETHER AN EMAIL IS REGISTERED
   async function handlePasswordReset() {
     setError('');
     setPasswordResetMessage('');
@@ -756,15 +756,15 @@ function App() {
 
     try {
       await sendPasswordResetEmail(auth, email.trim());
-      setPasswordResetMessage('Password reset link sent. Check your email inbox and spam folder.');
+      setPasswordResetMessage('If a FACEBOOM account exists for that email, a password reset link will be sent. Check your inbox and spam folder.');
     } catch (err) {
       console.error(err);
       if (err.code === 'auth/invalid-email') {
         setError('Please enter a valid email address.');
       } else if (err.code === 'auth/user-not-found') {
-        setError('No FACEBOOM account was found with that email address.');
+        setPasswordResetMessage('If a FACEBOOM account exists for that email, a password reset link will be sent. Check your inbox and spam folder.');
       } else {
-        setError('Could not send the reset email. Please check your connection and try again.');
+        setError('Could not process the reset request. Please check your connection and try again.');
       }
     }
   }
