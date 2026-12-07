@@ -86,6 +86,29 @@ export default {
       const hostUid = streamDocument.fields?.hostUid?.stringValue;
       const lastHeartbeat = streamDocument.fields?.lastHeartbeat?.timestampValue || '';
       const isHost = uid === hostUid;
+
+
+      // A viewer or guest must not receive a room token when either member
+      // has blocked the other. Read both block directions using the caller's
+      // Firebase token; fail closed on unexpected lookup failures.
+      if (!isHost && (mode === 'viewer' || mode === 'guest')) {
+        diagnosticStage = 'check_live_block_relationship';
+        const blockPaths = [
+          `users/${uid}/blocked/${hostUid}`,
+          `users/${uid}/blockedBy/${hostUid}`
+        ];
+        const blockResponses = await Promise.all(blockPaths.map((path) =>
+          fetch(`https://firestore.googleapis.com/v1/projects/${verifiedProjectId}/databases/(default)/documents/${path}`, {
+            headers: { Authorization: `Bearer ${idToken}` }
+          })
+        ));
+        if (blockResponses.some((response) => response.status !== 200 && response.status !== 404)) {
+          return json({ error: 'Unable to verify live broadcast privacy settings.' }, 403, origin);
+        }
+        if (blockResponses.some((response) => response.ok)) {
+          return json({ error: 'You cannot join this broadcast because a block restriction is active.' }, 403, origin);
+        }
+      }
       if (isEndBroadcastAction) {
         if (!isHost) return json({ error: 'Only the host can end this broadcast.' }, 403, origin);
         if (streamStatus !== 'live' || !lastHeartbeat || Date.now() - Date.parse(lastHeartbeat) > 90000) {
