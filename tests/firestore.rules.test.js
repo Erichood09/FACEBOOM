@@ -670,6 +670,44 @@ test('post audience is enforced for direct reads and scoped feed queries', async
   await assertFails(getDoc(doc(bobDb, 'posts/private-post')));
 });
 
+test('post creation accepts supported media and repost fields but rejects injected fields', async () => {
+  await seed('users/alice/settings/privacy', { futurePosts: 'Public' });
+  await seed('posts/source-public-post', { authorId: 'bob', audience: 'Public' });
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+
+  await assertSucceeds(setDoc(doc(aliceDb, 'posts/valid-media-post'), {
+    authorId: 'alice',
+    authorName: 'Alice',
+    authorUsername: 'alice',
+    authorPhotoURL: '',
+    text: 'Photo post',
+    audience: 'Public',
+    createdAt: serverTimestamp(),
+    mediaUrl: 'https://res.cloudinary.com/example/image/upload/photo.jpg',
+    mediaType: 'image',
+    mediaPublicId: 'faceboom/photo',
+  }));
+
+  await assertSucceeds(setDoc(doc(aliceDb, 'posts/valid-repost'), {
+    authorId: 'alice',
+    authorName: 'Alice',
+    authorUsername: 'alice',
+    authorPhotoURL: '',
+    text: 'Sharing this',
+    audience: 'Public',
+    createdAt: serverTimestamp(),
+    sharedPost: { postId: 'source-public-post' },
+  }));
+
+  await assertFails(setDoc(doc(aliceDb, 'posts/injected-post'), {
+    authorId: 'alice',
+    text: 'Injected field',
+    audience: 'Public',
+    createdAt: serverTimestamp(),
+    isPinnedByModerator: true,
+  }));
+});
+
 test('post creation cannot forge a wider audience than the saved privacy setting', async () => {
   await seed('users/alice/settings/privacy', { futurePosts: 'Only me' });
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
