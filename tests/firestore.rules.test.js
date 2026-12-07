@@ -1644,6 +1644,7 @@ test('suspended members cannot create posts or update their profile, while expir
     authorId: 'alice',
     text: 'Access restored after expiry',
     audience: 'Friends',
+    createdAt: serverTimestamp(),
   }));
 });
 
