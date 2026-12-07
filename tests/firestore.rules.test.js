@@ -777,6 +777,36 @@ test('post creation cannot forge a wider audience than the saved privacy setting
   }));
 });
 
+test('inbox summaries cannot attribute the latest message to a non-participant', async () => {
+  await seed('conversations/alice_bob', {
+    participants: ['alice', 'bob'],
+    createdBy: 'alice',
+    lastMessage: 'Hello',
+    lastSenderId: 'alice',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+
+  await assertFails(setDoc(doc(aliceDb, 'users/alice/inbox/alice_bob'), {
+    conversationId: 'alice_bob',
+    participants: ['alice', 'bob'],
+    otherUid: 'bob',
+    lastMessage: 'Forged sender',
+    lastSenderId: 'mallory',
+    updatedAt: serverTimestamp(),
+  }));
+
+  await assertSucceeds(setDoc(doc(aliceDb, 'users/alice/inbox/alice_bob'), {
+    conversationId: 'alice_bob',
+    participants: ['alice', 'bob'],
+    otherUid: 'bob',
+    lastMessage: 'Hello',
+    lastSenderId: 'alice',
+    updatedAt: serverTimestamp(),
+  }));
+});
+
 test('the inbox query works from the owner path and is denied to other members', async () => {
   await seed('conversations/alice_bob', {
     participants: ['alice', 'bob'],
