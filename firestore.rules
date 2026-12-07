@@ -224,7 +224,10 @@ service cloud.firestore {
       match /friends/{friendUid} {
         allow read: if activeMember() && canViewFriendsList(userId);
 
-        allow create, update: if activeMember()
+        // Either participant may create the mirrored records atomically when
+        // a request is accepted. Once created, neither participant may rewrite
+        // the other member's saved friend snapshot.
+        allow create: if activeMember()
           && (request.auth.uid == userId || request.auth.uid == friendUid)
           && request.resource.data.uid == friendUid
           && request.resource.data.keys().hasOnly([
@@ -249,10 +252,11 @@ service cloud.firestore {
           && (!('coverPhotoURL' in request.resource.data)
             || (request.resource.data.coverPhotoURL is string
               && request.resource.data.coverPhotoURL.size() <= 2048))
-          && (!('friendSince' in request.resource.data)
-            || request.resource.data.friendSince == request.time)
+          && request.resource.data.friendSince == request.time
           && acceptedFriendPair(userId, friendUid)
           && !blockedEither(userId, friendUid);
+
+        allow update: if false;
 
         allow delete: if activeMember()
           && (request.auth.uid == userId || request.auth.uid == friendUid);
