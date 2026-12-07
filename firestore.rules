@@ -440,6 +440,7 @@ service cloud.firestore {
 
       allow create: if signedIn()
         && request.resource.data.uid == request.auth.uid
+        && request.resource.data.createdAt == request.time
         && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
         && existsAfter(/databases/$(database)/documents/users/$(request.auth.uid))
         && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.accountStatus == 'active';
@@ -447,6 +448,11 @@ service cloud.firestore {
       allow update: if activeMember()
         && resource.data.uid == request.auth.uid
         && request.resource.data.uid == request.auth.uid
+        && (
+          !('createdAt' in resource.data)
+            ? request.resource.data.createdAt == request.time
+            : request.resource.data.createdAt == resource.data.createdAt
+        )
         && request.resource.data.keys().hasOnly(['uid', 'createdAt']);
 
       allow delete: if activeMember() && resource.data.uid == request.auth.uid;
