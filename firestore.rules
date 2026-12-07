@@ -597,9 +597,10 @@ service cloud.firestore {
           && request.resource.data.createdAt == request.time
           && canReactToParentStory();
 
+        // Owners may always remove their own reaction, even after the story
+        // expires or its author blocks them. Deletion is cleanup only.
         allow delete: if activeMember()
-          && reactionUid == request.auth.uid
-          && canReactToParentStory();
+          && reactionUid == request.auth.uid;
       }
 
       allow update: if false;

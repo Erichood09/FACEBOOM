@@ -220,6 +220,37 @@ test('disabled Story alerts do not block a member reaction', async () => {
   }));
 });
 
+test('members can remove their own story reactions after a block or story expiry', async () => {
+  await seed('stories/blocked-story', {
+    authorId: 'alice',
+    audience: 'Public',
+    expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+  });
+  await seed('stories/expired-story', {
+    authorId: 'alice',
+    audience: 'Public',
+    expiresAt: new Date(Date.now() - 60 * 60 * 1000),
+  });
+  await seed('stories/blocked-story/reactions/bob', {
+    userId: 'bob', emoji: '❤️', createdAt: new Date(),
+  });
+  await seed('stories/expired-story/reactions/bob', {
+    userId: 'bob', emoji: '👍', createdAt: new Date(),
+  });
+  await seed('users/alice/blocked/bob', { uid: 'bob', createdAt: new Date() });
+
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+
+  await assertSucceeds(deleteDoc(doc(bobDb, 'stories/blocked-story/reactions/bob')));
+  await assertSucceeds(deleteDoc(doc(bobDb, 'stories/expired-story/reactions/bob')));
+
+  await seed('stories/blocked-story/reactions/bob', {
+    userId: 'bob', emoji: '❤️', createdAt: new Date(),
+  });
+  await assertFails(deleteDoc(doc(aliceDb, 'stories/blocked-story/reactions/bob')));
+});
+
 test('missing notification preferences retain enabled defaults on existing settings documents', async () => {
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
   await seed('users/bob/settings/privacy', { futurePosts: 'Friends' });
