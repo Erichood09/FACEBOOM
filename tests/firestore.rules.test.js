@@ -395,8 +395,24 @@ test('a member can create only their own profile with their authenticated email'
     username: 'alice',
     country: 'Nigeria',
     bio: '',
+    photoURL: '',
+    photoPublicId: '',
+    coverPhotoURL: '',
+    coverPhotoPublicId: '',
+    invitedBy: '',
     email: 'alice@example.com',
     accountStatus: 'active',
+    createdAt: new Date().toISOString(),
+  }));
+
+  await assertFails(setDoc(doc(aliceDb, 'users/alice'), {
+    fullName: 'Alice',
+    username: 'alice',
+    country: 'Nigeria',
+    bio: '',
+    email: 'alice@example.com',
+    accountStatus: 'active',
+    isAdmin: true,
     createdAt: new Date().toISOString(),
   }));
 
