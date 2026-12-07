@@ -263,7 +263,14 @@ export default function FriendsPanel({ user, profile, onBack }) {
       batch.update(requestRef, { status: 'accepted', respondedAt: serverTimestamp() });
       batch.set(myFriendRef, { ...otherProfile, uid: request.fromUid, friendSince: serverTimestamp() });
       batch.set(theirFriendRef, { ...theirFriendData, uid: user.uid, friendSince: serverTimestamp() });
-      batch.set(doc(db, 'publicProfiles', user.uid), myFriendData, { merge: true });
+      batch.set(doc(db, 'publicProfiles', user.uid), {
+        uid: user.uid,
+        fullName: myFriendData.fullName,
+        username: myFriendData.username,
+        photoURL: myFriendData.photoURL,
+        coverPhotoURL: myFriendData.coverPhotoURL,
+        updatedAt: serverTimestamp()
+      }, { merge: true });
       await batch.commit();
       try {
         await setDoc(doc(collection(db, 'users', request.fromUid, 'notifications')), {
