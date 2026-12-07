@@ -1598,51 +1598,48 @@ test('private moderation case notes are moderator-only and append-only', async (
 test('new conversations obey the recipient message-audience setting', async () => {
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
 
+  async function attemptNewConversation(otherUid, text, conversationId = [ 'alice', otherUid ].sort().join('_')) {
+    const messageId = 'first-message';
+    const batch = writeBatch(aliceDb);
+    batch.set(doc(aliceDb, 'conversations', conversationId), {
+      participants: ['alice', otherUid].sort(),
+      createdBy: 'alice',
+      lastMessage: text,
+      lastSenderId: 'alice',
+      lastMessageId: messageId,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    batch.set(doc(aliceDb, 'conversations', conversationId, 'messages', messageId), {
+      text,
+      senderId: 'alice',
+      senderName: 'Alice',
+      createdAt: serverTimestamp(),
+    });
+    return batch.commit();
+  }
+
   // The recipient can allow anyone to start a conversation.
   await seed('users/bob/settings/privacy', { whoCanMessage: 'Everyone' });
-  await assertSucceeds(setDoc(doc(aliceDb, 'conversations/alice_bob'), {
-    participants: ['alice', 'bob'],
-    createdBy: 'alice',
-    lastMessage: 'Hello Bob',
-    lastSenderId: 'alice',
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  }));
+  await assertSucceeds(attemptNewConversation('bob', 'Hello Bob'));
 
   // A different recipient uses Friends: a stranger is denied.
   await seed('users/mallory/settings/privacy', { whoCanMessage: 'Friends' });
-  await assertFails(setDoc(doc(aliceDb, 'conversations/alice_mallory'), {
-    participants: ['alice', 'mallory'],
-    createdBy: 'alice',
-    lastMessage: 'Hello Mallory',
-    lastSenderId: 'alice',
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  }));
+  await assertFails(attemptNewConversation('mallory', 'Hello Mallory'));
 
   // An accepted friendship on both user paths permits the new conversation.
   await seed('users/mallory/friends/alice', { uid: 'alice' });
   await seed('users/alice/friends/mallory', { uid: 'mallory' });
-  await assertSucceeds(setDoc(doc(aliceDb, 'conversations/alice_mallory'), {
-    participants: ['alice', 'mallory'],
-    createdBy: 'alice',
-    lastMessage: 'Hello Mallory',
-    lastSenderId: 'alice',
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  }));
+  await assertSucceeds(attemptNewConversation('mallory', 'Hello Mallory'));
 
   // Unsupported legacy audiences fail closed, even for an existing friend.
   for (const audience of ['No one', 'Friends of friends']) {
     await seed('users/bob/settings/privacy', { whoCanMessage: audience });
-    await assertFails(setDoc(doc(aliceDb, `conversations/alice_bob-${audience.replaceAll(' ', '-')}`), {
-      participants: ['alice', 'bob'],
-      createdBy: 'alice',
-      lastMessage: 'This should be denied',
-      lastSenderId: 'alice',
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    }));
+    await assertFails(attemptNewConversation(
+      'bob',
+      'This should be denied',
+      `alice_bob-${audience.replaceAll(' ', '-')}`
+    ));
   }
 });
 
@@ -1659,6 +1656,7 @@ test('a first message and both inbox summaries can be created atomically', async
     createdBy: 'alice',
     lastMessage: 'First hello',
     lastSenderId: 'alice',
+    lastMessageId: 'first-message',
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
@@ -1676,6 +1674,7 @@ test('a first message and both inbox summaries can be created atomically', async
       otherUid,
       lastMessage: 'First hello',
       lastSenderId: 'alice',
+      lastMessageId: 'first-message',
       updatedAt: serverTimestamp(),
     });
   }
