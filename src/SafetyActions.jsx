@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  addDoc,
   collection,
   deleteDoc,
   doc,
@@ -27,7 +26,9 @@ export default function SafetyActions({ user, targetUid, targetName, contentType
     setBusy(true);
     setStatus('');
     try {
-      await addDoc(collection(db, 'reports'), {
+      const reportRef = doc(collection(db, 'reports'));
+      const batch = writeBatch(db);
+      batch.set(reportRef, {
         reporterId: user.uid,
         targetUid: targetUid || '',
         contentType: contentType || 'account',
@@ -39,6 +40,11 @@ export default function SafetyActions({ user, targetUid, targetName, contentType
         status: 'open',
         createdAt: serverTimestamp()
       });
+      batch.set(doc(db, 'reportRateLimits', user.uid), {
+        lastReportAt: serverTimestamp(),
+        lastReportId: reportRef.id
+      });
+      await batch.commit();
       setDetails('');
       setReportOpen(false);
       setStatus('Report submitted. Thank you for helping keep FACEBOOM safe.');
