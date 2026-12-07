@@ -338,8 +338,9 @@ test('post reactions reject unexpected fields but preserve the legacy like shape
     createdAt: serverTimestamp(),
   }));
 
-  await assertFails(setDoc(doc(bobDb, 'posts/reaction-field-post/likes/bad-reaction'), {
-    userId: 'bad-reaction',
+  await seed('posts/invalid-reaction-post', { authorId: 'alice', audience: 'Public' });
+  await assertFails(setDoc(doc(bobDb, 'posts/invalid-reaction-post/likes/bob'), {
+    userId: 'bob',
     reaction: '🔥',
     createdAt: serverTimestamp(),
   }));
