@@ -273,6 +273,9 @@ service cloud.firestore {
           && userId in request.resource.data.participants
           && request.resource.data.participants is list
           && request.resource.data.participants.size() == 2
+          && request.resource.data.participants[0] != request.resource.data.participants[1]
+          && request.resource.data.lastSenderId is string
+          && request.resource.data.lastSenderId in request.resource.data.participants
           && request.resource.data.otherUid
             == (request.resource.data.participants[0] == userId
               ? request.resource.data.participants[1]
@@ -285,8 +288,8 @@ service cloud.firestore {
           )
           && request.resource.data.conversationId == conversationId
           && request.resource.data.lastMessage is string
+          && request.resource.data.lastMessage.size() > 0
           && request.resource.data.lastMessage.size() <= 4000
-          && request.resource.data.lastSenderId is string
           && request.resource.data.updatedAt == request.time
           && request.resource.data.keys().hasOnly([
             'conversationId', 'participants', 'otherUid',
