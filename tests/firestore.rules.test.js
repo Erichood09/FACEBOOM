@@ -65,6 +65,26 @@ async function submitReport(db, reportId, data) {
   return batch.commit();
 }
 
+test('friend requests require an existing active recipient account', async () => {
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+
+  await assertFails(setDoc(doc(aliceDb, 'friendRequests/alice_missing'), {
+    fromUid: 'alice', toUid: 'missing', status: 'pending', createdAt: serverTimestamp(),
+  }));
+
+  await seed('users/suspended', {
+    accountStatus: 'suspended',
+    suspensionUntil: new Date(Date.now() + 60 * 60 * 1000),
+  });
+  await assertFails(setDoc(doc(aliceDb, 'friendRequests/alice_suspended'), {
+    fromUid: 'alice', toUid: 'suspended', status: 'pending', createdAt: serverTimestamp(),
+  }));
+
+  await assertSucceeds(setDoc(doc(aliceDb, 'friendRequests/alice_bob'), {
+    fromUid: 'alice', toUid: 'bob', status: 'pending', createdAt: serverTimestamp(),
+  }));
+});
+
 test('friend-request notifications can only be created atomically for a real request and are private to the recipient', async () => {
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
   const bobDb = testEnv.authenticatedContext('bob').firestore();
