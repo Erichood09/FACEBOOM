@@ -1919,6 +1919,33 @@ test('story audience is enforced for direct reads and scoped queries', async () 
   await assertFails(getDoc(doc(bobDb, 'stories/private-story')));
 });
 
+test('story creation rejects oversized media and profile image URLs', async () => {
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  await seed('users/alice/settings/privacy', { storyAudience: 'Public' });
+  const base = {
+    authorId: 'alice',
+    authorName: 'Alice',
+    authorUsername: 'alice',
+    authorPhotoURL: '',
+    mediaUrl: 'https://res.cloudinary.com/example/image/upload/story.jpg',
+    mediaType: 'image',
+    caption: '',
+    audience: 'Public',
+    createdAt: serverTimestamp(),
+    expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+  };
+
+  await assertFails(setDoc(doc(aliceDb, 'stories/oversized-media-url'), {
+    ...base,
+    mediaUrl: 'https://example.com/' + 'x'.repeat(2050),
+  }));
+  await assertFails(setDoc(doc(aliceDb, 'stories/oversized-author-photo'), {
+    ...base,
+    authorPhotoURL: 'x'.repeat(2049),
+  }));
+  await assertSucceeds(setDoc(doc(aliceDb, 'stories/valid-url-lengths'), base));
+});
+
 test('story creation cannot override the saved story audience', async () => {
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
   await seed('users/alice/settings/privacy', { storyAudience: 'Only me' });
