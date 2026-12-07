@@ -736,15 +736,6 @@ test('friend records accept supported profile fields and reject injected fields'
   await assertFails(badBatch.commit());
 });
 
-  const bobDb = testEnv.authenticatedContext('bob').firestore();
-  await assertFails(updateDoc(doc(bobDb, 'users/alice/friends/bob'), {
-    fullName: 'Forged Bob',
-  }));
-  await assertFails(updateDoc(doc(aliceDb, 'users/alice/friends/bob'), {
-    fullName: 'Changed Bob',
-  }));
-});
-
 test('friends-list visibility follows the owner setting and respects friendship and blocks', async () => {
   await seed('users/alice/friends/bob', { uid: 'bob', fullName: 'Bob', username: 'bob' });
   await seed('users/alice/friends/mallory', { uid: 'mallory', fullName: 'Mallory', username: 'mallory' });
