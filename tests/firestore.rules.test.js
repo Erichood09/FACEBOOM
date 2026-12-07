@@ -879,6 +879,14 @@ test('block mirrors are visible only to the blocked member and cannot be forged'
     createdAt: serverTimestamp(),
   }));
 
+  const removeOnlyPrimary = writeBatch(aliceDb);
+  removeOnlyPrimary.delete(doc(aliceDb, 'users/alice/blocked/bob'));
+  await assertFails(removeOnlyPrimary.commit());
+
+  const removeOnlyMirror = writeBatch(aliceDb);
+  removeOnlyMirror.delete(doc(aliceDb, 'users/bob/blockedBy/alice'));
+  await assertFails(removeOnlyMirror.commit());
+
   const unblock = writeBatch(aliceDb);
   unblock.delete(doc(aliceDb, 'users/alice/blocked/bob'));
   unblock.delete(doc(aliceDb, 'users/bob/blockedBy/alice'));
