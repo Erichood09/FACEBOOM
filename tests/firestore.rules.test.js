@@ -419,6 +419,12 @@ test('comment creation permits supported display and reply fields but rejects in
     parentCommentId: 'parent-comment',
   }));
 
+  await assertFails(setDoc(doc(aliceDb, 'posts/public-post/comments/backdated-comment'), {
+    authorId: 'alice',
+    text: 'Backdated comment',
+    createdAt: new Date(Date.now() - 60_000),
+  }));
+
   await assertFails(setDoc(doc(aliceDb, 'posts/public-post/comments/injected-comment'), {
     authorId: 'alice',
     authorName: 'Alice',
@@ -944,7 +950,7 @@ test('blocking prevents new likes and comments on the other member posts', async
   await assertSucceeds(setDoc(doc(aliceDb, 'posts/post-2/comments/comment-before-block'), {
     authorId: 'alice',
     text: 'A valid comment',
-    createdAt: new Date(),
+    createdAt: serverTimestamp(),
   }));
 
   await seed('users/bob/blocked/alice', { uid: 'alice' });
@@ -957,7 +963,7 @@ test('blocking prevents new likes and comments on the other member posts', async
   await assertFails(setDoc(doc(aliceDb, 'posts/post-2/comments/comment-after-block'), {
     authorId: 'alice',
     text: 'This should be denied',
-    createdAt: new Date(),
+    createdAt: serverTimestamp(),
   }));
 });
 
