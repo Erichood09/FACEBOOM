@@ -988,6 +988,7 @@ test('blocking prevents new friend requests and new messages', async () => {
     fromUid: 'alice',
     toUid: 'bob',
     status: 'pending',
+    createdAt: serverTimestamp(),
   }));
 
   await assertSucceeds(setDoc(doc(aliceDb, 'conversations/alice_bob/messages/message-before-block'), {
@@ -1003,6 +1004,7 @@ test('blocking prevents new friend requests and new messages', async () => {
     fromUid: 'alice',
     toUid: 'bob',
     status: 'pending',
+    createdAt: serverTimestamp(),
   }));
   await assertFails(setDoc(doc(aliceDb, 'conversations/alice_bob/messages/message-after-block'), {
     text: 'This should be denied',
@@ -1027,16 +1029,19 @@ test('friend requests reject unexpected fields and invalid profile metadata', as
   await assertFails(setDoc(doc(aliceDb, 'friendRequests/alice_mallory'), {
     fromUid: 'alice', toUid: 'mallory', status: 'pending',
     admin: true,
+    createdAt: serverTimestamp(),
   }));
 
   await assertFails(setDoc(doc(aliceDb, 'friendRequests/alice_mod'), {
     fromUid: 'alice', toUid: 'mod', status: 'pending',
     fromName: 'A'.repeat(121),
+    createdAt: serverTimestamp(),
   }));
 
   await assertFails(setDoc(doc(aliceDb, 'friendRequests/alice_charlie'), {
     fromUid: 'alice', toUid: 'charlie', status: 'pending',
     fromPhotoURL: { url: 'https://example.com/photo.jpg' },
+    createdAt: serverTimestamp(),
   }));
 });
 
@@ -1046,26 +1051,26 @@ test('friend-request audience settings are enforced for incoming requests', asyn
 
   // Existing accounts without a saved preference retain the Everyone default.
   await assertSucceeds(setDoc(doc(aliceDb, 'friendRequests/alice_bob'), {
-    fromUid: 'alice', toUid: 'bob', status: 'pending',
+    fromUid: 'alice', toUid: 'bob', status: 'pending', createdAt: serverTimestamp(),
   }));
 
   // Everyone explicitly permits a request.
   await seed('users/mod/settings/privacy', { whoCanSendRequests: 'Everyone' });
   await assertSucceeds(setDoc(doc(aliceDb, 'friendRequests/alice_mod'), {
-    fromUid: 'alice', toUid: 'mod', status: 'pending',
+    fromUid: 'alice', toUid: 'mod', status: 'pending', createdAt: serverTimestamp(),
   }));
 
   // No one blocks new requests at the database boundary.
   await seed('users/mallory/settings/privacy', { whoCanSendRequests: 'No one' });
   await assertFails(setDoc(doc(aliceDb, 'friendRequests/alice_mallory'), {
-    fromUid: 'alice', toUid: 'mallory', status: 'pending',
+    fromUid: 'alice', toUid: 'mallory', status: 'pending', createdAt: serverTimestamp(),
   }));
 
   // Friends of friends is deliberately fail-closed until mutual-friend
   // matching can be performed by a trusted backend.
   await seed('users/charlie/settings/privacy', { whoCanSendRequests: 'Friends of friends' });
   await assertFails(setDoc(doc(aliceDb, 'friendRequests/alice_charlie'), {
-    fromUid: 'alice', toUid: 'charlie', status: 'pending',
+    fromUid: 'alice', toUid: 'charlie', status: 'pending', createdAt: serverTimestamp(),
   }));
 });
 
