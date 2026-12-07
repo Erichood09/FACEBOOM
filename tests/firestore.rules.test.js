@@ -207,6 +207,42 @@ test('blocked members cannot create new notifications in either direction', asyn
   }));
 });
 
+test('conversation previews must reference the real latest message', async () => {
+  await seed('conversations/alice_bob', {
+    participants: ['alice', 'bob'],
+    createdBy: 'alice',
+    lastMessage: 'Hello',
+    lastSenderId: 'alice',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const conversationRef = doc(aliceDb, 'conversations/alice_bob');
+
+  await assertFails(updateDoc(conversationRef, {
+    lastMessage: 'Forged preview',
+    lastSenderId: 'alice',
+    lastMessageId: 'missing-message',
+    updatedAt: serverTimestamp(),
+  }));
+
+  const batch = writeBatch(aliceDb);
+  batch.update(conversationRef, {
+    lastMessage: 'Actual new message',
+    lastSenderId: 'alice',
+    lastMessageId: 'actual-message',
+    updatedAt: serverTimestamp(),
+  });
+  batch.set(doc(aliceDb, 'conversations/alice_bob/messages/actual-message'), {
+    text: 'Actual new message',
+    senderId: 'alice',
+    senderName: 'Alice',
+    createdAt: serverTimestamp(),
+    readAt: null,
+  });
+  await assertSucceeds(batch.commit());
+});
+
 test('disabled message notifications do not block message delivery', async () => {
   await seed('users/bob/settings/privacy', {
     whoCanMessage: 'Everyone',
@@ -220,6 +256,7 @@ test('disabled message notifications do not block message delivery', async () =>
     createdBy: 'alice',
     lastMessage: 'Hello Bob',
     lastSenderId: 'alice',
+    lastMessageId: 'first-message',
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
