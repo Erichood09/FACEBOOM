@@ -73,6 +73,12 @@ test('friend requests must use the canonical sender_recipient document ID', asyn
   await assertFails(setDoc(doc(aliceDb, 'friendRequests/alice_bob_duplicate'), {
     fromUid: 'alice', toUid: 'bob', status: 'pending', createdAt: serverTimestamp(),
   }));
+  await assertFails(setDoc(doc(aliceDb, 'friendRequests/alice_bob_backdated'), {
+    fromUid: 'alice',
+    toUid: 'bob',
+    status: 'pending',
+    createdAt: new Date(Date.now() - 60_000),
+  }));
 });
 
 test('friend request acceptance requires a server-generated response timestamp', async () => {
