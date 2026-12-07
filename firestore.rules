@@ -39,10 +39,22 @@ service cloud.firestore {
     // Friend-request audience is enforced at the database boundary.
     // Until mutual-friend lookup is available, Friends of friends fails closed.
     function canReceiveFriendRequest(recipientUid) {
+      let recipientPath = /databases/$(database)/documents/users/$(recipientUid);
       let settingsPath = /databases/$(database)/documents/users/$(recipientUid)/settings/privacy;
-      return !exists(settingsPath)
-        || !('whoCanSendRequests' in get(settingsPath).data)
-        || get(settingsPath).data.whoCanSendRequests == 'Everyone';
+      return exists(recipientPath)
+        && (
+          get(recipientPath).data.accountStatus == 'active'
+          || (
+            get(recipientPath).data.accountStatus == 'suspended'
+            && get(recipientPath).data.suspensionUntil is timestamp
+            && get(recipientPath).data.suspensionUntil <= request.time
+          )
+        )
+        && (
+          !exists(settingsPath)
+          || !('whoCanSendRequests' in get(settingsPath).data)
+          || get(settingsPath).data.whoCanSendRequests == 'Everyone'
+        );
     }
 
     // Notification preferences are private to each recipient. Missing settings
