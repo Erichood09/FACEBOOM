@@ -1103,7 +1103,8 @@ service cloud.firestore {
         && (
           resource.data.fromUid == request.auth.uid ||
           resource.data.toUid == request.auth.uid
-        );
+        )
+        && !blockedEither(resource.data.fromUid, resource.data.toUid);
 
       allow create: if activeMember()
         && request.resource.data.fromUid == request.auth.uid
