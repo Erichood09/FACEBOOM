@@ -25,6 +25,8 @@ import {
   signInWithPopup,
   linkWithPopup,
   sendPasswordResetEmail,
+  sendEmailVerification,
+  reload,
   onAuthStateChanged,
   getIdTokenResult,
   signOut
@@ -92,6 +94,8 @@ function App() {
 
   const [error, setError] = useState('');
   const [passwordResetMessage, setPasswordResetMessage] = useState('');
+  const [emailVerificationMessage, setEmailVerificationMessage] = useState('');
+  const [emailVerificationBusy, setEmailVerificationBusy] = useState(false);
   const [facebookLoading, setFacebookLoading] = useState(false);
   const [facebookLinking, setFacebookLinking] = useState(false);
   const [facebookLinkMessage, setFacebookLinkMessage] = useState('');
@@ -908,6 +912,15 @@ function App() {
           });
         });
 
+        // Encourage verification for new email/password accounts without
+        // blocking registration or existing members during this staged rollout.
+        try {
+          await sendEmailVerification(result.user);
+          setEmailVerificationMessage('A verification link has been sent to your email address. You can use FACEBOOM while you verify it.');
+        } catch (verificationError) {
+          console.warn('Could not send signup verification email:', verificationError);
+          setEmailVerificationMessage('Your account was created, but we could not send the verification email. Use the resend option in your account.');
+        }
       } else {
         await signInWithEmailAndPassword(
           auth,
@@ -971,6 +984,27 @@ function App() {
       setAppealMessage('Unable to submit your appeal. Please try again.');
     } finally {
       setAppealBusy(false);
+    }
+  }
+
+  async function resendVerificationEmail() {
+    if (!user || emailVerificationBusy) return;
+    setEmailVerificationBusy(true);
+    setEmailVerificationMessage('');
+    try {
+      await reload(user);
+      if (auth.currentUser?.emailVerified) {
+        setUser(auth.currentUser);
+        setEmailVerificationMessage('Your email address is verified. Thank you.');
+        return;
+      }
+      await sendEmailVerification(auth.currentUser || user);
+      setEmailVerificationMessage('A new verification link has been sent. Check your inbox and spam folder.');
+    } catch (verificationError) {
+      console.error('Email verification resend failed:', verificationError);
+      setEmailVerificationMessage('We could not send the verification email right now. Please try again later.');
+    } finally {
+      setEmailVerificationBusy(false);
     }
   }
 
@@ -2028,6 +2062,17 @@ function App() {
           </button>
         </nav>
       </header>
+
+      {user.email && !user.emailVerified && user.providerData?.some((provider) => provider.providerId === 'password') && (
+        <section role="status" aria-label="Email verification" style={{ ...cardStyle, margin: '12px 16px', borderLeft: '4px solid #1877f2' }}>
+          <strong>Verify your email address</strong>
+          <p style={{ margin: '6px 0' }}>Please verify {user.email} to help protect your account. You can continue using FACEBOOM while verification remains optional during this rollout.</p>
+          <button type="button" style={primaryButtonStyle} onClick={resendVerificationEmail} disabled={emailVerificationBusy}>
+            {emailVerificationBusy ? 'Sending...' : 'Resend verification email'}
+          </button>
+          {emailVerificationMessage && <p>{emailVerificationMessage}</p>}
+        </section>
+      )}
 
       <main className="fb-main-content" style={mainStyle}>
         {showGuidelines ? (
