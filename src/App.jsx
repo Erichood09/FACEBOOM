@@ -19,6 +19,7 @@ import { mergeProfileMedia } from './profileMedia';
 
 import {
   createUserWithEmailAndPassword,
+  deleteUser,
   signInWithEmailAndPassword,
   FacebookAuthProvider,
   signInWithPopup,
@@ -835,6 +836,7 @@ function App() {
   async function handleAuth(event) {
     event.preventDefault();
     setError('');
+    let newlyCreatedUser = null;
 
     try {
       if (!email.trim() || !password) {
@@ -871,6 +873,7 @@ function App() {
           email.trim(),
           password
         );
+        newlyCreatedUser = result.user;
 
         const newProfile = {
           fullName: fullName.trim(),
@@ -916,7 +919,24 @@ function App() {
     } catch (err) {
       console.error(err);
 
-      if (err.code === 'auth/email-already-in-use') {
+      let registrationCleanupFailed = false;
+      if (newlyCreatedUser) {
+        try {
+          // Firestore transactions are atomic. Check whether the profile commit
+          // succeeded before deleting the newly-created Firebase Auth account.
+          const profileSnapshot = await getDoc(doc(db, 'users', newlyCreatedUser.uid));
+          if (!profileSnapshot.exists()) {
+            await deleteUser(newlyCreatedUser);
+          }
+        } catch (cleanupError) {
+          registrationCleanupFailed = true;
+          console.error('Registration recovery failed:', cleanupError);
+        }
+      }
+
+      if (registrationCleanupFailed) {
+        setError('Your account setup could not be confirmed. Please contact faceboom.support@gmail.com before trying to register again.');
+      } else if (err.code === 'auth/email-already-in-use') {
         setError('This email is already registered. Please log in.');
       } else if (err.code === 'auth/invalid-credential') {
         setError('Incorrect email or password.');
