@@ -117,7 +117,6 @@ test('blocked members cannot create new notifications in either direction', asyn
     createdAt: serverTimestamp(), readAt: null,
   }));
 
-  await seed('users/alice/blocked', {});
   await seed('users/bob/blocked/alice', { uid: 'alice', createdAt: new Date() });
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
   await seed('friendRequests/alice_bob', {
