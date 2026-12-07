@@ -65,6 +65,16 @@ async function submitReport(db, reportId, data) {
   return batch.commit();
 }
 
+test('friend requests must use the canonical sender_recipient document ID', async () => {
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  await assertSucceeds(setDoc(doc(aliceDb, 'friendRequests/alice_bob'), {
+    fromUid: 'alice', toUid: 'bob', status: 'pending', createdAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(aliceDb, 'friendRequests/alice_bob_duplicate'), {
+    fromUid: 'alice', toUid: 'bob', status: 'pending', createdAt: serverTimestamp(),
+  }));
+});
+
 test('friend-request notifications can only be created atomically for a real request and are private to the recipient', async () => {
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
   const bobDb = testEnv.authenticatedContext('bob').firestore();
