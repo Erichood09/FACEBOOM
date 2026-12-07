@@ -75,6 +75,23 @@ test('friend requests must use the canonical sender_recipient document ID', asyn
   }));
 });
 
+test('friend request acceptance requires a server-generated response timestamp', async () => {
+  await seed('friendRequests/alice_bob', {
+    fromUid: 'alice', toUid: 'bob', status: 'pending',
+  });
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+
+  await assertFails(updateDoc(doc(bobDb, 'friendRequests/alice_bob'), {
+    status: 'accepted',
+    respondedAt: new Date(Date.now() - 60_000),
+  }));
+
+  await assertSucceeds(updateDoc(doc(bobDb, 'friendRequests/alice_bob'), {
+    status: 'accepted',
+    respondedAt: serverTimestamp(),
+  }));
+});
+
 test('pending friend requests cannot be accepted from suspended or banned senders', async () => {
   const bobDb = testEnv.authenticatedContext('bob').firestore();
 
