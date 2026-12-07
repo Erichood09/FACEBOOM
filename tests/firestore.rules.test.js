@@ -889,6 +889,15 @@ test('a persisted block allows later cleanup of both inbox summaries', async () 
 
 test('block mirrors are visible only to the blocked member and cannot be forged', async () => {
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
+
+  // A primary block record cannot be created without its matching mirror.
+  const primaryOnly = writeBatch(aliceDb);
+  primaryOnly.set(doc(aliceDb, 'users/alice/blocked/bob'), {
+    uid: 'bob',
+    createdAt: serverTimestamp(),
+  });
+  await assertFails(primaryOnly.commit());
+
   const batch = writeBatch(aliceDb);
   batch.set(doc(aliceDb, 'users/alice/blocked/bob'), {
     uid: 'bob',
