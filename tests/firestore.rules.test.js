@@ -714,6 +714,14 @@ test('friend records accept supported profile fields and reject injected fields'
   });
   await assertSucceeds(batch.commit());
 
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  await assertFails(updateDoc(doc(bobDb, 'users/alice/friends/bob'), {
+    fullName: 'Forged Bob',
+  }));
+  await assertFails(updateDoc(doc(aliceDb, 'users/alice/friends/bob'), {
+    fullName: 'Changed Bob',
+  }));
+
   await seed('friendRequests/mallory_alice', {
     fromUid: 'mallory', toUid: 'alice', status: 'pending',
   });
