@@ -680,7 +680,31 @@ service cloud.firestore {
           || validPublicRepost(request.resource.data)
         )
         && request.resource.data.text is string
-        && request.resource.data.text.size() <= 5000;
+        && request.resource.data.text.size() <= 5000
+        && request.resource.data.keys().hasOnly([
+          'authorId', 'authorName', 'authorUsername', 'authorPhotoURL',
+          'text', 'audience', 'createdAt',
+          'mediaUrl', 'mediaType', 'mediaPublicId', 'sharedPost'
+        ])
+        && (!('authorName' in request.resource.data)
+          || (request.resource.data.authorName is string
+            && request.resource.data.authorName.size() <= 120))
+        && (!('authorUsername' in request.resource.data)
+          || (request.resource.data.authorUsername is string
+            && request.resource.data.authorUsername.size() <= 40))
+        && (!('authorPhotoURL' in request.resource.data)
+          || (request.resource.data.authorPhotoURL is string
+            && request.resource.data.authorPhotoURL.size() <= 2048))
+        && (!('mediaUrl' in request.resource.data)
+          || (request.resource.data.mediaUrl is string
+            && request.resource.data.mediaUrl.size() <= 2048))
+        && (!('mediaType' in request.resource.data)
+          || request.resource.data.mediaType in ['image', 'video'])
+        && (!('mediaPublicId' in request.resource.data)
+          || (request.resource.data.mediaPublicId is string
+            && request.resource.data.mediaPublicId.size() <= 255))
+        && (!('createdAt' in request.resource.data)
+          || request.resource.data.createdAt == request.time);
 
       // Authors may edit only the text and edit timestamp of their own posts.
       // Audience, author identity, media and creation metadata remain immutable.
