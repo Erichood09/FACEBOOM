@@ -227,6 +227,30 @@ service cloud.firestore {
         allow create, update: if activeMember()
           && (request.auth.uid == userId || request.auth.uid == friendUid)
           && request.resource.data.uid == friendUid
+          && request.resource.data.keys().hasOnly([
+            'uid', 'fullName', 'username', 'country', 'bio',
+            'photoURL', 'coverPhotoURL', 'friendSince'
+          ])
+          && (!('fullName' in request.resource.data)
+            || (request.resource.data.fullName is string
+              && request.resource.data.fullName.size() <= 120))
+          && (!('username' in request.resource.data)
+            || (request.resource.data.username is string
+              && request.resource.data.username.size() <= 40))
+          && (!('country' in request.resource.data)
+            || (request.resource.data.country is string
+              && request.resource.data.country.size() <= 100))
+          && (!('bio' in request.resource.data)
+            || (request.resource.data.bio is string
+              && request.resource.data.bio.size() <= 500))
+          && (!('photoURL' in request.resource.data)
+            || (request.resource.data.photoURL is string
+              && request.resource.data.photoURL.size() <= 2048))
+          && (!('coverPhotoURL' in request.resource.data)
+            || (request.resource.data.coverPhotoURL is string
+              && request.resource.data.coverPhotoURL.size() <= 2048))
+          && (!('friendSince' in request.resource.data)
+            || request.resource.data.friendSince == request.time)
           && acceptedFriendPair(userId, friendUid)
           && !blockedEither(userId, friendUid);
 
