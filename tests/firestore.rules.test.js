@@ -845,6 +845,10 @@ test('a block batch can remove both inbox summaries atomically', async () => {
     uid: 'bob',
     createdAt: serverTimestamp(),
   });
+  batch.set(doc(aliceDb, 'users/bob/blockedBy/alice'), {
+    uid: 'alice',
+    createdAt: serverTimestamp(),
+  });
   batch.delete(doc(aliceDb, 'users/alice/inbox/alice_bob'));
   batch.delete(doc(aliceDb, 'users/bob/inbox/alice_bob'));
 
@@ -874,10 +878,16 @@ test('a persisted block allows later cleanup of both inbox summaries', async () 
   await seed('users/bob/inbox/alice_bob', { ...summary, otherUid: 'alice' });
 
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
-  await assertSucceeds(setDoc(doc(aliceDb, 'users/alice/blocked/bob'), {
+  const block = writeBatch(aliceDb);
+  block.set(doc(aliceDb, 'users/alice/blocked/bob'), {
     uid: 'bob',
     createdAt: serverTimestamp(),
-  }));
+  });
+  block.set(doc(aliceDb, 'users/bob/blockedBy/alice'), {
+    uid: 'alice',
+    createdAt: serverTimestamp(),
+  });
+  await assertSucceeds(block.commit());
 
   const cleanup = writeBatch(aliceDb);
   cleanup.delete(doc(aliceDb, 'users/alice/inbox/alice_bob'));
