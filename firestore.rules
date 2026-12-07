@@ -1281,6 +1281,7 @@ service cloud.firestore {
         && friendRequestSenderEligible(resource.data.fromUid)
         && !blockedEither(resource.data.fromUid, resource.data.toUid)
         && request.resource.data.status == 'accepted'
+        && request.resource.data.respondedAt == request.time
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['status', 'respondedAt']);
 
