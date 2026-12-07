@@ -744,8 +744,7 @@ service cloud.firestore {
         && (!('mediaPublicId' in request.resource.data)
           || (request.resource.data.mediaPublicId is string
             && request.resource.data.mediaPublicId.size() <= 255))
-        && (!('createdAt' in request.resource.data)
-          || request.resource.data.createdAt == request.time);
+        && request.resource.data.createdAt == request.time;
 
       // Authors may edit only the text and edit timestamp of their own posts.
       // Audience, author identity, media and creation metadata remain immutable.

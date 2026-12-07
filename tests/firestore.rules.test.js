@@ -863,6 +863,13 @@ test('post creation accepts supported media and repost fields but rejects inject
     sharedPost: { postId: 'source-public-post' },
   }));
 
+  await assertFails(setDoc(doc(aliceDb, 'posts/backdated-post'), {
+    authorId: 'alice',
+    text: 'Backdated post',
+    audience: 'Public',
+    createdAt: new Date(Date.now() - 60_000),
+  }));
+
   await assertFails(setDoc(doc(aliceDb, 'posts/injected-post'), {
     authorId: 'alice',
     text: 'Injected field',
@@ -1625,6 +1632,7 @@ test('suspended members cannot create posts or update their profile, while expir
   await assertFails(setDoc(doc(aliceDb, 'posts/suspended-post'), {
     authorId: 'alice',
     text: 'Should be blocked',
+    createdAt: serverTimestamp(),
   }));
   await assertFails(updateDoc(doc(aliceDb, 'users/alice'), { bio: 'Still blocked' }));
 
@@ -1636,6 +1644,7 @@ test('suspended members cannot create posts or update their profile, while expir
     authorId: 'alice',
     text: 'Access restored after expiry',
     audience: 'Friends',
+    createdAt: serverTimestamp(),
   }));
 });
 
