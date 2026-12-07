@@ -600,6 +600,30 @@ test('username claim creation requires an active matching account', async () => 
   }));
 });
 
+test('public profile directory writes contain only searchable public fields', async () => {
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+
+  await assertSucceeds(setDoc(doc(aliceDb, 'publicProfiles/alice'), {
+    uid: 'alice',
+    fullName: 'Alice',
+    username: 'alice',
+    photoURL: '',
+    coverPhotoURL: '',
+    updatedAt: serverTimestamp(),
+  }));
+
+  await assertFails(setDoc(doc(aliceDb, 'publicProfiles/alice-with-private-fields'), {
+    uid: 'alice-with-private-fields',
+    fullName: 'Alice',
+    username: 'alice',
+    photoURL: '',
+    coverPhotoURL: '',
+    country: 'Nigeria',
+    bio: 'This belongs in the private profile-details document',
+    updatedAt: serverTimestamp(),
+  }));
+});
+
 test('a member can read a public profile unless either member has blocked the other', async () => {
   await seed('publicProfiles/bob', { uid: 'bob', fullName: 'Bob' });
 

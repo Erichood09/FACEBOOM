@@ -907,7 +907,10 @@ function App() {
           });
           transaction.set(doc(db, 'publicProfiles', result.user.uid), {
             uid: result.user.uid,
-            ...newProfile,
+            fullName: newProfile.fullName,
+            username: newProfile.username,
+            photoURL: newProfile.photoURL,
+            coverPhotoURL: newProfile.coverPhotoURL,
             updatedAt: serverTimestamp()
           });
         });
