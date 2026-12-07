@@ -322,6 +322,29 @@ test('missing notification preferences retain enabled defaults on existing setti
   await assertSucceeds(batch.commit());
 });
 
+test('post reactions reject unexpected fields but preserve the legacy like shape', async () => {
+  await seed('posts/reaction-field-post', { authorId: 'alice', audience: 'Public' });
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+
+  await assertSucceeds(setDoc(doc(bobDb, 'posts/reaction-field-post/likes/bob'), {
+    userId: 'bob',
+    createdAt: serverTimestamp(),
+  }));
+
+  await assertFails(setDoc(doc(bobDb, 'posts/reaction-field-post/likes/mallory'), {
+    userId: 'mallory',
+    reaction: '👍',
+    isModerator: true,
+    createdAt: serverTimestamp(),
+  }));
+
+  await assertFails(setDoc(doc(bobDb, 'posts/reaction-field-post/likes/bad-reaction'), {
+    userId: 'bad-reaction',
+    reaction: '🔥',
+    createdAt: serverTimestamp(),
+  }));
+});
+
 test('post like and comment notifications must be committed atomically with the matching activity', async () => {
   await seed('posts/like-post', { authorId: 'alice', audience: 'Public' });
   await seed('posts/comment-post', { authorId: 'alice', audience: 'Public' });
