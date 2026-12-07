@@ -755,6 +755,16 @@ service cloud.firestore {
           && request.resource.data.text.size() > 0
           && request.resource.data.text.matches('.*\\S.*')
           && request.resource.data.text.size() <= 2000
+          && request.resource.data.keys().hasOnly([
+            'authorId', 'authorName', 'authorUsername',
+            'text', 'createdAt', 'parentCommentId'
+          ])
+          && (!('authorName' in request.resource.data)
+            || (request.resource.data.authorName is string
+              && request.resource.data.authorName.size() <= 120))
+          && (!('authorUsername' in request.resource.data)
+            || (request.resource.data.authorUsername is string
+              && request.resource.data.authorUsername.size() <= 40))
           && (
             !('parentCommentId' in request.resource.data)
             || (
