@@ -105,6 +105,30 @@ test('friend-request notifications can only be created atomically for a real req
   }));
 });
 
+test('blocked members cannot create new notifications in either direction', async () => {
+  await seed('users/alice/blocked/bob', { uid: 'bob', createdAt: new Date() });
+  await seed('friendRequests/bob_alice', {
+    fromUid: 'bob', toUid: 'alice', status: 'pending', createdAt: new Date(),
+  });
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  await assertFails(setDoc(doc(bobDb, 'users/alice/notifications/blocked-request'), {
+    type: 'friend_request', actorUid: 'bob', recipientUid: 'alice',
+    requestId: 'bob_alice', actorName: 'Bob', actorUsername: 'bob',
+    createdAt: serverTimestamp(), readAt: null,
+  }));
+
+  await seed('users/bob/blocked/alice', { uid: 'alice', createdAt: new Date() });
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  await seed('friendRequests/alice_bob', {
+    fromUid: 'alice', toUid: 'bob', status: 'pending', createdAt: new Date(),
+  });
+  await assertFails(setDoc(doc(aliceDb, 'users/bob/notifications/blocked-request'), {
+    type: 'friend_request', actorUid: 'alice', recipientUid: 'bob',
+    requestId: 'alice_bob', actorName: 'Alice', actorUsername: 'alice',
+    createdAt: serverTimestamp(), readAt: null,
+  }));
+});
+
 test('disabled message notifications do not block message delivery', async () => {
   await seed('users/bob/settings/privacy', {
     whoCanMessage: 'Everyone',

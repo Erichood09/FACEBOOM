@@ -273,6 +273,7 @@ service cloud.firestore {
         allow get, list: if ownsUser(userId) && activeMember();
 
         allow create: if activeMember()
+          && !blockedEither(userId, request.auth.uid)
           && request.auth.uid == request.resource.data.actorUid
           && request.resource.data.recipientUid == userId
           && request.resource.data.actorName is string
