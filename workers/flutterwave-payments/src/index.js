@@ -40,6 +40,10 @@ export function paymentMatchesOrder(transaction, order) {
     && Math.abs(paidAmount - expectedAmount) < 0.005;
 }
 
+export function paymentOrderCanBeVerified(order) {
+  return Boolean(order && ['pending', 'paid'].includes(order.status));
+}
+
 export function paymentCreditResult(coins, ledgerInsertChanges, balance) {
   const creditedNow = Number(ledgerInsertChanges) > 0;
   return {
@@ -140,6 +144,9 @@ async function verifyAndCredit(transactionId, txRef, uid, env) {
     'SELECT tx_ref, uid, coins, amount, currency, status FROM payment_orders WHERE tx_ref = ?'
   ).bind(txRef).first();
   if (!order || (uid && order.uid !== uid)) return { error: 'Payment order was not found.', status: 404 };
+  if (!paymentOrderCanBeVerified(order)) {
+    return { error: 'This payment order is no longer eligible for verification.', status: 409 };
+  }
 
   const verified = await flutterwaveRequest(
     `/transactions/${encodeURIComponent(transactionId)}/verify`,
