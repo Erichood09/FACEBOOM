@@ -596,6 +596,24 @@ test('username claims can only be created and maintained by their owner', async 
   await assertSucceeds(deleteDoc(doc(aliceDb, 'usernameClaims/alice_123')));
 });
 
+test('username claim timestamps cannot be forged or rewritten', async () => {
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+
+  await assertFails(setDoc(doc(aliceDb, 'usernameClaims/backdated_claim'), {
+    uid: 'alice',
+    createdAt: new Date(Date.now() - 60_000),
+  }));
+
+  await assertSucceeds(setDoc(doc(aliceDb, 'usernameClaims/valid_claim'), {
+    uid: 'alice',
+    createdAt: serverTimestamp(),
+  }));
+
+  await assertFails(updateDoc(doc(aliceDb, 'usernameClaims/valid_claim'), {
+    createdAt: new Date(Date.now() + 60_000),
+  }));
+});
+
 test('username claim creation requires an active matching account', async () => {
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
   const bobDb = testEnv.authenticatedContext('bob').firestore();
