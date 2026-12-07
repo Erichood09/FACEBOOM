@@ -861,6 +861,48 @@ test('block mirrors are visible only to the blocked member and cannot be forged'
   await assertSucceeds(unblock.commit());
 });
 
+test('report cooldown is atomic and prevents multiple reports in one batch', async () => {
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  await seed('users/bob', { accountStatus: 'active' });
+  const first = writeBatch(aliceDb);
+  first.set(doc(aliceDb, 'reports/cooldown-first'), {
+    reporterId: 'alice', targetUid: 'bob', contentType: 'account', contentId: 'bob',
+    reason: 'spam', details: '', status: 'open', createdAt: serverTimestamp(),
+  });
+  first.set(doc(aliceDb, 'reportRateLimits/alice'), {
+    lastReportAt: serverTimestamp(), lastReportId: 'cooldown-first',
+  });
+  await assertSucceeds(first.commit());
+
+  const tooSoon = writeBatch(aliceDb);
+  tooSoon.set(doc(aliceDb, 'reports/cooldown-second'), {
+    reporterId: 'alice', targetUid: 'bob', contentType: 'account', contentId: 'bob',
+    reason: 'spam', details: '', status: 'open', createdAt: serverTimestamp(),
+  });
+  tooSoon.set(doc(aliceDb, 'reportRateLimits/alice'), {
+    lastReportAt: serverTimestamp(), lastReportId: 'cooldown-second',
+  });
+  await assertFails(tooSoon.commit());
+
+  await seed('reportRateLimits/alice', {
+    lastReportAt: new Date(Date.now() - 11 * 60 * 1000),
+    lastReportId: 'expired-window',
+  });
+  const multi = writeBatch(aliceDb);
+  multi.set(doc(aliceDb, 'reports/cooldown-batch-a'), {
+    reporterId: 'alice', targetUid: 'bob', contentType: 'account', contentId: 'bob',
+    reason: 'spam', details: '', status: 'open', createdAt: serverTimestamp(),
+  });
+  multi.set(doc(aliceDb, 'reports/cooldown-batch-b'), {
+    reporterId: 'alice', targetUid: 'bob', contentType: 'account', contentId: 'bob',
+    reason: 'spam', details: '', status: 'open', createdAt: serverTimestamp(),
+  });
+  multi.set(doc(aliceDb, 'reportRateLimits/alice'), {
+    lastReportAt: serverTimestamp(), lastReportId: 'cooldown-batch-a',
+  });
+  await assertFails(multi.commit());
+});
+
 test('reports are private to their reporter and moderators, and only moderators can update them', async () => {
   await seed('reports/report-1', {
     reporterId: 'alice',
