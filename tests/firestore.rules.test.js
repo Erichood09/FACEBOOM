@@ -1112,6 +1112,32 @@ test('blocking can remove both friendship records and friend requests', async ()
   });
 });
 
+test('block records require server-generated creation timestamps', async () => {
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+
+  const badBlock = writeBatch(aliceDb);
+  badBlock.set(doc(aliceDb, 'users/alice/blocked/bob'), {
+    uid: 'bob',
+    createdAt: new Date(Date.now() - 60_000),
+  });
+  badBlock.set(doc(aliceDb, 'users/bob/blockedBy/alice'), {
+    uid: 'alice',
+    createdAt: new Date(Date.now() - 60_000),
+  });
+  await assertFails(badBlock.commit());
+
+  const validBlock = writeBatch(aliceDb);
+  validBlock.set(doc(aliceDb, 'users/alice/blocked/bob'), {
+    uid: 'bob',
+    createdAt: serverTimestamp(),
+  });
+  validBlock.set(doc(aliceDb, 'users/bob/blockedBy/alice'), {
+    uid: 'alice',
+    createdAt: serverTimestamp(),
+  });
+  await assertSucceeds(validBlock.commit());
+});
+
 test('a block batch can remove both inbox summaries atomically', async () => {
   await seed('conversations/alice_bob', {
     participants: ['alice', 'bob'],

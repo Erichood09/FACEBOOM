@@ -321,6 +321,7 @@ service cloud.firestore {
           && request.auth.uid == blockerUid
           && userId != blockerUid
           && request.resource.data.uid == blockerUid
+          && request.resource.data.createdAt == request.time
           && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
           && existsAfter(
             /databases/$(database)/documents/users/$(blockerUid)/blocked/$(userId)
@@ -415,6 +416,7 @@ service cloud.firestore {
         allow create: if ownsUser(userId) && activeMember()
           && blockedUid != userId
           && request.resource.data.uid == blockedUid
+          && request.resource.data.createdAt == request.time
           && request.resource.data.keys().hasOnly(['uid', 'fullName', 'createdAt'])
           && (!('fullName' in request.resource.data)
             || (request.resource.data.fullName is string
