@@ -81,6 +81,22 @@ test('friend requests must use the canonical sender_recipient document ID', asyn
   }));
 });
 
+test('members cannot create a reciprocal request when the other direction is already pending', async () => {
+  await seed('friendRequests/bob_alice', {
+    fromUid: 'bob',
+    toUid: 'alice',
+    status: 'pending',
+    createdAt: new Date(),
+  });
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  await assertFails(setDoc(doc(aliceDb, 'friendRequests/alice_bob'), {
+    fromUid: 'alice',
+    toUid: 'bob',
+    status: 'pending',
+    createdAt: serverTimestamp(),
+  }));
+});
+
 test('blocked members cannot read existing friend requests in either direction', async () => {
   await seed('friendRequests/alice_bob', {
     fromUid: 'alice', toUid: 'bob', status: 'pending', createdAt: new Date(),
