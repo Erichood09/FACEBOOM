@@ -2560,3 +2560,44 @@ body { background: var(--fb-page); color: var(--fb-text); }
 @media(prefers-reduced-motion: reduce) {
   .fb-wallet-panel button { transition: none; }
 }
+
+
+/* Shared profile timeline */
+.fb-shared-profile-timeline {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid #e4e6eb;
+}
+.fb-shared-profile-timeline h3 {
+  margin: 0 0 12px;
+  color: #1c1e21;
+  font-size: 18px;
+}
+.fb-shared-timeline-post {
+  margin: 0 0 12px;
+  padding: 14px;
+  border: 1px solid #e4e6eb;
+  border-radius: 10px;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+.fb-shared-timeline-post header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.fb-shared-timeline-post header strong { color: #1c1e21; }
+.fb-shared-timeline-post header small { color: #65676b; }
+.fb-shared-timeline-post > p { white-space: pre-wrap; margin: 12px 0 0; }
+.fb-shared-timeline-media { margin-top: 12px; }
+.fb-shared-timeline-media img,
+.fb-shared-timeline-media video {
+  display: block;
+  width: 100%;
+  max-height: 520px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: #f0f2f5;
+}
