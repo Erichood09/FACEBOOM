@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isTestConfiguration, paymentCreditResult, paymentMatchesOrder, paymentOrderCanBeVerified, safeEqual } from './src/index.js';
+import { isAccountEligible } from '../shared/accountStatus.js';
 
 const order = {
   tx_ref: 'FB-test-reference',
@@ -72,4 +73,19 @@ test('allows verification only for pending orders or already-paid idempotent ret
   assert.equal(paymentOrderCanBeVerified({ status: 'paid' }), true);
   assert.equal(paymentOrderCanBeVerified({ status: 'failed' }), false);
   assert.equal(paymentOrderCanBeVerified(null), false);
+});
+
+
+test('account eligibility fails closed when status is missing or invalid', () => {
+  assert.equal(isAccountEligible({ accountStatus: { stringValue: 'active' } }), true);
+  assert.equal(isAccountEligible({ accountStatus: { stringValue: 'banned' } }), false);
+  assert.equal(isAccountEligible({}), false);
+  assert.equal(isAccountEligible({ accountStatus: { stringValue: 'suspended' } }), false);
+  assert.equal(isAccountEligible({ accountStatus: { stringValue: 'suspended' }, suspensionUntil: { timestampValue: 'not-a-date' } }), false);
+});
+
+test('expired temporary suspensions regain access but future suspensions remain blocked', () => {
+  const now = Date.parse('2026-12-08T12:00:00.000Z');
+  assert.equal(isAccountEligible({ accountStatus: { stringValue: 'suspended' }, suspensionUntil: { timestampValue: '2026-12-08T11:59:59.000Z' } }, now), true);
+  assert.equal(isAccountEligible({ accountStatus: { stringValue: 'suspended' }, suspensionUntil: { timestampValue: '2026-12-08T12:00:01.000Z' } }, now), false);
 });
