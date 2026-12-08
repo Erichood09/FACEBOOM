@@ -1416,6 +1416,12 @@ function App() {
         text,
         editedAt: serverTimestamp()
       });
+      setCommentsByPost((previous) => ({
+        ...previous,
+        [postId]: (previous[postId] || []).map((comment) =>
+          comment.id === commentId ? { ...comment, text, editedAt: new Date() } : comment
+        )
+      }));
       setEditingCommentId('');
       setEditingCommentText('');
     } catch (err) {
@@ -1438,6 +1444,12 @@ function App() {
       await deleteDoc(
         doc(db, 'posts', postId, 'comments', commentId)
       );
+      setCommentsByPost((previous) => ({
+        ...previous,
+        [postId]: (previous[postId] || []).filter((comment) =>
+          comment.id !== commentId && comment.parentCommentId !== commentId
+        )
+      }));
     } catch (err) {
       console.error('Delete comment error:', err);
 
