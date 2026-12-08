@@ -47,8 +47,11 @@ jobs:
           console.log(`npm audit summary: ${audit.metadata?.vulnerabilities?.total ?? 0} total vulnerabilities`);
           for (const [name, item] of Object.entries(vulnerabilities)) {
             console.log(`- ${name}: ${item.severity}; direct=${item.isDirect}; range=${item.range}; fixAvailable=${JSON.stringify(item.fixAvailable)}`);
+            console.log(`  installed nodes: ${(item.nodes || []).join(", ") || "not reported"}`);
+            console.log(`  affected dependents: ${(item.effects || []).join(", ") || "none listed"}`);
             for (const advisory of item.via || []) {
-              if (typeof advisory === "object") console.log(`  advisory: ${advisory.title} (${advisory.url || "no URL"})`);
+              if (typeof advisory === "string") console.log(`  dependency advisory: ${advisory}`);
+              else console.log(`  advisory: ${advisory.title} (${advisory.url || "no URL"})`);
             }
           }
           NODE
