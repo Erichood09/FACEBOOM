@@ -36,6 +36,28 @@ jobs:
         working-directory: workers/flutterwave-payments
         run: npm install --package-lock-only --ignore-scripts
 
+      - name: Verify clean root install from generated lockfile
+        run: npm ci --ignore-scripts --legacy-peer-deps
+
+      - name: Verify clean LiveKit Worker install from generated lockfile
+        working-directory: workers/livekit-token
+        run: npm ci --ignore-scripts
+
+      - name: Verify clean Flutterwave Worker install from generated lockfile
+        working-directory: workers/flutterwave-payments
+        run: npm ci --ignore-scripts
+
+      - name: Capture root npm audit report
+        run: npm audit --json > root-npm-audit.json || true
+
+      - name: Capture LiveKit Worker npm audit report
+        working-directory: workers/livekit-token
+        run: npm audit --json > ../../livekit-npm-audit.json || true
+
+      - name: Capture Flutterwave Worker npm audit report
+        working-directory: workers/flutterwave-payments
+        run: npm audit --json > ../../flutterwave-npm-audit.json || true
+
       - name: Upload generated lockfiles for review
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -44,5 +66,8 @@ jobs:
             package-lock.json
             workers/livekit-token/package-lock.json
             workers/flutterwave-payments/package-lock.json
+            root-npm-audit.json
+            livekit-npm-audit.json
+            flutterwave-npm-audit.json
           if-no-files-found: error
           retention-days: 7
