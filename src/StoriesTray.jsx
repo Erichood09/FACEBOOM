@@ -231,6 +231,44 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
 
   const selectedStory = visibleStories[selectedIndex];
 
+  // A live Firestore listener does not emit an event merely because a Story's
+  // expiresAt timestamp has passed. Schedule the next local expiry so an
+  // already-open tray/viewer cannot keep showing a Story indefinitely.
+  useEffect(() => {
+    const now = Date.now();
+    const nextExpiry = stories
+      .map((story) => story.expiresAt?.toMillis?.())
+      .filter((expiry) => Number.isFinite(expiry) && expiry > now)
+      .sort((left, right) => left - right)[0];
+
+    if (!nextExpiry) {
+      setStories((current) => {
+        const active = current.filter((story) => story.expiresAt?.toMillis?.() > Date.now());
+        return active.length === current.length ? current : active;
+      });
+      return undefined;
+    }
+
+    const timeout = window.setTimeout(() => {
+      const currentTime = Date.now();
+      const expiredBeforeSelection = visibleStories
+        .slice(0, selectedIndex)
+        .filter((story) => story.expiresAt?.toMillis?.() <= currentTime).length;
+      const selectedStoryExpired = selectedStory?.expiresAt?.toMillis?.() <= currentTime;
+      setStories((current) => {
+        const active = current.filter((story) => story.expiresAt?.toMillis?.() > currentTime);
+        return active.length === current.length ? current : active;
+      });
+      if (selectedStoryExpired) {
+        setSelectedIndex(-1);
+      } else if (expiredBeforeSelection > 0) {
+        setSelectedIndex((current) => Math.max(-1, current - expiredBeforeSelection));
+      }
+    }, Math.max(0, nextExpiry - now + 25));
+
+    return () => window.clearTimeout(timeout);
+  }, [stories, visibleStories, selectedIndex, selectedStory?.id, selectedStory?.expiresAt]);
+
   useEffect(() => {
     setStoryReactions([]);
     if (!selectedStory?.id || !user?.uid || selectedStory.authorId === user.uid) return undefined;
