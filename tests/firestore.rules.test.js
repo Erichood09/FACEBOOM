@@ -2107,6 +2107,7 @@ test('story audience is enforced for direct reads and scoped queries', async () 
     collection(bobDb, 'stories'),
     where('authorId', 'in', ['alice', 'carol']),
     where('audience', '==', 'Friends'),
+    where('expiresAt', '>', new Date(Date.now() + 60 * 1000)),
     orderBy('createdAt', 'desc')
   )));
   assert.equal(batchedStoryQuery.size, 2);
@@ -2137,7 +2138,8 @@ test('story audience is enforced for direct reads and scoped queries', async () 
   await assertSucceeds(getDocs(query(
     collection(malloryDb, 'stories'),
     where('authorId', '==', 'alice'),
-    where('audience', '==', 'Public')
+    where('audience', '==', 'Public'),
+    where('expiresAt', '>', new Date(Date.now() + 60 * 1000))
   )));
 
   await seed('users/alice/settings/privacy', { storyAudience: 'Only me' });
