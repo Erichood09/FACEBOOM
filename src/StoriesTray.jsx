@@ -242,19 +242,27 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
       .sort((left, right) => left - right)[0];
 
     if (!nextExpiry) {
-      setStories((current) => current.filter((story) =>
-        story.expiresAt?.toMillis?.() > Date.now()
-      ));
+      setStories((current) => {
+        const active = current.filter((story) => story.expiresAt?.toMillis?.() > Date.now());
+        return active.length === current.length ? current : active;
+      });
       return undefined;
     }
 
     const timeout = window.setTimeout(() => {
       const currentTime = Date.now();
-      setStories((current) => current.filter((story) =>
-        story.expiresAt?.toMillis?.() > currentTime
-      ));
-      if (selectedStory?.expiresAt?.toMillis?.() <= currentTime) {
+      const expiredBeforeSelection = visibleStories
+        .slice(0, selectedIndex)
+        .filter((story) => story.expiresAt?.toMillis?.() <= currentTime).length;
+      const selectedStoryExpired = selectedStory?.expiresAt?.toMillis?.() <= currentTime;
+      setStories((current) => {
+        const active = current.filter((story) => story.expiresAt?.toMillis?.() > currentTime);
+        return active.length === current.length ? current : active;
+      });
+      if (selectedStoryExpired) {
         setSelectedIndex(-1);
+      } else if (expiredBeforeSelection > 0) {
+        setSelectedIndex((current) => Math.max(-1, current - expiredBeforeSelection));
       }
     }, Math.max(0, nextExpiry - now + 25));
 
