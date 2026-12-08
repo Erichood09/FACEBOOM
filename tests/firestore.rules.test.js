@@ -3126,3 +3126,25 @@ test('suspended and banned moderator accounts lose moderator access; expired sus
   await assertSucceeds(getDoc(reportRef));
   await assertSucceeds(getDoc(noteRef));
 });
+
+test('batched friend feed query can read posts from multiple confirmed friends', async () => {
+  await seed('users/alice/friends/bob', { uid: 'bob' });
+  await seed('users/bob/friends/alice', { uid: 'alice' });
+  await seed('users/carol/friends/bob', { uid: 'bob' });
+  await seed('users/bob/friends/carol', { uid: 'carol' });
+  await seed('posts/alice-friends-post', {
+    authorId: 'alice', audience: 'Friends', text: 'Alice friends post', createdAt: new Date(),
+  });
+  await seed('posts/carol-friends-post', {
+    authorId: 'carol', audience: 'Friends', text: 'Carol friends post', createdAt: new Date(),
+  });
+
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const batchedFriendQuery = await assertSucceeds(getDocs(query(
+    collection(bobDb, 'posts'),
+    where('authorId', 'in', ['alice', 'carol']),
+    where('audience', '==', 'Friends'),
+    orderBy('createdAt', 'desc')
+  )));
+  assert.equal(batchedFriendQuery.size, 2);
+});
