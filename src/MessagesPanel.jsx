@@ -1,15 +1,17 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   collection,
   documentId,
   doc,
   getDoc,
   getDocs,
+  limit,
   onSnapshot,
   orderBy,
   query,
   serverTimestamp,
   setDoc,
+  startAfter,
   writeBatch,
   where
 } from 'firebase/firestore';
@@ -36,6 +38,10 @@ export default function MessagesPanel({ user, profile, onBack }) {
   const [conversations, setConversations] = useState([]);
   const [selectedPerson, setSelectedPerson] = useState(null);
   const [messages, setMessages] = useState([]);
+  const [messageCursor, setMessageCursor] = useState(null);
+  const [messageHasMore, setMessageHasMore] = useState(false);
+  const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
+  const activeConversationIdRef = useRef('');
   const [search, setSearch] = useState('');
   const [drafts, setDrafts] = useState({});
   const [loadingPeople, setLoadingPeople] = useState(true);
@@ -183,20 +189,84 @@ export default function MessagesPanel({ user, profile, onBack }) {
 
   useEffect(() => {
     if (!selectedPerson || !selectedConversation) {
+      activeConversationIdRef.current = '';
       setMessages([]);
+      setMessageCursor(null);
+      setMessageHasMore(false);
       return undefined;
     }
+    activeConversationIdRef.current = selectedConversation.id;
+    setMessages([]);
+    setLoadingOlderMessages(false);
+    setMessageCursor(null);
+    setMessageHasMore(false);
+    let initialPageLoaded = false;
     const messagesQuery = query(
       collection(db, 'conversations', selectedConversation.id, 'messages'),
-      orderBy('createdAt', 'asc')
+      orderBy('createdAt', 'desc'),
+      limit(50)
     );
-    return onSnapshot(messagesQuery, (snap) => {
-      setMessages(snap.docs.map((item) => ({ id: item.id, ...item.data() })));
+    let active = true;
+    const unsubscribe = onSnapshot(messagesQuery, (snap) => {
+      if (!active) return;
+      const latest = snap.docs.map((item) => ({ id: item.id, ...item.data() }));
+      if (!initialPageLoaded) {
+        setMessageCursor(snap.docs[snap.docs.length - 1] || null);
+        setMessageHasMore(snap.docs.length === 50);
+        initialPageLoaded = true;
+      }
+      // Merge the bounded live window with any older pages already loaded.
+      // Keep the full local history in chronological display order.
+      setMessages((current) => {
+        const merged = new Map(current.map((item) => [item.id, item]));
+        latest.forEach((item) => merged.set(item.id, item));
+        return [...merged.values()].sort((a, b) =>
+          (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0)
+        );
+      });
     }, (err) => {
       console.error('Load messages:', err);
-      setError('Unable to load this conversation. It may be blocked or unavailable.');
+      if (active) setError('Unable to load this conversation. It may be blocked or unavailable.');
     });
-  }, [selectedPerson, selectedConversation?.id]);
+    return () => {
+      active = false;
+      unsubscribe();
+      if (activeConversationIdRef.current === selectedConversation.id) activeConversationIdRef.current = '';
+    };
+  }, [selectedPerson?.uid, selectedConversation?.id]);
+
+  async function loadOlderMessages() {
+    if (!selectedConversation || !messageCursor || !messageHasMore || loadingOlderMessages) return;
+    const conversationId = selectedConversation.id;
+    setLoadingOlderMessages(true);
+    setError('');
+    try {
+      const olderSnapshot = await getDocs(query(
+        collection(db, 'conversations', conversationId, 'messages'),
+        orderBy('createdAt', 'desc'),
+        startAfter(messageCursor),
+        limit(50)
+      ));
+      if (activeConversationIdRef.current !== conversationId) return;
+      const older = olderSnapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
+      setMessages((current) => {
+        const merged = new Map(current.map((item) => [item.id, item]));
+        older.forEach((item) => merged.set(item.id, item));
+        return [...merged.values()].sort((a, b) =>
+          (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0)
+        );
+      });
+      setMessageCursor(olderSnapshot.docs[olderSnapshot.docs.length - 1] || messageCursor);
+      setMessageHasMore(olderSnapshot.docs.length === 50);
+    } catch (err) {
+      if (activeConversationIdRef.current === conversationId) {
+        console.error('Load older messages:', err);
+        setError('Unable to load older messages. Please try again.');
+      }
+    } finally {
+      if (activeConversationIdRef.current === conversationId) setLoadingOlderMessages(false);
+    }
+  }
 
 
   // Record a read receipt only when the current member has enabled them.
@@ -416,6 +486,11 @@ export default function MessagesPanel({ user, profile, onBack }) {
           </div>
 
           <div className="fb-message-history" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10, padding: 16, background: '#fff' }}>
+            {messageHasMore && (
+              <button type="button" onClick={loadOlderMessages} disabled={loadingOlderMessages} style={{ alignSelf: 'center', border: '1px solid #d0d7de', borderRadius: 18, padding: '7px 13px', background: '#f6f8fa', color: '#1877f2', cursor: loadingOlderMessages ? 'default' : 'pointer' }}>
+                {loadingOlderMessages ? 'Loading older messages...' : 'Load older messages'}
+              </button>
+            )}
             {!selectedConversation && messages.length === 0 && (
               <div style={{ margin: 'auto', textAlign: 'center', color: '#65676b', maxWidth: 280 }}>
                 <span className="fb-message-avatar" style={{ margin: '0 auto 10px', width: 58, height: 58, fontSize: 20 }}>{initialsFor(selectedPerson)}</span>
