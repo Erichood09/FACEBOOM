@@ -73,16 +73,24 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
           .map((item) => item.id)
           .filter((friendUid) => !blockedUserIds.includes(friendUid));
         const stories = collection(db, 'stories');
-        const storyQueries = [
-          query(stories, where('audience', '==', 'Public'), orderBy('createdAt', 'desc'), limit(40)),
-          query(stories, where('authorId', '==', user.uid), orderBy('createdAt', 'desc'), limit(40)),
-          ...friendIds.map((friendUid) => query(
+        const friendIdChunks = [];
+        for (let index = 0; index < friendIds.length; index += 30) {
+          friendIdChunks.push(friendIds.slice(index, index + 30));
+        }
+
+        const friendStoryQueries = friendIdChunks.flatMap((friendIdChunk) =>
+          ['Friends', 'Friends of friends'].map((audience) => query(
             stories,
-            where('authorId', '==', friendUid),
-            where('audience', 'in', ['Friends', 'Friends of friends']),
+            where('authorId', 'in', friendIdChunk),
+            where('audience', '==', audience),
             orderBy('createdAt', 'desc'),
             limit(40)
           ))
+        );
+        const storyQueries = [
+          query(stories, where('audience', '==', 'Public'), orderBy('createdAt', 'desc'), limit(40)),
+          query(stories, where('authorId', '==', user.uid), orderBy('createdAt', 'desc'), limit(40)),
+          ...friendStoryQueries
         ];
 
         storyQueries.forEach((storiesQuery, index) => {
