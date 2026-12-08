@@ -1196,7 +1196,13 @@ function App() {
       if (typeof challengedActionId !== 'string' || !challengedActionId) {
         throw new Error('Your current moderation decision could not be verified. Please contact FACEBOOM support.');
       }
-      await addDoc(collection(db, 'moderationAppeals'), {
+      const appealRef = doc(db, 'moderationAppeals', `appeal_${challengedActionId}`);
+      const existingAppeal = await getDoc(appealRef);
+      if (existingAppeal.exists()) {
+        setAppealMessage('You have already submitted an appeal for this moderation decision.');
+        return;
+      }
+      await setDoc(appealRef, {
         uid: user.uid,
         challengedActionId,
         reason: reason.slice(0, 2000),

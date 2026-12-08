@@ -1879,14 +1879,20 @@ test('suspended members can submit private appeals but active members cannot', a
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
   const bobDb = testEnv.authenticatedContext('bob').firestore();
 
-  await assertSucceeds(setDoc(doc(aliceDb, 'moderationAppeals/appeal-1'), {
+  const appealRef = doc(aliceDb, 'moderationAppeals/appeal_alice-current-restriction');
+  const appealData = {
     uid: 'alice',
     challengedActionId: 'alice-current-restriction',
     reason: 'I believe this suspension was applied in error.',
     status: 'open',
     moderatorNote: null,
     createdAt: serverTimestamp(),
-  }));
+  };
+  await assertSucceeds(setDoc(appealRef, appealData));
+  // A deterministic document ID plus create-only authorization prevents
+  // multiple submissions for the same moderation decision.
+  await assertFails(setDoc(appealRef, appealData));
+  await assertFails(setDoc(doc(aliceDb, 'moderationAppeals/second-appeal-same-action'), appealData));
   await assertFails(setDoc(doc(aliceDb, 'moderationAppeals/forged-stale-action'), {
     uid: 'alice',
     challengedActionId: 'alice-older-restriction',
