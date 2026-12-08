@@ -148,6 +148,12 @@ test('pending friend requests cannot be accepted from suspended or banned sender
   await seed('users/alice', {
     accountStatus: 'suspended',
     suspensionUntil: new Date(Date.now() + 60 * 60 * 1000),
+  });
+  await seed('moderationAccounts/alice', {
+    uid: 'alice',
+    accountStatus: 'suspended',
+    suspensionUntil: new Date(Date.now() + 60 * 60 * 1000),
+    reason: 'Original restriction',
     moderationActionId: 'alice-current-restriction',
   });
   await assertFails(updateDoc(doc(bobDb, 'friendRequests/alice_bob'), {
@@ -2583,7 +2589,6 @@ test('moderator rejection of an appeal is recorded in immutable moderation histo
     accountStatus: 'suspended',
     suspensionUntil: new Date(Date.now() + 60 * 60 * 1000),
     moderationReason: 'Original restriction',
-    moderationActionId: 'carol-original-restriction',
   });
   await seed('moderationAccounts/carol', {
     uid: 'carol',
