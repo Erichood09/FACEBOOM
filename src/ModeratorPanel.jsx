@@ -84,7 +84,11 @@ export default function ModeratorPanel({ user, onBack }) {
       ]);
       setHistoryCursor(snap.docs[snap.docs.length - 1] || null);
       setHistoryHasMore(snap.docs.length === 30);
-    }, (err) => console.error('Moderation history:', err));
+      setHistoryError('');
+    }, (err) => {
+      console.error('Moderation history:', err);
+      if (alive) setHistoryError('Moderation history could not be refreshed. Previously loaded entries may be out of date. Refresh the page to retry.');
+    });
     const stopAppeals = onSnapshot(query(
       collection(db, 'moderationAppeals'), orderBy('createdAt', 'desc'), limit(30)
     ), (snap) => {
@@ -99,7 +103,11 @@ export default function ModeratorPanel({ user, onBack }) {
       ]);
       setAppealCursor(snap.docs[snap.docs.length - 1] || null);
       setAppealHasMore(snap.docs.length === 30);
-    }, (err) => console.error('Appeals:', err));
+      setAppealError('');
+    }, (err) => {
+      console.error('Appeals:', err);
+      if (alive) setAppealError('Appeal cases could not be refreshed. Previously loaded cases may be out of date. Refresh the page to retry.');
+    });
     return () => { alive = false; stopReports(); stopActions(); stopAppeals(); };
   }, []);
 
