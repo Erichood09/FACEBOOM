@@ -225,7 +225,7 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
 
   useEffect(() => {
     setStoryReactions([]);
-    if (!selectedStory?.id || !user?.uid) return undefined;
+    if (!selectedStory?.id || !user?.uid || selectedStory.authorId === user.uid) return undefined;
     return onSnapshot(
       collection(db, 'stories', selectedStory.id, 'reactions'),
       (snapshot) => setStoryReactions(snapshot.docs.map((item) => ({ id: item.id, ...item.data() }))),
