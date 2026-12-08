@@ -6,6 +6,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  getCountFromServer,
   limit,
   onSnapshot,
   orderBy,
@@ -21,6 +22,27 @@ import { uploadToCloudinary } from './cloudinary';
 import SafetyActions from './SafetyActions';
 
 const STORY_LIFETIME_MS = 24 * 60 * 60 * 1000;
+const STORY_REACTION_EMOJIS = ['❤️', '😂', '😮', '😢', '👍'];
+const STORY_VIEWER_PREVIEW_LIMIT = 50;
+
+async function loadStoryReactionSummary(storyId, viewerUid) {
+  const reactionsRef = collection(db, 'stories', storyId, 'reactions');
+  const [viewerReaction, ...counts] = await Promise.all([
+    getDoc(doc(reactionsRef, viewerUid)),
+    ...STORY_REACTION_EMOJIS.map((emoji) => getCountFromServer(
+      query(reactionsRef, where('emoji', '==', emoji))
+    ))
+  ]);
+  return {
+    viewerReaction: viewerReaction.exists()
+      ? [{ id: viewerReaction.id, ...viewerReaction.data() }]
+      : [],
+    counts: Object.fromEntries(STORY_REACTION_EMOJIS.map((emoji, index) => [
+      emoji,
+      counts[index].data().count
+    ]))
+  };
+}
 
 export default function StoriesTray({ user, profile, blockedUserIds = [], openStoryId = '', onStoryOpened }) {
   const [stories, setStories] = useState([]);
@@ -34,7 +56,7 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
   const processedOpenStoryRequestRef = useRef('');
   const [previewUrl, setPreviewUrl] = useState('');
   const [storyReactions, setStoryReactions] = useState([]);
-  const [storyViews, setStoryViews] = useState([]);
+  const [storyViews, setStoryViews] = useState([]);\n  const [storyViewCount, setStoryViewCount] = useState(0);\n  const [reactionCounts, setReactionCounts] = useState({});
   const [savingReaction, setSavingReaction] = useState(false);
 
   useEffect(() => {
@@ -270,31 +292,64 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
   }, [stories, visibleStories, selectedIndex, selectedStory?.id, selectedStory?.expiresAt]);
 
   useEffect(() => {
+    let active = true;
     setStoryReactions([]);
-    if (!selectedStory?.id || !user?.uid || selectedStory.authorId === user.uid) return undefined;
-    return onSnapshot(
-      collection(db, 'stories', selectedStory.id, 'reactions'),
-      (snapshot) => setStoryReactions(snapshot.docs.map((item) => ({ id: item.id, ...item.data() }))),
-      (loadError) => {
+    setReactionCounts({});
+    if (!selectedStory?.id || !user?.uid || selectedStory.authorId === user.uid) {
+      return () => { active = false; };
+    }
+    loadStoryReactionSummary(selectedStory.id, user.uid)
+      .then((summary) => {
+        if (!active) return;
+        setStoryReactions(summary.viewerReaction);
+        setReactionCounts(summary.counts);
+      })
+      .catch((loadError) => {
         console.error('Load story reactions:', loadError);
-        setError('Story reactions could not be loaded.');
-      }
-    );
+        if (active) setError('Story reactions could not be loaded.');
+      });
+    return () => { active = false; };
   }, [selectedStory?.id, user?.uid]);
 
   useEffect(() => {
+    let active = true;
     setStoryViews([]);
-    if (!selectedStory?.id || !user?.uid) return undefined;
+    setStoryViewCount(0);
+    if (!selectedStory?.id || !user?.uid) return () => { active = false; };
 
     if (selectedStory.authorId === user.uid) {
-      return onSnapshot(
-        collection(db, 'stories', selectedStory.id, 'views'),
-        (snapshot) => setStoryViews(snapshot.docs.map((item) => ({ id: item.id, ...item.data() }))),
+      const viewsRef = collection(db, 'stories', selectedStory.id, 'views');
+      const recentViewsQuery = query(
+        viewsRef,
+        orderBy('viewedAt', 'desc'),
+        limit(STORY_VIEWER_PREVIEW_LIMIT)
+      );
+      const refreshViewCount = () => {
+        getCountFromServer(viewsRef)
+          .then((snapshot) => {
+            if (active) setStoryViewCount(snapshot.data().count);
+          })
+          .catch((loadError) => {
+            console.error('Count story views:', loadError);
+            if (active) setError('Story viewer count could not be loaded.');
+          });
+      };
+      const unsubscribe = onSnapshot(
+        recentViewsQuery,
+        (snapshot) => {
+          if (!active) return;
+          setStoryViews(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
+          refreshViewCount();
+        },
         (loadError) => {
           console.error('Load story views:', loadError);
-          setError('Story viewers could not be loaded.');
+          if (active) setError('Story viewers could not be loaded.');
         }
       );
+      return () => {
+        active = false;
+        unsubscribe();
+      };
     }
 
     const viewRef = doc(db, 'stories', selectedStory.id, 'views', user.uid);
@@ -359,11 +414,7 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
     }
   }
 
-  const myStoryReaction = storyReactions.find((reaction) => reaction.id === user.uid);
-  const reactionCounts = storyReactions.reduce((counts, reaction) => {
-    counts[reaction.emoji] = (counts[reaction.emoji] || 0) + 1;
-    return counts;
-  }, {});
+  const myStoryReaction = storyReactions[0];
 
   return (
     <section className="fb-stories" aria-label="Stories">
@@ -481,7 +532,7 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
             )}
             {selectedStory.authorId !== user.uid && (
               <div className="fb-story-reactions" aria-label="React to this story">
-                {['❤️', '😂', '😮', '😢', '👍'].map((emoji) => (
+                {STORY_REACTION_EMOJIS.map((emoji) => (
                   <button
                     key={emoji}
                     type="button"
@@ -503,18 +554,21 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
             )}
             {selectedStory.authorId === user.uid && (
               <div className="fb-story-view-receipts" aria-label="Story viewers">
-                <strong>Seen by {storyViews.length}</strong>
+                <strong>Seen by {storyViewCount}</strong>
                 {storyViews.length > 0 && (
-                  <ul>
-                    {[...storyViews]
-                      .sort((a, b) => (b.viewedAt?.toMillis?.() || 0) - (a.viewedAt?.toMillis?.() || 0))
-                      .map((viewer) => (
+                  <>
+                    <ul>
+                      {storyViews.map((viewer) => (
                         <li key={viewer.id}>
                           {viewer.userName || 'FACEBOOM member'}
                           {viewer.username ? <small> @{viewer.username}</small> : null}
                         </li>
                       ))}
-                  </ul>
+                    </ul>
+                    {storyViewCount > STORY_VIEWER_PREVIEW_LIMIT && (
+                      <small>Showing the latest {STORY_VIEWER_PREVIEW_LIMIT} viewers.</small>
+                    )}
+                  </>
                 )}
               </div>
             )}
