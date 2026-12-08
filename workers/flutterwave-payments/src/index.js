@@ -1,5 +1,5 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose';
-import { isAccountEligible } from '../shared/accountStatus.js';
+import { isAccountEligible } from '../../shared/accountStatus.js';
 
 const FIREBASE_KEYS = createRemoteJWKSet(
   new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com')
