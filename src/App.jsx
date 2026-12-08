@@ -587,6 +587,9 @@ function App() {
         setSavedPostsLoading(false);
         setSharedProfileLoading(false);
         setSharedProfileError('Unable to verify your block settings. This profile cannot be opened right now.');
+        setSavedPostsLoading(false);
+        setSharedProfileLoading(false);
+        setSharedProfileError('Unable to verify your block settings. This profile cannot be opened right now.');
       }
     );
     const unsubscribeIncoming = onSnapshot(
@@ -600,6 +603,9 @@ function App() {
         console.error('Incoming block list error:', err);
         setFeedError('Unable to verify your block settings. Posts are hidden until this is resolved.');
         setFeedLoading(false);
+        setSavedPostsLoading(false);
+        setSharedProfileLoading(false);
+        setSharedProfileError('Unable to verify your block settings. This profile cannot be opened right now.');
       }
     );
     return () => {
