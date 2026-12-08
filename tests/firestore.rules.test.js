@@ -3536,3 +3536,28 @@ test('batched friend feed query can read posts from multiple confirmed friends',
   )));
   assert.equal(batchedFriendQuery.size, 2);
 });
+
+
+test('comment authors cannot edit comments after losing access to the parent post', async () => {
+  await seed('posts/friends-only-comment-edit', {
+    authorId: 'alice', audience: 'Friends', text: 'Friends-only post', createdAt: new Date(),
+  });
+  await seed('posts/friends-only-comment-edit/comments/bob-comment', {
+    authorId: 'bob', text: 'Bob comment', createdAt: new Date(),
+  });
+  await seed('users/alice/friends/bob', { uid: 'bob' });
+  await seed('users/bob/friends/alice', { uid: 'alice' });
+
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const commentRef = doc(bobDb, 'posts/friends-only-comment-edit/comments/bob-comment');
+  await assertSucceeds(updateDoc(commentRef, {
+    text: 'Edited while still friends', editedAt: serverTimestamp(),
+  }));
+
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await deleteDoc(doc(context.firestore(), 'users/bob/friends/alice'));
+  });
+  await assertFails(updateDoc(commentRef, {
+    text: 'Edited after friendship ended', editedAt: serverTimestamp(),
+  }));
+});
