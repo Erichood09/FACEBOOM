@@ -1303,6 +1303,7 @@ service cloud.firestore {
                 && resource.data.status == 'open'
                 && existsAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_reviewing'))
                 && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_reviewing')).data.targetUid == resource.data.uid
+                 && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_reviewing')).data.appealId == appealId
                 && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_reviewing')).data.moderatorUid == request.auth.uid
                 && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_reviewing')).data.action == 'appeal_review_started'
                 && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_reviewing')).data.createdAt == request.time)
@@ -1311,6 +1312,7 @@ service cloud.firestore {
                 && resource.data.status in ['open', 'reviewing']
                 && existsAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_' + request.resource.data.status))
                 && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_' + request.resource.data.status)).data.targetUid == resource.data.uid
+                 && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_' + request.resource.data.status)).data.appealId == appealId
                 && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_' + request.resource.data.status)).data.moderatorUid == request.auth.uid
                 && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_' + request.resource.data.status)).data.action
                   == (request.resource.data.status == 'accepted' ? 'reinstate' : 'appeal_rejected')
@@ -1344,6 +1346,7 @@ service cloud.firestore {
              && getAfter(/databases/$(database)/documents/moderationAppeals/$(request.resource.data.appealId)).data.status == 'reviewing'
              && existsAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + request.resource.data.appealId + '_reviewing'))
              && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + request.resource.data.appealId + '_reviewing')).data.targetUid == request.resource.data.targetUid
+                 && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + request.resource.data.appealId + '_reviewing')).data.appealId == request.resource.data.appealId
              && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + request.resource.data.appealId + '_reviewing')).data.moderatorUid == request.auth.uid
              && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + request.resource.data.appealId + '_reviewing')).data.action == 'appeal_review_started'
              && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + request.resource.data.appealId + '_reviewing')).data.createdAt == request.time)
@@ -1352,6 +1355,7 @@ service cloud.firestore {
              && getAfter(/databases/$(database)/documents/moderationAppeals/$(request.resource.data.appealId)).data.status == request.resource.data.status
              && existsAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + request.resource.data.appealId + '_' + request.resource.data.status))
              && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + request.resource.data.appealId + '_' + request.resource.data.status)).data.targetUid == request.resource.data.targetUid
+                 && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + request.resource.data.appealId + '_' + request.resource.data.status)).data.appealId == request.resource.data.appealId
              && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + request.resource.data.appealId + '_' + request.resource.data.status)).data.moderatorUid == request.auth.uid
              && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + request.resource.data.appealId + '_' + request.resource.data.status)).data.action == (request.resource.data.status == 'accepted' ? 'reinstate' : 'appeal_rejected')
              && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + request.resource.data.appealId + '_' + request.resource.data.status)).data.createdAt == request.time)
