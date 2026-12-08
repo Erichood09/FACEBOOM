@@ -8,6 +8,7 @@ import {
   getDocs,
   onSnapshot,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   where,
@@ -171,10 +172,12 @@ export default function FriendsPanel({ user, profile, onBack }) {
     `${friend.fullName || ''} ${friend.username || ''} ${friend.country || ''}`.toLowerCase().includes(searchTerm)
   );
   const filteredIncoming = incoming.filter((request) =>
-    `${request.fromName || ''} ${request.fromUsername || ''}`.toLowerCase().includes(searchTerm)
+    !isFriend(request.fromUid)
+    && `${request.fromName || ''} ${request.fromUsername || ''}`.toLowerCase().includes(searchTerm)
   );
   const filteredOutgoing = outgoing.filter((request) =>
-    `${request.toName || ''} ${request.toUsername || ''}`.toLowerCase().includes(searchTerm)
+    !isFriend(request.toUid)
+    && `${request.toName || ''} ${request.toUsername || ''}`.toLowerCase().includes(searchTerm)
   );
 
   function isFriend(uid) {
@@ -196,20 +199,31 @@ export default function FriendsPanel({ user, profile, onBack }) {
     try {
       const requestId = `${user.uid}_${person.uid}`;
       const requestRef = doc(db, 'friendRequests', requestId);
-      const batch = writeBatch(db);
-      batch.set(requestRef, {
-        fromUid: user.uid,
-        toUid: person.uid,
-        fromName: profile.fullName || 'FACEBOOM User',
-        fromUsername: profile.username || '',
-        fromPhotoURL: profile.photoURL || '',
-        fromCountry: profile.country || '',
-        toName: person.fullName,
-        toUsername: person.username,
-        status: 'pending',
-        createdAt: serverTimestamp()
+      const reverseRequestRef = doc(db, 'friendRequests', `${person.uid}_${user.uid}`);
+      await runTransaction(db, async (transaction) => {
+        const [reverseRequest, existingRequest] = await Promise.all([
+          transaction.get(reverseRequestRef),
+          transaction.get(requestRef)
+        ]);
+        if (reverseRequest.exists() && reverseRequest.data().status === 'pending') {
+          throw new Error('This person has already sent you a friend request. Accept it in your Requests tab.');
+        }
+        if (existingRequest.exists()) {
+          throw new Error('A friend request already exists for this member.');
+        }
+        transaction.set(requestRef, {
+          fromUid: user.uid,
+          toUid: person.uid,
+          fromName: profile.fullName || 'FACEBOOM User',
+          fromUsername: profile.username || '',
+          fromPhotoURL: profile.photoURL || '',
+          fromCountry: profile.country || '',
+          toName: person.fullName,
+          toUsername: person.username,
+          status: 'pending',
+          createdAt: serverTimestamp()
+        });
       });
-      await batch.commit();
       try {
         await setDoc(doc(collection(db, 'users', person.uid, 'notifications')), {
           type: 'friend_request',
@@ -240,6 +254,8 @@ export default function FriendsPanel({ user, profile, onBack }) {
     try {
       const batch = writeBatch(db);
       const requestRef = doc(db, 'friendRequests', request.id);
+      const reverseRequestRef = doc(db, 'friendRequests', `${user.uid}_${request.fromUid}`);
+      const reverseRequestSnapshot = await getDoc(reverseRequestRef);
       const myFriendRef = doc(db, 'users', user.uid, 'friends', request.fromUid);
       const theirFriendRef = doc(db, 'users', request.fromUid, 'friends', user.uid);
 
@@ -261,6 +277,9 @@ export default function FriendsPanel({ user, profile, onBack }) {
       const theirFriendData = publicProfile(myProfile, user.uid);
 
       batch.update(requestRef, { status: 'accepted', respondedAt: serverTimestamp() });
+      if (reverseRequestSnapshot.exists() && reverseRequestSnapshot.data().status === 'pending') {
+        batch.delete(reverseRequestRef);
+      }
       batch.set(myFriendRef, { ...otherProfile, uid: request.fromUid, friendSince: serverTimestamp() });
       batch.set(theirFriendRef, { ...theirFriendData, uid: user.uid, friendSince: serverTimestamp() });
       batch.set(doc(db, 'publicProfiles', user.uid), {

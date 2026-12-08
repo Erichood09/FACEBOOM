@@ -1326,6 +1326,7 @@ service cloud.firestore {
         // One deterministic document per sender/recipient pair prevents
         // duplicate-ID friend-request spam against the same member.
         && requestId == request.resource.data.fromUid + '_' + request.resource.data.toUid
+        && !exists(/databases/$(database)/documents/friendRequests/$(request.resource.data.toUid + '_' + request.auth.uid))
         && canReceiveFriendRequest(request.resource.data.toUid)
         && request.resource.data.status == 'pending'
         && request.resource.data.keys().hasOnly([
