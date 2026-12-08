@@ -99,7 +99,7 @@ export default function FriendsPanel({ user, profile, onBack }) {
     };
   }, [user]);
 
-  async function loadPeople() {
+  async function loadPeople(isCurrent = () => true) {
     if (!blockListsLoaded) {
       setLoadingPeople(true);
       return;
@@ -119,21 +119,24 @@ export default function FriendsPanel({ user, profile, onBack }) {
         ? query(directory, where(documentId(), 'not-in', hiddenIds))
         : directory;
       const snapshot = await getDocs(directoryQuery);
+      if (!isCurrent()) return;
       setPeople(snapshot.docs
         .filter((item) => item.id !== user.uid)
         .map((item) => publicProfile(item.data(), item.id)));
     } catch (err) {
       console.error('Find friends error:', err);
-      setError('Unable to search for people. Your Firestore access rules may need updating.');
+      if (isCurrent()) setError('Unable to search for people. Your Firestore access rules may need updating.');
     } finally {
-      setLoadingPeople(false);
+      if (isCurrent()) setLoadingPeople(false);
     }
   }
 
   useEffect(() => {
-    loadPeople();
+    let active = true;
+    loadPeople(() => active);
     // Refresh directory results when either side of a block relationship changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => { active = false; };
   }, [user.uid, blockedUserIds, blockedByUserIds, blockListsLoaded]);
 
   const filteredPeople = useMemo(() => {
