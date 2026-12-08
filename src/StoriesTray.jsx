@@ -267,7 +267,7 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
     }, Math.max(0, nextExpiry - now + 25));
 
     return () => window.clearTimeout(timeout);
-  }, [stories, selectedStory?.id, selectedStory?.expiresAt]);
+  }, [stories, visibleStories, selectedIndex, selectedStory?.id, selectedStory?.expiresAt]);
 
   useEffect(() => {
     setStoryReactions([]);
