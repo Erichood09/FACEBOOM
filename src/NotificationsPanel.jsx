@@ -68,15 +68,18 @@ export default function NotificationsPanel({ user, onBack, onOpenNotification })
   }, [user]);
 
   async function markRead(notification) {
-    if (!notification || notification.readAt || busyId) return;
+    if (!notification || notification.readAt) return true;
+    if (busyId) return false;
     setBusyId(notification.id);
     try {
       await updateDoc(doc(db, 'users', user.uid, 'notifications', notification.id), {
         readAt: serverTimestamp()
       });
+      return true;
     } catch (err) {
       console.error('Mark notification read:', err);
-      setError('Unable to update this notification.');
+      setError('Unable to update this notification. Please try again before opening it.');
+      return false;
     } finally {
       setBusyId('');
     }
@@ -172,8 +175,8 @@ export default function NotificationsPanel({ user, onBack, onOpenNotification })
                 <button
                   type="button"
                   onClick={async () => {
-                    if (!item.readAt) await markRead(item);
-                    onOpenNotification?.(item);
+                    const markedRead = item.readAt || await markRead(item);
+                    if (markedRead) onOpenNotification?.(item);
                   }}
                   disabled={busyId === item.id}
                   style={{ border: 0, background: 'transparent', color: '#1877f2', padding: 0, cursor: 'pointer', fontWeight: 600 }}
