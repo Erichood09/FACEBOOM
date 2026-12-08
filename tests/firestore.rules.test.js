@@ -148,6 +148,7 @@ test('pending friend requests cannot be accepted from suspended or banned sender
   await seed('users/alice', {
     accountStatus: 'suspended',
     suspensionUntil: new Date(Date.now() + 60 * 60 * 1000),
+    moderationActionId: 'alice-current-restriction',
   });
   await assertFails(updateDoc(doc(bobDb, 'friendRequests/alice_bob'), {
     status: 'accepted', respondedAt: serverTimestamp(),
@@ -1853,6 +1854,7 @@ test('suspended members can submit private appeals but active members cannot', a
 
   await assertSucceeds(setDoc(doc(aliceDb, 'moderationAppeals/appeal-1'), {
     uid: 'alice',
+    challengedActionId: 'alice-current-restriction',
     reason: 'I believe this suspension was applied in error.',
     status: 'open',
     moderatorNote: null,
@@ -2571,6 +2573,7 @@ test('moderator rejection of an appeal is recorded in immutable moderation histo
 
   await seed('moderationAppeals/appeal-accepted', {
     uid: 'carol',
+    challengedActionId: 'carol-original-restriction',
     reason: 'I have provided evidence for review.',
     status: 'reviewing',
     createdAt: new Date(),
@@ -2580,12 +2583,14 @@ test('moderator rejection of an appeal is recorded in immutable moderation histo
     accountStatus: 'suspended',
     suspensionUntil: new Date(Date.now() + 60 * 60 * 1000),
     moderationReason: 'Original restriction',
+    moderationActionId: 'carol-original-restriction',
   });
   await seed('moderationAccounts/carol', {
     uid: 'carol',
     accountStatus: 'suspended',
     suspensionUntil: new Date(Date.now() + 60 * 60 * 1000),
     reason: 'Original restriction',
+    moderationActionId: 'carol-original-restriction',
     warningCount: 0,
     latestWarning: '',
     warningAt: null,
