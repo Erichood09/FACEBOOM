@@ -45,12 +45,13 @@ function inboxSummary(userUid, otherUid, conversationId, conversation) {
   };
 }
 
-export default function MessagesPanel({ user, profile, onBack }) {
+export default function MessagesPanel({ user, profile, onBack, initialConversationId = '', onInitialConversationHandled }) {
   const [people, setPeople] = useState([]);
   const [blockedUserIds, setBlockedUserIds] = useState([]);
   const [blockListsLoaded, setBlockListsLoaded] = useState(false);
   const [blockListsError, setBlockListsError] = useState(false);
   const [conversations, setConversations] = useState([]);
+  const [inboxLoaded, setInboxLoaded] = useState(false);
   const [selectedPerson, setSelectedPerson] = useState(null);
   const [messages, setMessages] = useState([]);
   const [messageCursor, setMessageCursor] = useState(null);
@@ -185,9 +186,11 @@ export default function MessagesPanel({ user, profile, onBack }) {
     );
     return onSnapshot(inboxQuery, (snap) => {
       setConversations(snap.docs.map((item) => ({ id: item.id, ...item.data() })));
+      setInboxLoaded(true);
     }, (err) => {
       console.error('Load inbox:', err);
       setError(`Inbox error (${err.code || 'unknown'}): ${err.message || 'Unable to load your inbox.'}`);
+      setInboxLoaded(true);
     });
   }, [user.uid]);
 
@@ -458,6 +461,42 @@ export default function MessagesPanel({ user, profile, onBack }) {
       username: ''
     });
   }
+
+  useEffect(() => {
+    if (!initialConversationId) return;
+    if (blockListsError) {
+      setError('Your block list could not be checked. This conversation cannot be opened until privacy checks are available.');
+      onInitialConversationHandled?.();
+      return;
+    }
+    if (!blockListsLoaded || !inboxLoaded) return;
+
+    const conversation = conversations.find((item) => item.id === initialConversationId);
+    if (!conversation || !conversation.otherUid || blockedUserIds.includes(conversation.otherUid)) {
+      setError('This conversation is no longer available in your inbox.');
+      onInitialConversationHandled?.();
+      return;
+    }
+
+    const person = people.find((item) => item.uid === conversation.otherUid) || {
+      uid: conversation.otherUid,
+      fullName: 'FACEBOOM Member',
+      username: ''
+    };
+    setSelectedPerson(person);
+    setMessages([]);
+    setError('');
+    onInitialConversationHandled?.();
+  }, [
+    initialConversationId,
+    blockListsLoaded,
+    blockListsError,
+    inboxLoaded,
+    conversations,
+    people,
+    blockedUserIds,
+    onInitialConversationHandled
+  ]);
 
   function returnToInbox() {
     setSelectedPerson(null);

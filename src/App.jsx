@@ -127,6 +127,7 @@ function App() {
   const [showGuidelines, setShowGuidelines] = useState(false);
   const [showFriends, setShowFriends] = useState(false);
   const [showMessages, setShowMessages] = useState(false);
+  const [pendingConversationId, setPendingConversationId] = useState('');
   const [showSettings, setShowSettings] = useState(false);
   const [showModerator, setShowModerator] = useState(false);
   const [showLive, setShowLive] = useState(false);
@@ -1809,7 +1810,11 @@ function App() {
       window.history.replaceState({}, '', window.location.pathname);
       return;
     }
-    if (item.type === 'message') { setShowMessages(true); return; }
+    if (item.type === 'message') {
+      setPendingConversationId(item.conversationId || '');
+      setShowMessages(true);
+      return;
+    }
     if (item.type === 'friend_request' || item.type === 'friend_accept') { setShowFriends(true); return; }
     if (item.actorUid) {
       if (item.actorUid === user.uid) { setShowProfile(true); return; }
@@ -2393,7 +2398,12 @@ function App() {
           <MessagesPanel
             user={user}
             profile={profile}
-            onBack={() => setShowMessages(false)}
+            initialConversationId={pendingConversationId}
+            onInitialConversationHandled={() => setPendingConversationId('')}
+            onBack={() => {
+              setShowMessages(false);
+              setPendingConversationId('');
+            }}
           />
         ) : showFriends ? (
           <FriendsPanel
