@@ -2496,6 +2496,7 @@ test('moderator starting an appeal review is recorded in immutable moderation hi
   });
   batch.set(doc(moderatorDb, 'moderationActions/appeal_appeal-review-start_reviewing'), {
     targetUid: 'bob',
+    appealId: 'appeal-review-start',
     moderatorUid: 'mod',
     action: 'appeal_review_started',
     reason: 'Appeal moved into moderator review.',
@@ -2538,6 +2539,7 @@ test('moderator rejection of an appeal is recorded in immutable moderation histo
   });
   batch.set(doc(moderatorDb, 'moderationActions/appeal_appeal-rejected_rejected'), {
     targetUid: 'bob',
+    appealId: 'appeal-rejected',
     moderatorUid: 'mod',
     action: 'appeal_rejected',
     reason: 'Appeal rejected; original moderation decision remains in effect.',
@@ -2569,6 +2571,7 @@ test('moderator rejection of an appeal is recorded in immutable moderation histo
   });
   acceptedBatch.set(doc(moderatorDb, 'moderationActions/appeal_appeal-accepted_accepted'), {
     targetUid: 'carol',
+    appealId: 'appeal-accepted',
     moderatorUid: 'mod',
     action: 'reinstate',
     reason: 'Appeal accepted; account reinstated after review.',
