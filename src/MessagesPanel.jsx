@@ -49,6 +49,7 @@ export default function MessagesPanel({ user, profile, onBack }) {
   const [people, setPeople] = useState([]);
   const [blockedUserIds, setBlockedUserIds] = useState([]);
   const [blockListsLoaded, setBlockListsLoaded] = useState(false);
+  const [blockListsError, setBlockListsError] = useState(false);
   const [conversations, setConversations] = useState([]);
   const [selectedPerson, setSelectedPerson] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -93,12 +94,28 @@ export default function MessagesPanel({ user, profile, onBack }) {
       ownBlocks = snap.docs.map((item) => item.id);
       ownBlocksLoaded = true;
       updateHiddenMembers();
-    }, (err) => console.error('Load block list:', err));
+    }, (err) => {
+      setBlockListsError(true);
+      setPeople([]);
+      setSelectedPerson(null);
+      setMessages([]);
+      setLoadingPeople(false);
+      setError('Your block list could not be checked. Member search and inbox previews are paused to protect your privacy. Refresh the page to try again.');
+      console.error('Load block list:', err);
+    });
     const unsubscribeIncoming = onSnapshot(collection(db, 'users', user.uid, 'blockedBy'), (snap) => {
       incomingBlocks = snap.docs.map((item) => item.id);
       incomingBlocksLoaded = true;
       updateHiddenMembers();
-    }, (err) => console.error('Load incoming block list:', err));
+    }, (err) => {
+      setBlockListsError(true);
+      setPeople([]);
+      setSelectedPerson(null);
+      setMessages([]);
+      setLoadingPeople(false);
+      setError('Your block list could not be checked. Member search and inbox previews are paused to protect your privacy. Refresh the page to try again.');
+      console.error('Load incoming block list:', err);
+    });
     return () => {
       unsubscribeOwn();
       unsubscribeIncoming();
@@ -108,6 +125,10 @@ export default function MessagesPanel({ user, profile, onBack }) {
   useEffect(() => {
     let active = true;
     async function loadPeople() {
+      if (blockListsError) {
+        setLoadingPeople(false);
+        return;
+      }
       if (!blockListsLoaded) {
         setLoadingPeople(true);
         return;
@@ -138,7 +159,7 @@ export default function MessagesPanel({ user, profile, onBack }) {
     }
     loadPeople();
     return () => { active = false; };
-  }, [user.uid, blockedUserIds, blockListsLoaded]);
+  }, [user.uid, blockedUserIds, blockListsLoaded, blockListsError]);
 
   useEffect(() => {
     if (selectedPerson && blockedUserIds.includes(selectedPerson.uid)) {
@@ -149,9 +170,11 @@ export default function MessagesPanel({ user, profile, onBack }) {
       });
       setSelectedPerson(null);
       setMessages([]);
-      setError('This member is blocked. You can manage blocked members in Find Friends.');
+      setError(blockListsError
+        ? 'Your block list could not be checked. Messaging is paused to protect your privacy.'
+        : 'This member is blocked. You can manage blocked members in Find Friends.');
     }
-  }, [blockedUserIds, selectedPerson]);
+  }, [blockedUserIds, selectedPerson, blockListsError]);
 
   // The inbox query is scoped to the signed-in member's own path. Firestore
   // can authorize this query without trying to filter cross-user block records.
@@ -180,7 +203,7 @@ export default function MessagesPanel({ user, profile, onBack }) {
 
   // Do not render inbox previews until both block directions are known.
   // Otherwise a stale summary can flash before the block listeners resolve.
-  const visibleConversations = blockListsLoaded
+  const visibleConversations = blockListsLoaded && !blockListsError
     ? conversations.filter((conversation) =>
       conversation.otherUid && !blockedUserIds.includes(conversation.otherUid)
     )
@@ -192,7 +215,7 @@ export default function MessagesPanel({ user, profile, onBack }) {
   const draft = selectedPerson ? (drafts[selectedPerson.uid] || '') : '';
 
   async function openPerson(person) {
-    if (!person || blockedUserIds.includes(person.uid)) return;
+    if (!person || blockListsError || !blockListsLoaded || blockedUserIds.includes(person.uid)) return;
     setSelectedPerson(person);
     setMessages([]);
     setError('');
@@ -330,8 +353,10 @@ export default function MessagesPanel({ user, profile, onBack }) {
       setError('Messages must be 4,000 characters or fewer.');
       return;
     }
-    if (blockedUserIds.includes(selectedPerson.uid)) {
-      setError('You cannot message a member you have blocked.');
+    if (blockListsError || blockedUserIds.includes(selectedPerson.uid)) {
+      setError(blockListsError
+        ? 'Your block list could not be checked. Messaging is paused to protect your privacy.'
+        : 'You cannot message a member you have blocked.');
       return;
     }
 
