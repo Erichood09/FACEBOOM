@@ -2064,6 +2064,23 @@ test('story audience is enforced for direct reads and scoped queries', async () 
     where('authorId', '==', 'alice'),
     where('audience', '==', 'Friends')
   )));
+
+  // Story tray batches confirmed friend IDs while keeping each audience query scoped.
+  await seed('users/carol/settings/privacy', { storyAudience: 'Friends' });
+  await seed('users/carol/friends/bob', { uid: 'bob' });
+  await seed('users/bob/friends/carol', { uid: 'carol' });
+  await seed('stories/story-carol', {
+    authorId: 'carol', audience: 'Friends',
+    createdAt: new Date(), expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+  });
+  const batchedStoryQuery = await assertSucceeds(getDocs(query(
+    collection(bobDb, 'stories'),
+    where('authorId', 'in', ['alice', 'carol']),
+    where('audience', '==', 'Friends'),
+    orderBy('createdAt', 'desc')
+  )));
+  assert.equal(batchedStoryQuery.size, 2);
+
   await assertFails(getDoc(doc(malloryDb, 'stories/story-alice')));
   await assertFails(getDocs(query(
     collection(malloryDb, 'stories'),
