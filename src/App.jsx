@@ -585,16 +585,24 @@ function App() {
           .filter((friendUid) => !blockedUserIds.includes(friendUid));
         setFriendUserIds(friendIds);
         const postsCollection = collection(db, 'posts');
-        const feedQueries = [
-          query(postsCollection, where('audience', '==', 'Public'), orderBy('createdAt', 'desc'), limit(60)),
-          query(postsCollection, where('authorId', '==', user.uid), orderBy('createdAt', 'desc'), limit(60)),
-          ...friendIds.map((friendUid) => query(
+        const friendIdChunks = [];
+        for (let index = 0; index < friendIds.length; index += 30) {
+          friendIdChunks.push(friendIds.slice(index, index + 30));
+        }
+
+        const friendFeedQueries = friendIdChunks.flatMap((friendIdChunk) =>
+          ['Friends', 'Friends of friends'].map((audience) => query(
             postsCollection,
-            where('authorId', '==', friendUid),
-            where('audience', 'in', ['Friends', 'Friends of friends']),
+            where('authorId', 'in', friendIdChunk),
+            where('audience', '==', audience),
             orderBy('createdAt', 'desc'),
             limit(60)
           ))
+        );
+        const feedQueries = [
+          query(postsCollection, where('audience', '==', 'Public'), orderBy('createdAt', 'desc'), limit(60)),
+          query(postsCollection, where('authorId', '==', user.uid), orderBy('createdAt', 'desc'), limit(60)),
+          ...friendFeedQueries
         ];
 
         feedQueries.forEach((postsQuery, index) => {
