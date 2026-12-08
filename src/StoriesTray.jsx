@@ -406,6 +406,9 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
           await setDoc(reactionRef, reactionData);
         }
       }
+      const summary = await loadStoryReactionSummary(selectedStory.id, user.uid);
+      setStoryReactions(summary.viewerReaction);
+      setReactionCounts(summary.counts);
     } catch (reactionError) {
       console.error('Save story reaction:', reactionError);
       setError('Your reaction could not be saved. Please try again.');
