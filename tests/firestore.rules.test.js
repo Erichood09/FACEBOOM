@@ -49,6 +49,45 @@ async function seed(path, data) {
   });
 }
 
+test('legacy inbox repair preserves conversation activity time and rejects forged ordering', async () => {
+  const activityTime = new Date('2026-01-02T03:04:05.000Z');
+  await seed('conversations/alice_bob', {
+    participants: ['alice', 'bob'],
+    createdBy: 'alice',
+    lastMessage: 'An older message',
+    lastSenderId: 'bob',
+    createdAt: new Date('2026-01-01T03:04:05.000Z'),
+    updatedAt: activityTime,
+  });
+  await seed('conversations/alice_mallory', {
+    participants: ['alice', 'mallory'],
+    createdBy: 'alice',
+    lastMessage: 'Another older message',
+    lastSenderId: 'mallory',
+    createdAt: new Date('2026-01-01T03:04:05.000Z'),
+    updatedAt: activityTime,
+  });
+
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  await assertSucceeds(setDoc(doc(aliceDb, 'users/alice/inbox/alice_bob'), {
+    conversationId: 'alice_bob',
+    participants: ['alice', 'bob'],
+    otherUid: 'bob',
+    lastMessage: 'An older message',
+    lastSenderId: 'bob',
+    updatedAt: activityTime,
+  }));
+
+  await assertFails(setDoc(doc(aliceDb, 'users/alice/inbox/alice_mallory'), {
+    conversationId: 'alice_mallory',
+    participants: ['alice', 'mallory'],
+    otherUid: 'mallory',
+    lastMessage: 'Another older message',
+    lastSenderId: 'mallory',
+    updatedAt: new Date('2026-01-02T04:04:05.000Z'),
+  }));
+});
+
 async function submitReport(db, reportId, data) {
   // Reset the fixture to an expired window so each independent report-target
   // validation can be tested without waiting for the real cooldown.
