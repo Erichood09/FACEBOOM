@@ -20,6 +20,19 @@ import SafetyActions from './SafetyActions';
 
 const conversationIdFor = (a, b) => [a, b].sort().join('_');
 
+function initialsFor(person) {
+  return (person?.fullName || person?.username || 'M')
+    .split(/\s+/).filter(Boolean).slice(0, 2)
+    .map((part) => part[0].toUpperCase()).join('');
+}
+
+function MessageAvatar({ person, style }) {
+  if (person?.photoURL) {
+    return <img className="fb-message-avatar fb-message-avatar-image" src={person.photoURL} alt={`${person.fullName || 'Member'} profile`} loading="lazy" style={style} />;
+  }
+  return <span className="fb-message-avatar" style={style}>{initialsFor(person)}</span>;
+}
+
 function inboxSummary(userUid, otherUid, conversationId, conversation) {
   return {
     conversationId,
@@ -429,8 +442,6 @@ export default function MessagesPanel({ user, profile, onBack }) {
 
   const panelStyle = { background: '#fff', border: '1px solid #e4e6eb', borderRadius: 12, padding: 16, marginBottom: 16 };
   const buttonStyle = { border: '1px solid #d0d7de', background: '#f6f8fa', borderRadius: 8, padding: '9px 12px', cursor: 'pointer' };
-  const initialsFor = (person) => (person?.fullName || person?.username || 'M')
-    .split(/\\s+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join('');
 
   return (
     <section className="fb-messages-panel" style={{ width: '100%', maxWidth: 900, margin: '0 auto' }}>
@@ -461,7 +472,7 @@ export default function MessagesPanel({ user, profile, onBack }) {
                 : filteredPeople.length === 0 ? <p style={{ padding: 8, color: '#65676b' }}>No matching members found.</p>
                 : filteredPeople.slice(0, 30).map((person) => (
                   <button key={person.uid} type="button" onClick={() => openPerson(person)} className="fb-message-person-row">
-                    <span className="fb-message-avatar">{initialsFor(person)}</span>
+                    <MessageAvatar person={person} />
                     <span style={{ minWidth: 0, textAlign: 'left' }}>
                       <strong style={{ display: 'block', color: '#1c1e21' }}>{person.fullName || 'FACEBOOM Member'}</strong>
                       <small style={{ color: '#65676b' }}>@{person.username || 'member'}{person.country ? ` · ${person.country}` : ''}</small>
@@ -486,7 +497,7 @@ export default function MessagesPanel({ user, profile, onBack }) {
             };
             return (
               <button key={conversation.id} type="button" onClick={() => openConversation(conversation)} className="fb-message-person-row">
-                <span className="fb-message-avatar">{initialsFor(person)}</span>
+                <MessageAvatar person={person} />
                 <span style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
                   <strong style={{ display: 'block', color: '#1c1e21' }}>{person.fullName}</strong>
                   <small style={{ display: 'block', color: '#65676b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -502,7 +513,7 @@ export default function MessagesPanel({ user, profile, onBack }) {
         <div className="fb-messenger-chat" style={{ ...panelStyle, padding: 0, minHeight: 560, height: 'min(72vh, 760px)', display: 'flex', flexDirection: 'column', overflow: 'hidden', marginBottom: 16 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', borderBottom: '1px solid #e4e6eb', boxShadow: '0 1px 2px rgba(0,0,0,.04)' }}>
             <button type="button" onClick={returnToInbox} aria-label="Back to conversations" style={{ ...buttonStyle, border: 0, background: 'transparent', color: '#1877f2', fontSize: 15, fontWeight: 700, padding: '8px 4px' }}>‹ Chats</button>
-            <span className="fb-message-avatar">{initialsFor(selectedPerson)}</span>
+            <MessageAvatar person={selectedPerson} />
             <div style={{ minWidth: 0, flex: 1 }}>
               <strong style={{ display: 'block', color: '#1c1e21' }}>{selectedPerson.fullName || 'FACEBOOM Member'}</strong>
               <small style={{ color: '#65676b' }}>@{selectedPerson.username || 'member'}</small>
@@ -518,7 +529,7 @@ export default function MessagesPanel({ user, profile, onBack }) {
             )}
             {!selectedConversation && messages.length === 0 && (
               <div style={{ margin: 'auto', textAlign: 'center', color: '#65676b', maxWidth: 280 }}>
-                <span className="fb-message-avatar" style={{ margin: '0 auto 10px', width: 58, height: 58, fontSize: 20 }}>{initialsFor(selectedPerson)}</span>
+                <MessageAvatar person={selectedPerson} style={{ margin: '0 auto 10px', width: 58, height: 58, fontSize: 20 }} />
                 <strong style={{ display: 'block', color: '#1c1e21' }}>{selectedPerson.fullName || 'FACEBOOM Member'}</strong>
                 <p style={{ marginTop: 5, fontSize: 13 }}>This is the beginning of your conversation. Send a message to get started.</p>
               </div>
@@ -556,6 +567,7 @@ export default function MessagesPanel({ user, profile, onBack }) {
         .fb-message-person-row { display:flex; align-items:center; gap:12px; width:100%; padding:12px 18px; border:0; border-bottom:1px solid #f0f2f5; background:#fff; cursor:pointer; text-align:left; }
         .fb-message-person-row:hover { background:#f7f8fa; }
         .fb-message-avatar { display:flex; align-items:center; justify-content:center; flex:0 0 46px; width:46px; height:46px; border-radius:50%; background:#e7f3ff; color:#1877f2; font-weight:700; font-size:15px; }
+        .fb-message-avatar-image { object-fit:cover; }
         @media(max-width:600px) { .fb-messenger-chat { height:calc(100dvh - 150px) !important; min-height:440px !important; } .fb-message-person-row { padding:12px; } }
       `}</style>
     </section>
