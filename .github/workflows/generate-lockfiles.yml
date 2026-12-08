@@ -47,8 +47,11 @@ jobs:
         working-directory: workers/flutterwave-payments
         run: npm ci --ignore-scripts
 
-      - name: Capture root npm audit report
+      - name: Capture full root npm audit report
         run: npm audit --json > root-npm-audit.json || true
+
+      - name: Capture production-only root npm audit report
+        run: npm audit --omit=dev --json > root-production-npm-audit.json || true
 
       - name: Capture LiveKit Worker npm audit report
         working-directory: workers/livekit-token
@@ -67,6 +70,7 @@ jobs:
             workers/livekit-token/package-lock.json
             workers/flutterwave-payments/package-lock.json
             root-npm-audit.json
+            root-production-npm-audit.json
             livekit-npm-audit.json
             flutterwave-npm-audit.json
           if-no-files-found: error
