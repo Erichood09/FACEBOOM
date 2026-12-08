@@ -3247,17 +3247,47 @@ test('report-linked account enforcement is denied for closed reports', async () 
     reason: 'spam', details: 'Open report may support enforcement.',
     status: 'open', createdAt: new Date(),
   });
+  await seed('users/bob', { accountStatus: 'active', suspensionUntil: null });
   const moderatorDb = testEnv.authenticatedContext('mod', { moderator: true }).firestore();
-  await assertFails(setDoc(doc(moderatorDb, 'moderationActions/closed-report-warning'), {
+  const closedBatch = writeBatch(moderatorDb);
+  closedBatch.update(doc(moderatorDb, 'users/bob'), {
+    accountStatus: 'active', suspensionUntil: null,
+    moderationReason: 'Closed report enforcement must be denied.',
+    moderationUpdatedAt: serverTimestamp(),
+  });
+  closedBatch.set(doc(moderatorDb, 'moderationAccounts/bob'), {
+    uid: 'bob', accountStatus: 'active', suspensionUntil: null,
+    reason: 'Closed report enforcement must be denied.',
+    moderationActionId: 'closed-report-warning',
+    warningCount: 1, latestWarning: 'Closed report enforcement must be denied.',
+    warningAt: serverTimestamp(), updatedAt: serverTimestamp(),
+  });
+  closedBatch.set(doc(moderatorDb, 'moderationActions/closed-report-warning'), {
     targetUid: 'bob', reportId: 'closed-enforcement-report', moderatorUid: 'mod',
     action: 'warning', reason: 'Closed report enforcement must be denied.',
     durationHours: null, createdAt: serverTimestamp(),
-  }));
-  await assertSucceeds(setDoc(doc(moderatorDb, 'moderationActions/open-report-warning'), {
+  });
+  await assertFails(closedBatch.commit());
+
+  const openBatch = writeBatch(moderatorDb);
+  openBatch.update(doc(moderatorDb, 'users/bob'), {
+    accountStatus: 'active', suspensionUntil: null,
+    moderationReason: 'Open report enforcement is allowed.',
+    moderationUpdatedAt: serverTimestamp(),
+  });
+  openBatch.set(doc(moderatorDb, 'moderationAccounts/bob'), {
+    uid: 'bob', accountStatus: 'active', suspensionUntil: null,
+    reason: 'Open report enforcement is allowed.',
+    moderationActionId: 'open-report-warning',
+    warningCount: 2, latestWarning: 'Open report enforcement is allowed.',
+    warningAt: serverTimestamp(), updatedAt: serverTimestamp(),
+  });
+  openBatch.set(doc(moderatorDb, 'moderationActions/open-report-warning'), {
     targetUid: 'bob', reportId: 'open-enforcement-report', moderatorUid: 'mod',
     action: 'warning', reason: 'Open report enforcement is allowed.',
     durationHours: null, createdAt: serverTimestamp(),
-  }));
+  });
+  await assertSucceeds(openBatch.commit());
 });
 
 test('moderators cannot apply moderation actions to their own accounts', async () => {
