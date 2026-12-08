@@ -627,9 +627,11 @@ service cloud.firestore {
           resource.data.authorId,
           ('audience' in resource.data) ? resource.data.audience : 'Friends'
         );
+      // Firestore cannot prove a query's expiresAt filter against request.time
+      // in list rules. Keep list authorization scoped by audience/relationship;
+      // clients must filter expired Stories in their query. Direct gets remain
+      // protected by the expiry check above.
       allow list: if activeMember()
-        && resource.data.expiresAt is timestamp
-        && resource.data.expiresAt > request.time
         && canViewStory(
           resource.data.authorId,
           ('audience' in resource.data) ? resource.data.audience : 'Friends'
