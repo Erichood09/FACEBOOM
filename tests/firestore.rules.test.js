@@ -2598,7 +2598,6 @@ test('moderator rejection of an appeal is recorded in immutable moderation histo
     suspensionUntil: null,
     moderationReason: 'Appeal accepted',
     moderationUpdatedAt: serverTimestamp(),
-    moderationActionId: acceptedActionId,
   });
   acceptedBatch.set(doc(moderatorDb, 'moderationAccounts/carol'), {
     uid: 'carol',
