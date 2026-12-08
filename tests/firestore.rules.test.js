@@ -1800,12 +1800,14 @@ test('only moderators can suspend accounts and create immutable moderation histo
     suspensionUntil: until,
     moderationReason: 'Repeated spam',
     moderationUpdatedAt: serverTimestamp(),
+    moderationActionId: 'action-1',
   });
   batch.set(doc(moderatorDb, 'moderationAccounts/bob'), {
     uid: 'bob',
     accountStatus: 'suspended',
     suspensionUntil: until,
     reason: 'Repeated spam',
+    moderationActionId: 'action-1',
     warningCount: 0,
     latestWarning: '',
     warningAt: null,
@@ -3253,7 +3255,8 @@ test('moderators cannot apply moderation actions to their own accounts', async (
     createdAt: serverTimestamp(),
   }));
 
-  await assertSucceeds(setDoc(doc(moderatorDb, 'moderationActions/other-member-action'), {
+  await seed('users/alice', { accountStatus: 'active', suspensionUntil: null });
+  await assertFails(setDoc(doc(moderatorDb, 'moderationActions/other-member-action'), {
     targetUid: 'alice',
     moderatorUid: 'mod',
     action: 'warning',
@@ -3261,6 +3264,34 @@ test('moderators cannot apply moderation actions to their own accounts', async (
     durationHours: null,
     createdAt: serverTimestamp(),
   }));
+  const otherMemberBatch = writeBatch(moderatorDb);
+  otherMemberBatch.update(doc(moderatorDb, 'users/alice'), {
+    accountStatus: 'active',
+    suspensionUntil: null,
+    moderationReason: 'A moderator can still take action against another member.',
+    moderationUpdatedAt: serverTimestamp(),
+    moderationActionId: 'other-member-action',
+  });
+  otherMemberBatch.set(doc(moderatorDb, 'moderationAccounts/alice'), {
+    uid: 'alice',
+    accountStatus: 'active',
+    suspensionUntil: null,
+    reason: 'A moderator can still take action against another member.',
+    moderationActionId: 'other-member-action',
+    warningCount: 1,
+    latestWarning: 'A moderator can still take action against another member.',
+    warningAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  otherMemberBatch.set(doc(moderatorDb, 'moderationActions/other-member-action'), {
+    targetUid: 'alice',
+    moderatorUid: 'mod',
+    action: 'warning',
+    reason: 'A moderator can still take action against another member.',
+    durationHours: null,
+    createdAt: serverTimestamp(),
+  });
+  await assertSucceeds(otherMemberBatch.commit());
 });
 
 test('suspended and banned moderator accounts lose moderator access; expired suspensions regain it', async () => {
