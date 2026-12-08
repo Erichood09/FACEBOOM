@@ -1796,6 +1796,14 @@ test('only moderators can suspend accounts and create immutable moderation histo
     moderationUpdatedAt: serverTimestamp(),
   }));
 
+  await assertFails(updateDoc(doc(moderatorDb, 'users/bob'), {
+    accountStatus: 'banned',
+    suspensionUntil: null,
+    moderationReason: 'Direct moderator write without an action must fail.',
+    moderationUpdatedAt: serverTimestamp(),
+    moderationActionId: 'missing-audit-action',
+  }));
+
   const batch = writeBatch(moderatorDb);
   batch.update(doc(moderatorDb, 'users/bob'), {
     accountStatus: 'suspended',
@@ -1808,6 +1816,7 @@ test('only moderators can suspend accounts and create immutable moderation histo
     accountStatus: 'suspended',
     suspensionUntil: until,
     reason: 'Repeated spam',
+    moderationActionId: 'action-1',
     warningCount: 0,
     latestWarning: '',
     warningAt: null,
@@ -2566,17 +2575,49 @@ test('moderator rejection of an appeal is recorded in immutable moderation histo
     status: 'reviewing',
     createdAt: new Date(),
   });
+  const acceptedActionId = 'appeal_appeal-accepted_accepted';
+  await seed('users/carol', {
+    accountStatus: 'suspended',
+    suspensionUntil: new Date(Date.now() + 60 * 60 * 1000),
+    moderationReason: 'Original restriction',
+  });
+  await seed('moderationAccounts/carol', {
+    uid: 'carol',
+    accountStatus: 'suspended',
+    suspensionUntil: new Date(Date.now() + 60 * 60 * 1000),
+    reason: 'Original restriction',
+    warningCount: 0,
+    latestWarning: '',
+    warningAt: null,
+  });
   const acceptedBatch = writeBatch(moderatorDb);
   acceptedBatch.update(doc(moderatorDb, 'moderationAppeals/appeal-accepted'), {
     status: 'accepted',
     reviewedAt: serverTimestamp(),
+  });
+  acceptedBatch.update(doc(moderatorDb, 'users/carol'), {
+    accountStatus: 'active',
+    suspensionUntil: null,
+    moderationReason: 'Appeal accepted',
+    moderationUpdatedAt: serverTimestamp(),
+  });
+  acceptedBatch.set(doc(moderatorDb, 'moderationAccounts/carol'), {
+    uid: 'carol',
+    accountStatus: 'active',
+    suspensionUntil: null,
+    reason: 'Appeal accepted',
+    moderationActionId: acceptedActionId,
+    warningCount: 0,
+    latestWarning: '',
+    warningAt: null,
+    updatedAt: serverTimestamp(),
   });
   acceptedBatch.set(doc(moderatorDb, 'moderationActions/appeal_appeal-accepted_accepted'), {
     targetUid: 'carol',
     appealId: 'appeal-accepted',
     moderatorUid: 'mod',
     action: 'reinstate',
-    reason: 'Appeal accepted; account reinstated after review.',
+    reason: 'Appeal accepted',
     durationHours: null,
     createdAt: serverTimestamp(),
   });
@@ -3207,17 +3248,47 @@ test('report-linked account enforcement is denied for closed reports', async () 
     reason: 'spam', details: 'Open report may support enforcement.',
     status: 'open', createdAt: new Date(),
   });
+  await seed('users/bob', { accountStatus: 'active', suspensionUntil: null });
   const moderatorDb = testEnv.authenticatedContext('mod', { moderator: true }).firestore();
-  await assertFails(setDoc(doc(moderatorDb, 'moderationActions/closed-report-warning'), {
+  const closedBatch = writeBatch(moderatorDb);
+  closedBatch.update(doc(moderatorDb, 'users/bob'), {
+    accountStatus: 'active', suspensionUntil: null,
+    moderationReason: 'Closed report enforcement must be denied.',
+    moderationUpdatedAt: serverTimestamp(),
+  });
+  closedBatch.set(doc(moderatorDb, 'moderationAccounts/bob'), {
+    uid: 'bob', accountStatus: 'active', suspensionUntil: null,
+    reason: 'Closed report enforcement must be denied.',
+    moderationActionId: 'closed-report-warning',
+    warningCount: 1, latestWarning: 'Closed report enforcement must be denied.',
+    warningAt: serverTimestamp(), updatedAt: serverTimestamp(),
+  });
+  closedBatch.set(doc(moderatorDb, 'moderationActions/closed-report-warning'), {
     targetUid: 'bob', reportId: 'closed-enforcement-report', moderatorUid: 'mod',
     action: 'warning', reason: 'Closed report enforcement must be denied.',
     durationHours: null, createdAt: serverTimestamp(),
-  }));
-  await assertSucceeds(setDoc(doc(moderatorDb, 'moderationActions/open-report-warning'), {
+  });
+  await assertFails(closedBatch.commit());
+
+  const openBatch = writeBatch(moderatorDb);
+  openBatch.update(doc(moderatorDb, 'users/bob'), {
+    accountStatus: 'active', suspensionUntil: null,
+    moderationReason: 'Open report enforcement is allowed.',
+    moderationUpdatedAt: serverTimestamp(),
+  });
+  openBatch.set(doc(moderatorDb, 'moderationAccounts/bob'), {
+    uid: 'bob', accountStatus: 'active', suspensionUntil: null,
+    reason: 'Open report enforcement is allowed.',
+    moderationActionId: 'open-report-warning',
+    warningCount: 2, latestWarning: 'Open report enforcement is allowed.',
+    warningAt: serverTimestamp(), updatedAt: serverTimestamp(),
+  });
+  openBatch.set(doc(moderatorDb, 'moderationActions/open-report-warning'), {
     targetUid: 'bob', reportId: 'open-enforcement-report', moderatorUid: 'mod',
     action: 'warning', reason: 'Open report enforcement is allowed.',
     durationHours: null, createdAt: serverTimestamp(),
-  }));
+  });
+  await assertSucceeds(openBatch.commit());
 });
 
 test('moderators cannot apply moderation actions to their own accounts', async () => {
@@ -3255,7 +3326,8 @@ test('moderators cannot apply moderation actions to their own accounts', async (
     createdAt: serverTimestamp(),
   }));
 
-  await assertSucceeds(setDoc(doc(moderatorDb, 'moderationActions/other-member-action'), {
+  await seed('users/alice', { accountStatus: 'active', suspensionUntil: null });
+  await assertFails(setDoc(doc(moderatorDb, 'moderationActions/other-member-action'), {
     targetUid: 'alice',
     moderatorUid: 'mod',
     action: 'warning',
@@ -3263,6 +3335,33 @@ test('moderators cannot apply moderation actions to their own accounts', async (
     durationHours: null,
     createdAt: serverTimestamp(),
   }));
+  const otherMemberBatch = writeBatch(moderatorDb);
+  otherMemberBatch.update(doc(moderatorDb, 'users/alice'), {
+    accountStatus: 'active',
+    suspensionUntil: null,
+    moderationReason: 'A moderator can still take action against another member.',
+    moderationUpdatedAt: serverTimestamp(),
+  });
+  otherMemberBatch.set(doc(moderatorDb, 'moderationAccounts/alice'), {
+    uid: 'alice',
+    accountStatus: 'active',
+    suspensionUntil: null,
+    reason: 'A moderator can still take action against another member.',
+    moderationActionId: 'other-member-action',
+    warningCount: 1,
+    latestWarning: 'A moderator can still take action against another member.',
+    warningAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  otherMemberBatch.set(doc(moderatorDb, 'moderationActions/other-member-action'), {
+    targetUid: 'alice',
+    moderatorUid: 'mod',
+    action: 'warning',
+    reason: 'A moderator can still take action against another member.',
+    durationHours: null,
+    createdAt: serverTimestamp(),
+  });
+  await assertSucceeds(otherMemberBatch.commit());
 });
 
 test('suspended and banned moderator accounts lose moderator access; expired suspensions regain it', async () => {

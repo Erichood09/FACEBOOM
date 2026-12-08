@@ -380,13 +380,14 @@ export default function ModeratorPanel({ user, onBack }) {
           accountStatus: status,
           suspensionUntil: until,
           moderationReason: reason,
-          moderationUpdatedAt: serverTimestamp()
+          moderationUpdatedAt: serverTimestamp(),
         });
         transaction.set(accountRef, {
           uid,
           accountStatus: status,
           suspensionUntil: until,
           reason,
+          moderationActionId: actionRef.id,
           warningCount,
           latestWarning,
           warningAt,
@@ -443,17 +444,17 @@ export default function ModeratorPanel({ user, onBack }) {
         const current = states[appeal.uid] || {};
         batch.update(doc(db, 'users', appeal.uid), {
           accountStatus: 'active', suspensionUntil: null,
-          moderationReason: 'Appeal accepted', moderationUpdatedAt: serverTimestamp()
+          moderationReason: 'Appeal accepted', moderationUpdatedAt: serverTimestamp(),
         });
         batch.set(doc(db, 'moderationAccounts', appeal.uid), {
           uid: appeal.uid, accountStatus: 'active', suspensionUntil: null,
-          reason: 'Appeal accepted', warningCount: current.warningCount || 0,
+          reason: 'Appeal accepted', moderationActionId: `appeal_${appeal.id}_accepted`, warningCount: current.warningCount || 0,
           latestWarning: current.latestWarning || '', warningAt: current.warningAt || null,
           updatedAt: serverTimestamp()
         });
         batch.set(doc(db, 'moderationActions', `appeal_${appeal.id}_${status}`), {
           targetUid: appeal.uid, appealId: appeal.id, moderatorUid: user.uid, action: 'reinstate',
-          reason: 'Appeal accepted; account reinstated after review.',
+          reason: 'Appeal accepted',
           durationHours: null, createdAt: serverTimestamp()
         });
       } else if (status === 'rejected') {
