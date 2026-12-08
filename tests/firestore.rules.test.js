@@ -2976,12 +2976,13 @@ test('moderation audit entries can reference only matching report and appeal cas
 });
 
 
-test('legacy appeal notes are denied to members until a moderator nulls the private field', async () => {
+test('legacy appeal notes must be preserved privately before the member note field can be cleared', async () => {
+  const legacyNote = 'Legacy internal note that must never be exposed.';
   await seed('moderationAppeals/legacy-appeal-note', {
     uid: 'bob',
     reason: 'Please review my account restriction.',
     status: 'rejected',
-    moderatorNote: 'Legacy internal note that must never be exposed.',
+    moderatorNote: legacyNote,
     createdAt: new Date(),
     reviewedAt: new Date(),
   });
@@ -2989,12 +2990,30 @@ test('legacy appeal notes are denied to members until a moderator nulls the priv
   const moderatorDb = testEnv.authenticatedContext('mod', { moderator: true }).firestore();
   const appealRef = doc(moderatorDb, 'moderationAppeals/legacy-appeal-note');
   const memberRef = doc(bobDb, 'moderationAppeals/legacy-appeal-note');
+  const privateNoteRef = doc(moderatorDb, 'moderationAppealNotes/legacy_legacy-appeal-note');
 
   await assertFails(getDoc(memberRef));
   await assertFails(updateDoc(appealRef, { moderatorNote: 'Changed note' }));
-  await assertSucceeds(updateDoc(appealRef, { moderatorNote: null }));
+  // Clearing the legacy field without a matching private copy must fail.
+  await assertFails(updateDoc(appealRef, { moderatorNote: null }));
+
+  const migrationBatch = writeBatch(moderatorDb);
+  migrationBatch.set(privateNoteRef, {
+    appealId: 'legacy-appeal-note',
+    targetUid: 'bob',
+    moderatorUid: 'mod',
+    status: 'rejected',
+    note: legacyNote,
+    createdAt: serverTimestamp(),
+  });
+  migrationBatch.update(appealRef, { moderatorNote: null });
+  await assertSucceeds(migrationBatch.commit());
+
   const after = await assertSucceeds(getDoc(memberRef));
   assert.equal(after.data().moderatorNote, null);
+  const preserved = await assertSucceeds(getDoc(privateNoteRef));
+  assert.equal(preserved.data().note, legacyNote);
+  await assertFails(getDoc(doc(bobDb, 'moderationAppealNotes/legacy_legacy-appeal-note')));
   await assertFails(updateDoc(appealRef, { moderatorNote: 'Re-added note' }));
 });
 
