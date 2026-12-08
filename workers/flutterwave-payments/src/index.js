@@ -1,4 +1,5 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { isAccountEligible } from '../../shared/accountStatus.js';
 
 const FIREBASE_KEYS = createRemoteJWKSet(
   new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com')
@@ -99,12 +100,7 @@ async function authenticate(request, env) {
   if (!profileResponse.ok) return { error: 'Could not verify your FACEBOOM account.', status: 403 };
   const profileDocument = await profileResponse.json();
   const fields = profileDocument.fields || {};
-  const accountStatus = fields.accountStatus?.stringValue || 'active';
-  const suspensionUntil = fields.suspensionUntil?.timestampValue || '';
-  const suspensionExpired = accountStatus === 'suspended'
-    && suspensionUntil
-    && Date.parse(suspensionUntil) <= Date.now();
-  if (accountStatus !== 'active' && !suspensionExpired) {
+  if (!isAccountEligible(fields)) {
     return { error: 'Your account cannot make purchases.', status: 403 };
   }
   const email = fields.email?.stringValue || payload.email || '';
