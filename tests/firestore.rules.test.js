@@ -2221,6 +2221,53 @@ test('message read receipts can only be recorded by the recipient when enabled',
   await assertFails(updateDoc(messageRefForBob, { text: 'Changed message text' }));
 });
 
+test('story view receipts are recorded by eligible viewers and readable only by the story owner', async () => {
+  await seed('stories/viewed-story', {
+    authorId: 'alice', authorName: 'Alice', authorUsername: 'alice',
+    authorPhotoURL: '', mediaUrl: 'https://res.cloudinary.com/example/image/upload/story.jpg',
+    mediaType: 'image', caption: '', audience: 'Friends',
+    createdAt: new Date(), expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+  });
+  await seed('users/alice/friends/bob', { uid: 'bob' });
+  await seed('users/bob/friends/alice', { uid: 'alice' });
+
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const malloryDb = testEnv.authenticatedContext('mallory').firestore();
+  const bobView = doc(bobDb, 'stories/viewed-story/views/bob');
+
+  await assertSucceeds(setDoc(bobView, {
+    userId: 'bob', userName: 'Bob', username: 'bob',
+    photoURL: '', viewedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(updateDoc(bobView, { viewedAt: serverTimestamp() }));
+  await assertSucceeds(getDoc(doc(aliceDb, 'stories/viewed-story/views/bob')));
+  await assertSucceeds(getDocs(collection(aliceDb, 'stories/viewed-story/views')));
+  await assertFails(getDoc(doc(bobDb, 'stories/viewed-story/views/bob')));
+  await assertFails(getDocs(collection(bobDb, 'stories/viewed-story/views')));
+  await assertFails(setDoc(doc(malloryDb, 'stories/viewed-story/views/mallory'), {
+    userId: 'mallory', userName: 'Mallory', username: 'mallory',
+    photoURL: '', viewedAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(aliceDb, 'stories/viewed-story/views/alice'), {
+    userId: 'alice', userName: 'Alice', username: 'alice',
+    photoURL: '', viewedAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(bobDb, 'stories/viewed-story/views/bob'), {
+    userId: 'bob', userName: 'Bob', username: 'bob',
+    photoURL: '', viewedAt: serverTimestamp(), injected: true,
+  }));
+
+  await seed('stories/expired-view-story', {
+    authorId: 'alice', audience: 'Public',
+    expiresAt: new Date(Date.now() - 60 * 60 * 1000),
+  });
+  await assertFails(setDoc(doc(malloryDb, 'stories/expired-view-story/views/mallory'), {
+    userId: 'mallory', userName: 'Mallory', username: 'mallory',
+    photoURL: '', viewedAt: serverTimestamp(),
+  }));
+});
+
 test('story reactions are limited to active viewers of an unexpired story and one reaction per member', async () => {
   await seed('stories/story-alice', {
     authorId: 'alice',

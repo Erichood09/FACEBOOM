@@ -33,6 +33,7 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
   const storyFileInput = useRef(null);
   const [previewUrl, setPreviewUrl] = useState('');
   const [storyReactions, setStoryReactions] = useState([]);
+  const [storyViews, setStoryViews] = useState([]);
   const [savingReaction, setSavingReaction] = useState(false);
 
   useEffect(() => {
@@ -235,6 +236,34 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
     );
   }, [selectedStory?.id, user?.uid]);
 
+  useEffect(() => {
+    setStoryViews([]);
+    if (!selectedStory?.id || !user?.uid) return undefined;
+
+    if (selectedStory.authorId === user.uid) {
+      return onSnapshot(
+        collection(db, 'stories', selectedStory.id, 'views'),
+        (snapshot) => setStoryViews(snapshot.docs.map((item) => ({ id: item.id, ...item.data() }))),
+        (loadError) => {
+          console.error('Load story views:', loadError);
+          setError('Story viewers could not be loaded.');
+        }
+      );
+    }
+
+    const viewRef = doc(db, 'stories', selectedStory.id, 'views', user.uid);
+    setDoc(viewRef, {
+      userId: user.uid,
+      userName: profile?.fullName || user.displayName || 'FACEBOOM member',
+      username: profile?.username || '',
+      photoURL: profile?.photoURL || user.photoURL || '',
+      viewedAt: serverTimestamp()
+    }).catch((viewError) => {
+      console.error('Record story view:', viewError);
+    });
+    return undefined;
+  }, [selectedStory?.id, selectedStory?.authorId, user?.uid, user?.displayName, user?.photoURL, profile?.fullName, profile?.username, profile?.photoURL]);
+
   async function toggleStoryReaction(emoji) {
     if (!selectedStory || savingReaction || selectedStory.authorId === user.uid) return;
     setSavingReaction(true);
@@ -425,6 +454,23 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
               <button type="button" className="fb-story-delete" onClick={() => deleteOwnStory(selectedStory)}>
                 Delete story
               </button>
+            )}
+            {selectedStory.authorId === user.uid && (
+              <div className="fb-story-view-receipts" aria-label="Story viewers">
+                <strong>Seen by {storyViews.length}</strong>
+                {storyViews.length > 0 && (
+                  <ul>
+                    {[...storyViews]
+                      .sort((a, b) => (b.viewedAt?.toMillis?.() || 0) - (a.viewedAt?.toMillis?.() || 0))
+                      .map((viewer) => (
+                        <li key={viewer.id}>
+                          {viewer.userName || 'FACEBOOM member'}
+                          {viewer.username ? <small> @{viewer.username}</small> : null}
+                        </li>
+                      ))}
+                  </ul>
+                )}
+              </div>
             )}
           </div>
           {selectedIndex < visibleStories.length - 1 && (
