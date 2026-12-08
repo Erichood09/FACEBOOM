@@ -663,11 +663,14 @@ function App() {
     return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
   }, [observedPosts, user]);
 
-  // LOAD COMMENTS
+  // Subscribe to comments only while their post's comment section is expanded.
+  // Keep the last snapshot cached when collapsed so reopening is immediate while
+  // the listener is re-established for fresh updates.
   useEffect(() => {
-    if (!user) return;
+    if (!user) return undefined;
 
-    const unsubscribers = posts.map((item) => {
+    const expandedPosts = posts.filter((item) => expandedComments[item.id]);
+    const unsubscribers = expandedPosts.map((item) => {
       const commentsQuery = query(
         collection(db, 'posts', item.id, 'comments'),
         orderBy('createdAt', 'asc')
@@ -685,6 +688,7 @@ function App() {
             ...previous,
             [item.id]: loadedComments
           }));
+          setCommentErrors((previous) => ({ ...previous, [item.id]: '' }));
         },
         (err) => {
           console.error('Comments error:', err);
@@ -697,7 +701,7 @@ function App() {
     });
 
     return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
-  }, [posts, user]);
+  }, [posts, user, expandedComments]);
 
   // SELECT PHOTO OR VIDEO
   function handleMediaChange(event) {
@@ -2550,6 +2554,7 @@ function App() {
                 likedByMe: false
               };
 
+              const hasLoadedComments = Object.prototype.hasOwnProperty.call(commentsByPost, item.id);
               const comments = (commentsByPost[item.id] || []).filter((comment) => !blockedUserIds.includes(comment.authorId));
 
               return (
@@ -2732,16 +2737,19 @@ function App() {
                       [item.id]: !previous[item.id]
                     }))}
                   >
-                    {expandedComments[item.id] ? 'Hide comments' : `View comments (${comments.length})`}
+                    {expandedComments[item.id] ? 'Hide comments' : (hasLoadedComments ? `View comments (${comments.length})` : 'View comments')}
                   </button>
                   </div>
                   {expandedComments[item.id] && (
                   <div style={commentsSectionStyle}>
                     <h3 style={{ marginTop: 0 }}>
-                      Comments ({comments.length})
+                      Comments{hasLoadedComments ? ` (${comments.length})` : ''}
                     </h3>
 
-                    {comments.length === 0 && (
+                    {!hasLoadedComments && !commentErrors[item.id] && (
+                      <p style={{ color: '#777' }}>Loading comments...</p>
+                    )}
+                    {hasLoadedComments && comments.length === 0 && (
                       <p style={{ color: '#777' }}>
                         No comments yet. Be the first to comment!
                       </p>
