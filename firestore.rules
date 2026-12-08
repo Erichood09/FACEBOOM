@@ -1319,6 +1319,7 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.accountStatus
           in ['suspended', 'banned']
+        && exists(/databases/$(database)/documents/moderationAccounts/$(request.auth.uid))
         && get(/databases/$(database)/documents/moderationAccounts/$(request.auth.uid)).data.moderationActionId is string
         && request.resource.data.challengedActionId
           == get(/databases/$(database)/documents/moderationAccounts/$(request.auth.uid)).data.moderationActionId
