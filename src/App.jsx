@@ -1128,7 +1128,9 @@ function App() {
       setAppealMessage('Your appeal has been submitted for moderator review.');
     } catch (err) {
       console.error('Appeal submission failed:', err);
-      setAppealMessage('Unable to submit your appeal. Please try again.');
+      setAppealMessage(err.message === 'Your current moderation decision could not be verified. Please contact FACEBOOM support.'
+        ? err.message
+        : 'Unable to submit your appeal. Please try again.');
     } finally {
       setAppealBusy(false);
     }
