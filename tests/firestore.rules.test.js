@@ -1592,17 +1592,19 @@ test('reports are private to their reporter and moderators, and only moderators 
     createdAt: new Date(),
   }));
 
+  // Moderator-only notes must never be written into reporter-readable report documents.
+  await assertFails(updateDoc(doc(moderatorDb, 'reports/report-1'), {
+    moderatorNote: 'This field must not store moderator-only content.',
+  }));
   // A final decision cannot be saved without its matching audit entry.
   await assertFails(updateDoc(doc(moderatorDb, 'reports/report-1'), {
     status: 'resolved',
-    moderatorNote: 'Reviewed',
     resolvedAt: serverTimestamp(),
   }));
 
   const resolution = writeBatch(moderatorDb);
   resolution.update(doc(moderatorDb, 'reports/report-1'), {
     status: 'resolved',
-    moderatorNote: 'Reviewed',
     resolvedAt: serverTimestamp(),
     auditId: 'report-1-resolution',
   });
