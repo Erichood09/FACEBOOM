@@ -1115,7 +1115,7 @@ service cloud.firestore {
       allow read: if (activeMember() && resource.data.reporterId == request.auth.uid) || isModerator();
       allow update: if isModerator()
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['status', 'moderatorNote', 'resolvedAt', 'auditId'])
+          .hasOnly(['status', 'resolvedAt', 'auditId'])
         && (!('moderatorNote' in request.resource.data)
           || (request.resource.data.moderatorNote is string
             && request.resource.data.moderatorNote.size() <= 1000))
