@@ -2623,7 +2623,11 @@ function App() {
                 <button type="button" onClick={() => setShowSettings(true)}>⚙️ <span>Settings</span></button>
               </aside>
               <div className="fb-home-center">
-                <StoriesTray user={user} profile={profile} blockedUserIds={blockedUserIds} openStoryId={pendingStoryId} onStoryOpened={() => setPendingStoryId('')} />
+                {blockListsLoadedUid === user.uid ? (
+                  <StoriesTray user={user} profile={profile} blockedUserIds={blockedUserIds} openStoryId={pendingStoryId} onStoryOpened={() => setPendingStoryId('')} />
+                ) : (
+                  <p role="status" style={{ color: '#65676b', padding: '12px 16px' }}>Checking privacy settings before showing Stories…</p>
+                )}
 
             <section className="fb-feed-welcome" style={cardStyle}>
               <h2>Welcome to FACEBOOM!</h2>
