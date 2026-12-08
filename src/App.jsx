@@ -1109,8 +1109,16 @@ function App() {
     setAppealBusy(true);
     setAppealMessage('');
     try {
+      const accountSnapshot = await getDoc(doc(db, 'users', user.uid));
+      const challengedActionId = accountSnapshot.exists()
+        ? accountSnapshot.data().moderationActionId
+        : '';
+      if (typeof challengedActionId !== 'string' || !challengedActionId) {
+        throw new Error('Your current moderation decision could not be verified. Please contact FACEBOOM support.');
+      }
       await addDoc(collection(db, 'moderationAppeals'), {
         uid: user.uid,
+        challengedActionId,
         reason: reason.slice(0, 2000),
         status: 'open',
         moderatorNote: null,
