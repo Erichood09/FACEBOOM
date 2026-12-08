@@ -149,13 +149,6 @@ test('pending friend requests cannot be accepted from suspended or banned sender
     accountStatus: 'suspended',
     suspensionUntil: new Date(Date.now() + 60 * 60 * 1000),
   });
-  await seed('moderationAccounts/alice', {
-    uid: 'alice',
-    accountStatus: 'suspended',
-    suspensionUntil: new Date(Date.now() + 60 * 60 * 1000),
-    reason: 'Original restriction',
-    moderationActionId: 'alice-current-restriction',
-  });
   await assertFails(updateDoc(doc(bobDb, 'friendRequests/alice_bob'), {
     status: 'accepted', respondedAt: serverTimestamp(),
   }));
@@ -1855,6 +1848,13 @@ test('suspended members can submit private appeals but active members cannot', a
     accountStatus: 'suspended',
     suspensionUntil: new Date(Date.now() + 60 * 60 * 1000),
   });
+  await seed('moderationAccounts/alice', {
+    uid: 'alice',
+    accountStatus: 'suspended',
+    suspensionUntil: new Date(Date.now() + 60 * 60 * 1000),
+    reason: 'Original restriction',
+    moderationActionId: 'alice-current-restriction',
+  });
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
   const bobDb = testEnv.authenticatedContext('bob').firestore();
 
@@ -2646,7 +2646,6 @@ test('moderator rejection of an appeal is recorded in immutable moderation histo
     accountStatus: 'suspended',
     suspensionUntil: new Date(Date.now() + 60 * 60 * 1000),
     moderationReason: 'Newer restriction',
-    moderationActionId: 'dana-newer-restriction',
   });
   await seed('moderationAccounts/dana', {
     uid: 'dana',
