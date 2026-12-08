@@ -584,6 +584,9 @@ function App() {
         console.error('Block list error:', err);
         setFeedError('Unable to verify your block settings. Posts are hidden until this is resolved.');
         setFeedLoading(false);
+        setSavedPostsLoading(false);
+        setSharedProfileLoading(false);
+        setSharedProfileError('Unable to verify your block settings. This profile cannot be opened right now.');
       }
     );
     const unsubscribeIncoming = onSnapshot(
