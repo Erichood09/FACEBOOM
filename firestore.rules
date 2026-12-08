@@ -1226,7 +1226,19 @@ service cloud.firestore {
         && (!('reportId' in request.resource.data)
           || (request.resource.data.reportId is string
             && exists(/databases/$(database)/documents/reports/$(request.resource.data.reportId))
-            && get(/databases/$(database)/documents/reports/$(request.resource.data.reportId)).data.targetUid == request.resource.data.targetUid))
+            && get(/databases/$(database)/documents/reports/$(request.resource.data.reportId)).data.targetUid == request.resource.data.targetUid
+             && (
+               (request.resource.data.action in ['warning', 'suspend', 'ban', 'reinstate']
+                 && get(/databases/$(database)/documents/reports/$(request.resource.data.reportId)).data.status in ['open', 'reviewing'])
+               || (request.resource.data.action == 'report_review_started'
+                 && getAfter(/databases/$(database)/documents/reports/$(request.resource.data.reportId)).data.status == 'reviewing')
+               || (request.resource.data.action == 'report_resolved'
+                 && getAfter(/databases/$(database)/documents/reports/$(request.resource.data.reportId)).data.status == 'resolved')
+               || (request.resource.data.action == 'report_dismissed'
+                 && getAfter(/databases/$(database)/documents/reports/$(request.resource.data.reportId)).data.status == 'dismissed')
+               || (request.resource.data.action == 'report_reopened'
+                 && getAfter(/databases/$(database)/documents/reports/$(request.resource.data.reportId)).data.status == 'open')
+             )))
         && (!('appealId' in request.resource.data)
           || (request.resource.data.appealId is string
             && exists(/databases/$(database)/documents/moderationAppeals/$(request.resource.data.appealId))

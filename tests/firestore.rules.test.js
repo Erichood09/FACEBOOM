@@ -2952,11 +2952,17 @@ test('moderation audit entries can reference only matching report and appeal cas
   });
   const moderatorDb = testEnv.authenticatedContext('mod', { moderator: true }).firestore();
 
-  await assertSucceeds(setDoc(doc(moderatorDb, 'moderationActions/trace-valid-report'), {
+  const validReportBatch = writeBatch(moderatorDb);
+  validReportBatch.update(doc(moderatorDb, 'reports/trace-report'), {
+    status: 'reviewing',
+    auditId: 'trace-valid-report',
+  });
+  validReportBatch.set(doc(moderatorDb, 'moderationActions/trace-valid-report'), {
     targetUid: 'bob', reportId: 'trace-report', moderatorUid: 'mod',
     action: 'report_review_started', reason: 'Reviewing reported case.',
     durationHours: null, createdAt: serverTimestamp(),
-  }));
+  });
+  await assertSucceeds(validReportBatch.commit());
   await assertSucceeds(setDoc(doc(moderatorDb, 'moderationActions/trace-valid-appeal'), {
     targetUid: 'bob', appealId: 'trace-appeal', moderatorUid: 'mod',
     action: 'appeal_review_started', reason: 'Reviewing appeal case.',
@@ -3147,6 +3153,30 @@ test('moderators can inspect a private-message report record but cannot read the
   await assertSucceeds(getDoc(doc(bobDb, 'conversations/alice_bob/messages/reported-message')));
 });
 
+
+test('report-linked account enforcement is denied for closed reports', async () => {
+  await seed('reports/closed-enforcement-report', {
+    reporterId: 'alice', targetUid: 'bob', contentType: 'account', contentId: 'bob',
+    reason: 'spam', details: 'Closed report must not authorize new enforcement.',
+    status: 'dismissed', createdAt: new Date(),
+  });
+  await seed('reports/open-enforcement-report', {
+    reporterId: 'alice', targetUid: 'bob', contentType: 'account', contentId: 'bob',
+    reason: 'spam', details: 'Open report may support enforcement.',
+    status: 'open', createdAt: new Date(),
+  });
+  const moderatorDb = testEnv.authenticatedContext('mod', { moderator: true }).firestore();
+  await assertFails(setDoc(doc(moderatorDb, 'moderationActions/closed-report-warning'), {
+    targetUid: 'bob', reportId: 'closed-enforcement-report', moderatorUid: 'mod',
+    action: 'warning', reason: 'Closed report enforcement must be denied.',
+    durationHours: null, createdAt: serverTimestamp(),
+  }));
+  await assertSucceeds(setDoc(doc(moderatorDb, 'moderationActions/open-report-warning'), {
+    targetUid: 'bob', reportId: 'open-enforcement-report', moderatorUid: 'mod',
+    action: 'warning', reason: 'Open report enforcement is allowed.',
+    durationHours: null, createdAt: serverTimestamp(),
+  }));
+});
 
 test('moderators cannot apply moderation actions to their own accounts', async () => {
   await seed('users/mod', {
