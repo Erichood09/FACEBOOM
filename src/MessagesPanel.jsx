@@ -167,19 +167,18 @@ export default function MessagesPanel({ user, profile, onBack }) {
     try {
       const conversationId = conversationIdFor(user.uid, person.uid);
       const conversationRef = doc(db, 'conversations', conversationId);
-      const existing = await getDoc(conversationRef);
-      if (existing.exists()) {
-        const data = existing.data();
-        const batch = writeBatch(db);
-        batch.set(
-          doc(db, 'users', user.uid, 'inbox', conversationId),
-          inboxSummary(user.uid, person.uid, conversationId, data)
+      const ownInboxRef = doc(db, 'users', user.uid, 'inbox', conversationId);
+      const [existing, ownInbox] = await Promise.all([
+        getDoc(conversationRef),
+        getDoc(ownInboxRef)
+      ]);
+      // Repair only this member's missing legacy summary. Opening a chat must
+      // not rewrite either participant's activity timestamp or inbox ordering.
+      if (existing.exists() && !ownInbox.exists()) {
+        await setDoc(
+          ownInboxRef,
+          inboxSummary(user.uid, person.uid, conversationId, existing.data())
         );
-        batch.set(
-          doc(db, 'users', person.uid, 'inbox', conversationId),
-          inboxSummary(person.uid, user.uid, conversationId, data)
-        );
-        await batch.commit();
       }
     } catch (err) {
       // Opening a new chat has no conversation to migrate. A blocked or
