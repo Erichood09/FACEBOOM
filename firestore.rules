@@ -1262,7 +1262,15 @@ service cloud.firestore {
       allow update: if isModerator()
         && (
           (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['moderatorNote'])
-            && request.resource.data.moderatorNote == null)
+            && request.resource.data.moderatorNote == null
+            && resource.data.moderatorNote is string
+            && resource.data.moderatorNote.size() > 0
+            && existsAfter(/databases/$(database)/documents/moderationAppealNotes/$( 'legacy_' + appealId))
+            && getAfter(/databases/$(database)/documents/moderationAppealNotes/$( 'legacy_' + appealId)).data.appealId == appealId
+            && getAfter(/databases/$(database)/documents/moderationAppealNotes/$( 'legacy_' + appealId)).data.targetUid == resource.data.uid
+            && getAfter(/databases/$(database)/documents/moderationAppealNotes/$( 'legacy_' + appealId)).data.moderatorUid == request.auth.uid
+            && getAfter(/databases/$(database)/documents/moderationAppealNotes/$( 'legacy_' + appealId)).data.note == resource.data.moderatorNote
+            && getAfter(/databases/$(database)/documents/moderationAppealNotes/$( 'legacy_' + appealId)).data.createdAt == request.time)
           || (
             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedAt'])
             && request.resource.data.status in ['open', 'reviewing', 'accepted', 'rejected']
