@@ -2601,3 +2601,25 @@ body { background: var(--fb-page); color: var(--fb-text); }
   border-radius: 8px;
   background: #f0f2f5;
 }
+
+
+/* Private Story viewer receipts */
+.fb-story-view-receipts {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+  text-align: left;
+}
+.fb-story-view-receipts > strong { display: block; margin-bottom: 6px; }
+.fb-story-view-receipts ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fb-story-view-receipts li { font-size: 13px; }
+.fb-story-view-receipts small { opacity: 0.75; }
