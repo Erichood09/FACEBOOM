@@ -2623,3 +2623,117 @@ body { background: var(--fb-page); color: var(--fb-text); }
 }
 .fb-story-view-receipts li { font-size: 13px; }
 .fb-story-view-receipts small { opacity: 0.75; }
+
+
+/* Facebook Lite-style profile photo and cover controls */
+.fb-profile-page .fb-profile-hero {
+  margin: 14px 0 18px;
+}
+.fb-profile-page .fb-profile-cover {
+  position: relative;
+  min-height: 230px;
+  max-height: 300px;
+  aspect-ratio: 2.7 / 1;
+  border-radius: 8px 8px 0 0;
+  background-position: center 42%;
+  background-size: cover;
+}
+.fb-profile-cover-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  margin-left: auto;
+  padding: 7px 11px;
+  border: 0;
+  border-radius: 7px;
+  background: rgba(255,255,255,.94);
+  color: #1c1e21;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 1px 4px rgba(0,0,0,.2);
+  cursor: pointer;
+}
+.fb-profile-cover-edit:hover,
+.fb-profile-avatar-edit:hover { background: #e7f3ff; }
+.fb-profile-identity {
+  position: relative;
+  align-items: center;
+  gap: 15px;
+  min-height: 104px;
+  padding: 0 16px 13px;
+  border-radius: 0 0 8px 8px;
+}
+.fb-profile-avatar-wrap {
+  position: relative;
+  flex: 0 0 124px;
+  width: 124px;
+  height: 124px;
+  margin-top: -54px;
+}
+.fb-profile-avatar-wrap .fb-profile-avatar-image,
+.fb-profile-avatar-wrap .fb-profile-avatar-fallback {
+  display: block;
+  width: 124px !important;
+  height: 124px !important;
+  margin: 0;
+  border: 4px solid #fff;
+  box-shadow: 0 1px 3px rgba(0,0,0,.16);
+}
+.fb-profile-avatar-edit {
+  position: absolute;
+  right: 4px;
+  bottom: 5px;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #e4e6eb;
+  color: #1c1e21;
+  font-size: 16px;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0,0,0,.18);
+}
+.fb-profile-identity-copy { padding: 13px 0 3px; }
+.fb-profile-identity-copy h2 { font-size: 23px; font-weight: 750; }
+.fb-profile-identity-copy p { font-weight: 600; }
+@media (max-width: 600px) {
+  .fb-profile-page .fb-profile-cover {
+    min-height: 160px;
+    max-height: 210px;
+    aspect-ratio: 1.8 / 1;
+    padding: 9px;
+  }
+  .fb-profile-cover-edit {
+    min-height: 34px;
+    padding: 6px 9px;
+    font-size: 12px;
+  }
+  .fb-profile-identity {
+    align-items: flex-start;
+    gap: 10px;
+    min-height: 82px;
+    padding: 0 10px 12px;
+  }
+  .fb-profile-avatar-wrap {
+    flex-basis: 94px;
+    width: 94px;
+    height: 94px;
+    margin-top: -38px;
+  }
+  .fb-profile-avatar-wrap .fb-profile-avatar-image,
+  .fb-profile-avatar-wrap .fb-profile-avatar-fallback {
+    width: 94px !important;
+    height: 94px !important;
+  }
+  .fb-profile-avatar-edit {
+    right: 1px;
+    bottom: 2px;
+    width: 32px;
+    height: 32px;
+  }
+  .fb-profile-identity-copy { padding-top: 9px; }
+  .fb-profile-identity-copy h2 { font-size: 18px; }
+}
