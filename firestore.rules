@@ -662,6 +662,38 @@ service cloud.firestore {
         && request.resource.data.expiresAt > request.time
         && request.resource.data.expiresAt <= request.time + duration.value(25, 'h');
 
+      // Story view receipts are private to the story owner. A viewer can
+      // record only their own view while the story is still available to them.
+      match /views/{viewerUid} {
+        function canViewParentStoryNow() {
+          let storyData = get(/databases/$(database)/documents/stories/$(storyId)).data;
+          return storyData.authorId != request.auth.uid
+            && canViewStory(storyData.authorId, ('audience' in storyData) ? storyData.audience : 'Friends')
+            && storyData.expiresAt is timestamp
+            && storyData.expiresAt > request.time;
+        }
+
+        allow get, list: if activeMember()
+          && get(/databases/$(database)/documents/stories/$(storyId)).data.authorId == request.auth.uid;
+
+        allow create, update: if activeMember()
+          && viewerUid == request.auth.uid
+          && request.resource.data.keys().hasOnly([
+            'userId', 'userName', 'username', 'photoURL', 'viewedAt'
+          ])
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.userName is string
+          && request.resource.data.userName.size() <= 120
+          && request.resource.data.username is string
+          && request.resource.data.username.size() <= 40
+          && request.resource.data.photoURL is string
+          && request.resource.data.photoURL.size() <= 2048
+          && request.resource.data.viewedAt == request.time
+          && canViewParentStoryNow();
+
+        allow delete: if false;
+      }
+
       // Reactions are separate owner-keyed documents. They never mutate
       // the story itself, and every read/write rechecks its audience and expiry.
       match /reactions/{reactionUid} {
