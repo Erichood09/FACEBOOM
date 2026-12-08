@@ -394,7 +394,7 @@ test('disabled Story alerts do not block a member reaction', async () => {
   }));
 });
 
-test('expired Stories are denied on direct reads while scoped list queries remain audience-limited', async () => {
+test('expired Stories are denied on direct reads and list queries', async () => {
   await seed('stories/current-public-story', {
     authorId: 'alice',
     audience: 'Public',
@@ -409,19 +409,18 @@ test('expired Stories are denied on direct reads while scoped list queries remai
   const bobDb = testEnv.authenticatedContext('bob').firestore();
   await assertSucceeds(getDoc(doc(bobDb, 'stories/current-public-story')));
   await assertFails(getDoc(doc(bobDb, 'stories/expired-public-story')));
-  await assertSucceeds(getDocs(query(
+  const currentStories = await assertSucceeds(getDocs(query(
     collection(bobDb, 'stories'),
     where('authorId', '==', 'alice'),
     where('audience', '==', 'Public'),
     where('expiresAt', '>', new Date(Date.now() + 60 * 1000))
   )));
-  // List rules cannot compare query expiry filters with request.time; the client query excludes expired documents.
-  const scopedWithoutExpiry = await assertSucceeds(getDocs(query(
+  assert.equal(currentStories.size, 1);
+  await assertFails(getDocs(query(
     collection(bobDb, 'stories'),
     where('authorId', '==', 'alice'),
     where('audience', '==', 'Public')
   )));
-  assert.equal(scopedWithoutExpiry.size, 2);
 });
 
 test('members can remove their own story reactions after a block or story expiry', async () => {
