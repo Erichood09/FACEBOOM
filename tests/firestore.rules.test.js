@@ -81,6 +81,31 @@ test('friend requests must use the canonical sender_recipient document ID', asyn
   }));
 });
 
+test('blocked members cannot read existing friend requests in either direction', async () => {
+  await seed('friendRequests/alice_bob', {
+    fromUid: 'alice', toUid: 'bob', status: 'pending', createdAt: new Date(),
+  });
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+
+  // Both participants may read a request before either member blocks the other.
+  await assertSucceeds(getDoc(doc(aliceDb, 'friendRequests/alice_bob')));
+  await assertSucceeds(getDoc(doc(bobDb, 'friendRequests/alice_bob')));
+
+  // A block by either participant makes the existing request unreadable to both.
+  await seed('users/alice/blocked/bob', { uid: 'bob', createdAt: new Date() });
+  await assertFails(getDoc(doc(aliceDb, 'friendRequests/alice_bob')));
+  await assertFails(getDoc(doc(bobDb, 'friendRequests/alice_bob')));
+
+  await seed('friendRequests/mallory_bob', {
+    fromUid: 'mallory', toUid: 'bob', status: 'pending', createdAt: new Date(),
+  });
+  const malloryDb = testEnv.authenticatedContext('mallory').firestore();
+  await seed('users/bob/blocked/mallory', { uid: 'mallory', createdAt: new Date() });
+  await assertFails(getDoc(doc(malloryDb, 'friendRequests/mallory_bob')));
+  await assertFails(getDoc(doc(bobDb, 'friendRequests/mallory_bob')));
+});
+
 test('friend request acceptance requires a server-generated response timestamp', async () => {
   await seed('friendRequests/alice_bob', {
     fromUid: 'alice', toUid: 'bob', status: 'pending',
