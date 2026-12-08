@@ -38,6 +38,7 @@ export default function FriendsPanel({ user, profile, onBack }) {
   const [blockedUserIds, setBlockedUserIds] = useState([]);
   const [blockedByUserIds, setBlockedByUserIds] = useState([]);
   const [blockListsLoaded, setBlockListsLoaded] = useState(false);
+  const [blockListsFailed, setBlockListsFailed] = useState(false);
   const [blockedPeople, setBlockedPeople] = useState([]);
   const [loadingPeople, setLoadingPeople] = useState(true);
   const [busyId, setBusyId] = useState('');
@@ -55,12 +56,22 @@ export default function FriendsPanel({ user, profile, onBack }) {
       setBlockedUserIds(snapshot.docs.map((item) => item.id));
       ownBlocksLoaded = true;
       markLoaded();
-    }, (err) => setError(err.message || 'Unable to load your block list.'));
+    }, (err) => {
+      setBlockListsFailed(true);
+      setLoadingPeople(false);
+      setError('Your block list could not be checked, so member discovery is paused to protect your privacy. Refresh the page to try again.');
+      console.error('Load own block list:', err);
+    });
     const unsubscribeIncoming = onSnapshot(collection(db, 'users', user.uid, 'blockedBy'), (snapshot) => {
       setBlockedByUserIds(snapshot.docs.map((item) => item.id));
       incomingBlocksLoaded = true;
       markLoaded();
-    }, (err) => setError(err.message || 'Unable to load incoming block relationships.'));
+    }, (err) => {
+      setBlockListsFailed(true);
+      setLoadingPeople(false);
+      setError('Your block list could not be checked, so member discovery is paused to protect your privacy. Refresh the page to try again.');
+      console.error('Load incoming block relationships:', err);
+    });
     return () => {
       unsubscribeOwn();
       unsubscribeIncoming();
@@ -100,6 +111,10 @@ export default function FriendsPanel({ user, profile, onBack }) {
   }, [user]);
 
   async function loadPeople(isCurrent = () => true) {
+    if (blockListsFailed) {
+      setLoadingPeople(false);
+      return;
+    }
     if (!blockListsLoaded) {
       setLoadingPeople(true);
       return;
@@ -137,7 +152,7 @@ export default function FriendsPanel({ user, profile, onBack }) {
     // Refresh directory results when either side of a block relationship changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     return () => { active = false; };
-  }, [user.uid, blockedUserIds, blockedByUserIds, blockListsLoaded]);
+  }, [user.uid, blockedUserIds, blockedByUserIds, blockListsLoaded, blockListsFailed]);
 
   const filteredPeople = useMemo(() => {
     const term = searchText.trim().toLowerCase();
@@ -514,7 +529,7 @@ export default function FriendsPanel({ user, profile, onBack }) {
             value={searchText}
             onChange={(event) => setSearchText(event.target.value)}
           />
-          <button className="fb-refresh-button" onClick={loadPeople} disabled={loadingPeople}>
+          <button className="fb-refresh-button" onClick={loadPeople} disabled={loadingPeople || blockListsFailed}>
             {loadingPeople ? 'Loading people...' : 'Refresh people'}
           </button>
           {loadingPeople ? <p className="fb-empty-state">Loading people...</p> : (
@@ -522,7 +537,9 @@ export default function FriendsPanel({ user, profile, onBack }) {
               {filteredPeople.map((person) => personCard(person))}
               {filteredPeople.length === 0 && (
                 <p className="fb-empty-state">
-                  {people.length === 0
+                  {blockListsFailed
+                    ? 'Member discovery is paused because your block list could not be verified. Refresh the page to try again.'
+                    : people.length === 0
                     ? 'No discoverable profiles yet. Other members will appear after they sign in to the updated app.'
                     : 'No people match your search.'}
                 </p>
