@@ -2952,11 +2952,17 @@ test('moderation audit entries can reference only matching report and appeal cas
   });
   const moderatorDb = testEnv.authenticatedContext('mod', { moderator: true }).firestore();
 
-  await assertSucceeds(setDoc(doc(moderatorDb, 'moderationActions/trace-valid-report'), {
+  const validReportBatch = writeBatch(moderatorDb);
+  validReportBatch.update(doc(moderatorDb, 'reports/trace-report'), {
+    status: 'reviewing',
+    auditId: 'trace-valid-report',
+  });
+  validReportBatch.set(doc(moderatorDb, 'moderationActions/trace-valid-report'), {
     targetUid: 'bob', reportId: 'trace-report', moderatorUid: 'mod',
     action: 'report_review_started', reason: 'Reviewing reported case.',
     durationHours: null, createdAt: serverTimestamp(),
-  }));
+  });
+  await assertSucceeds(validReportBatch.commit());
   await assertSucceeds(setDoc(doc(moderatorDb, 'moderationActions/trace-valid-appeal'), {
     targetUid: 'bob', appealId: 'trace-appeal', moderatorUid: 'mod',
     action: 'appeal_review_started', reason: 'Reviewing appeal case.',
