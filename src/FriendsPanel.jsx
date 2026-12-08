@@ -94,7 +94,7 @@ export default function FriendsPanel({ user, profile, onBack }) {
     try {
       const directory = collection(db, 'publicProfiles');
       const hiddenIds = [...new Set([...blockedUserIds, ...blockedByUserIds])];
-      const directoryQuery = hiddenIds.length > 0 && hiddenIds.length <= 30
+      const directoryQuery = hiddenIds.length > 0 && hiddenIds.length <= 10
         ? query(directory, where(documentId(), 'not-in', hiddenIds))
         : directory;
       const snapshot = await getDocs(directoryQuery);
