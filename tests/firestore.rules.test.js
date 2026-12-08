@@ -378,7 +378,7 @@ test('disabled Story alerts do not block a member reaction', async () => {
   }));
 });
 
-test('expired Stories are denied on direct reads and excluded by scoped list queries', async () => {
+test('expired Stories are denied on direct reads while scoped list queries remain audience-limited', async () => {
   await seed('stories/current-public-story', {
     authorId: 'alice',
     audience: 'Public',
