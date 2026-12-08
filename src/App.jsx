@@ -44,6 +44,7 @@ import {
   query,
   orderBy,
   onSnapshot,
+  startAfter,
   deleteDoc,
   updateDoc,
   serverTimestamp,
@@ -178,6 +179,9 @@ function App() {
 
   // COMMENT STATES
   const [commentsByPost, setCommentsByPost] = useState({});
+  const [commentCursors, setCommentCursors] = useState({});
+  const [commentHasMore, setCommentHasMore] = useState({});
+  const [commentLoadingOlder, setCommentLoadingOlder] = useState({});
   const [commentInputs, setCommentInputs] = useState({});
   const [replyInputs, setReplyInputs] = useState({});
   const [replyingToCommentId, setReplyingToCommentId] = useState('');
@@ -726,17 +730,18 @@ function App() {
     return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
   }, [observedPosts, user]);
 
-  // Subscribe to comments only while their post's comment section is expanded.
-  // Keep the last snapshot cached when collapsed so reopening is immediate while
-  // the listener is re-established for fresh updates.
+  // Keep a bounded live window for each expanded post. Older comments are
+  // fetched separately with a stable cursor when the member asks for them.
   useEffect(() => {
     if (!user) return undefined;
 
     const expandedPosts = posts.filter((item) => expandedComments[item.id]);
     const unsubscribers = expandedPosts.map((item) => {
+      let initialPageLoaded = false;
       const commentsQuery = query(
         collection(db, 'posts', item.id, 'comments'),
-        orderBy('createdAt', 'asc')
+        orderBy('createdAt', 'desc'),
+        limit(50)
       );
 
       return onSnapshot(
@@ -747,10 +752,26 @@ function App() {
             ...comment.data()
           }));
 
-          setCommentsByPost((previous) => ({
-            ...previous,
-            [item.id]: loadedComments
-          }));
+          if (!initialPageLoaded) {
+            setCommentCursors((previous) => previous[item.id]
+              ? previous
+              : { ...previous, [item.id]: snapshot.docs[snapshot.docs.length - 1] || null });
+            setCommentHasMore((previous) => Object.prototype.hasOwnProperty.call(previous, item.id)
+              ? previous
+              : { ...previous, [item.id]: snapshot.docs.length === 50 });
+            initialPageLoaded = true;
+          }
+
+          setCommentsByPost((previous) => {
+            const merged = new Map((previous[item.id] || []).map((comment) => [comment.id, comment]));
+            loadedComments.forEach((comment) => merged.set(comment.id, comment));
+            return {
+              ...previous,
+              [item.id]: [...merged.values()].sort((a, b) =>
+                (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0)
+              )
+            };
+          });
           setCommentErrors((previous) => ({ ...previous, [item.id]: '' }));
         },
         (err) => {
@@ -765,6 +786,45 @@ function App() {
 
     return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
   }, [posts, user, expandedComments]);
+
+  async function loadOlderComments(postId) {
+    const cursor = commentCursors[postId];
+    if (!cursor || !commentHasMore[postId] || commentLoadingOlder[postId]) return;
+    setCommentLoadingOlder((previous) => ({ ...previous, [postId]: true }));
+    try {
+      const olderSnapshot = await getDocs(query(
+        collection(db, 'posts', postId, 'comments'),
+        orderBy('createdAt', 'desc'),
+        startAfter(cursor),
+        limit(50)
+      ));
+      const olderComments = olderSnapshot.docs.map((comment) => ({
+        id: comment.id,
+        ...comment.data()
+      }));
+      setCommentsByPost((previous) => {
+        const merged = new Map((previous[postId] || []).map((comment) => [comment.id, comment]));
+        olderComments.forEach((comment) => merged.set(comment.id, comment));
+        return {
+          ...previous,
+          [postId]: [...merged.values()].sort((a, b) =>
+            (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0)
+          )
+        };
+      });
+      setCommentCursors((previous) => ({
+        ...previous,
+        [postId]: olderSnapshot.docs[olderSnapshot.docs.length - 1] || cursor
+      }));
+      setCommentHasMore((previous) => ({ ...previous, [postId]: olderSnapshot.docs.length === 50 }));
+      setCommentErrors((previous) => ({ ...previous, [postId]: '' }));
+    } catch (err) {
+      console.error('Load older comments:', err);
+      setCommentErrors((previous) => ({ ...previous, [postId]: 'Unable to load older comments. Please try again.' }));
+    } finally {
+      setCommentLoadingOlder((previous) => ({ ...previous, [postId]: false }));
+    }
+  }
 
   // SELECT PHOTO OR VIDEO
   function handleMediaChange(event) {
@@ -1356,6 +1416,12 @@ function App() {
         text,
         editedAt: serverTimestamp()
       });
+      setCommentsByPost((previous) => ({
+        ...previous,
+        [postId]: (previous[postId] || []).map((comment) =>
+          comment.id === commentId ? { ...comment, text, editedAt: new Date() } : comment
+        )
+      }));
       setEditingCommentId('');
       setEditingCommentText('');
     } catch (err) {
@@ -1378,6 +1444,12 @@ function App() {
       await deleteDoc(
         doc(db, 'posts', postId, 'comments', commentId)
       );
+      setCommentsByPost((previous) => ({
+        ...previous,
+        [postId]: (previous[postId] || []).filter((comment) =>
+          comment.id !== commentId && comment.parentCommentId !== commentId
+        )
+      }));
     } catch (err) {
       console.error('Delete comment error:', err);
 
@@ -2810,6 +2882,16 @@ function App() {
                       Comments{hasLoadedComments ? ` (${comments.length})` : ''}
                     </h3>
 
+                    {commentHasMore[item.id] && (
+                      <button
+                        type="button"
+                        onClick={() => loadOlderComments(item.id)}
+                        disabled={Boolean(commentLoadingOlder[item.id])}
+                        style={{ border: '1px solid #d0d7de', borderRadius: 18, padding: '7px 13px', background: '#f6f8fa', color: '#1877f2', cursor: commentLoadingOlder[item.id] ? 'default' : 'pointer' }}
+                      >
+                        {commentLoadingOlder[item.id] ? 'Loading older comments...' : 'Load older comments'}
+                      </button>
+                    )}
                     {!hasLoadedComments && !commentErrors[item.id] && (
                       <p style={{ color: '#777' }}>Loading comments...</p>
                     )}
