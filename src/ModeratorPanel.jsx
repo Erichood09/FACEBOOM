@@ -44,13 +44,21 @@ export default function ModeratorPanel({ user, onBack }) {
 
   useEffect(() => {
     let alive = true;
+    let latestReportSnapshotVersion = 0;
+    let reportsCursorInitialized = false;
+    let actionsCursorInitialized = false;
+    let appealsCursorInitialized = false;
     const stopReports = onSnapshot(query(
       collection(db, 'reports'), orderBy('createdAt', 'desc'), limit(30)
     ), async (snap) => {
+      const snapshotVersion = ++latestReportSnapshotVersion;
       const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
       if (!alive) return;
-      setReportCursor(snap.docs[snap.docs.length - 1] || null);
-      setReportHasMore(snap.docs.length === 30);
+      if (!reportsCursorInitialized) {
+        setReportCursor(snap.docs[snap.docs.length - 1] || null);
+        setReportHasMore(snap.docs.length === 30);
+        reportsCursorInitialized = true;
+      }
       const ids = [...new Set(items.map((r) => r.targetUid).filter(Boolean))];
       const pairs = await Promise.all(ids.map(async (uid) => {
         try {
@@ -60,7 +68,7 @@ export default function ModeratorPanel({ user, onBack }) {
           return [uid, { uid, accountStatus: 'unknown', warningCount: 0 }];
         }
       }));
-      if (alive) {
+      if (alive && snapshotVersion === latestReportSnapshotVersion) {
         setStates((current) => ({ ...current, ...Object.fromEntries(pairs) }));
         const latestIds = new Set(items.map((item) => item.id));
         setReports((current) => [
@@ -84,8 +92,11 @@ export default function ModeratorPanel({ user, onBack }) {
         ...latest,
         ...current.filter((item) => !latestIds.has(item.id))
       ]);
-      setHistoryCursor(snap.docs[snap.docs.length - 1] || null);
-      setHistoryHasMore(snap.docs.length === 30);
+      if (!actionsCursorInitialized) {
+        setHistoryCursor(snap.docs[snap.docs.length - 1] || null);
+        setHistoryHasMore(snap.docs.length === 30);
+        actionsCursorInitialized = true;
+      }
       setHistoryError('');
     }, (err) => {
       console.error('Moderation history:', err);
@@ -103,8 +114,11 @@ export default function ModeratorPanel({ user, onBack }) {
         ...latest,
         ...current.filter((item) => !latestIds.has(item.id))
       ]);
-      setAppealCursor(snap.docs[snap.docs.length - 1] || null);
-      setAppealHasMore(snap.docs.length === 30);
+      if (!appealsCursorInitialized) {
+        setAppealCursor(snap.docs[snap.docs.length - 1] || null);
+        setAppealHasMore(snap.docs.length === 30);
+        appealsCursorInitialized = true;
+      }
       setAppealError('');
     }, (err) => {
       console.error('Appeals:', err);
