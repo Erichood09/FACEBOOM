@@ -460,7 +460,7 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
                 <strong>Seen by {storyViews.length}</strong>
                 {storyViews.length > 0 && (
                   <ul>
-                    {storyViews
+                    {[...storyViews]
                       .sort((a, b) => (b.viewedAt?.toMillis?.() || 0) - (a.viewedAt?.toMillis?.() || 0))
                       .map((viewer) => (
                         <li key={viewer.id}>
