@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, startAfter,
-  serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch
+  runTransaction, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch
 } from 'firebase/firestore';
 import { db } from './firebase';
 
@@ -338,29 +338,68 @@ export default function ModeratorPanel({ user, onBack }) {
     setBusy(report.id);
     setError('');
     try {
-      const current = states[uid] || { accountStatus: 'active', warningCount: 0, latestWarning: '', warningAt: null };
-      const status = action === 'suspend' ? 'suspended' : action === 'ban' ? 'banned' : action === 'reinstate' ? 'active' : (current.accountStatus || 'active');
-      const until = action === 'suspend'
+      const userRef = doc(db, 'users', uid);
+      const accountRef = doc(db, 'moderationAccounts', uid);
+      // Keep one immutable audit ID across transaction retries.
+      const actionRef = doc(collection(db, 'moderationActions'));
+      const requestedSuspensionUntil = action === 'suspend'
         ? Timestamp.fromDate(new Date(Date.now() + durationHours * 3600000))
-        : action === 'ban' || action === 'reinstate' ? null : current.suspensionUntil || null;
-      const warningCount = action === 'warning' ? (current.warningCount || 0) + 1 : (current.warningCount || 0);
-      const latestWarning = action === 'warning' ? reason : (current.latestWarning || '');
-      const warningAt = action === 'warning' ? serverTimestamp() : current.warningAt || null;
-      const batch = writeBatch(db);
-      batch.update(doc(db, 'users', uid), {
-        accountStatus: status, suspensionUntil: until,
-        moderationReason: reason, moderationUpdatedAt: serverTimestamp()
+        : null;
+      const nextState = await runTransaction(db, async (transaction) => {
+        const [userSnapshot, accountSnapshot] = await Promise.all([
+          transaction.get(userRef),
+          transaction.get(accountRef)
+        ]);
+        if (!userSnapshot.exists()) throw new Error('Target account no longer exists.');
+        const userData = userSnapshot.data();
+        const accountData = accountSnapshot.exists() ? accountSnapshot.data() : {};
+        const current = {
+          ...accountData,
+          accountStatus: accountData.accountStatus || userData.accountStatus || 'active',
+          suspensionUntil: accountData.suspensionUntil ?? userData.suspensionUntil ?? null,
+          warningCount: accountData.warningCount || 0,
+          latestWarning: accountData.latestWarning || '',
+          warningAt: accountData.warningAt || null
+        };
+        const status = action === 'suspend' ? 'suspended'
+          : action === 'ban' ? 'banned'
+          : action === 'reinstate' ? 'active'
+          : current.accountStatus;
+        const until = action === 'suspend'
+          ? requestedSuspensionUntil
+          : action === 'ban' || action === 'reinstate' ? null : current.suspensionUntil;
+        const warningCount = action === 'warning' ? current.warningCount + 1 : current.warningCount;
+        const latestWarning = action === 'warning' ? reason : current.latestWarning;
+        const warningAt = action === 'warning' ? serverTimestamp() : current.warningAt;
+
+        transaction.update(userRef, {
+          accountStatus: status,
+          suspensionUntil: until,
+          moderationReason: reason,
+          moderationUpdatedAt: serverTimestamp()
+        });
+        transaction.set(accountRef, {
+          uid,
+          accountStatus: status,
+          suspensionUntil: until,
+          reason,
+          warningCount,
+          latestWarning,
+          warningAt,
+          updatedAt: serverTimestamp()
+        });
+        transaction.set(actionRef, {
+          targetUid: uid,
+          reportId: report.id,
+          moderatorUid: user.uid,
+          action,
+          reason,
+          durationHours,
+          createdAt: serverTimestamp()
+        });
+        return { uid, accountStatus: status, suspensionUntil: until, reason, warningCount, latestWarning, warningAt };
       });
-      batch.set(doc(db, 'moderationAccounts', uid), {
-        uid, accountStatus: status, suspensionUntil: until, reason,
-        warningCount, latestWarning, warningAt, updatedAt: serverTimestamp()
-      });
-      batch.set(doc(collection(db, 'moderationActions')), {
-        targetUid: uid, reportId: report.id, moderatorUid: user.uid, action, reason,
-        durationHours, createdAt: serverTimestamp()
-      });
-      await batch.commit();
-      setStates((all) => ({ ...all, [uid]: { uid, accountStatus: status, suspensionUntil: until, reason, warningCount, latestWarning, warningAt } }));
+      setStates((all) => ({ ...all, [uid]: nextState }));
       setReasons((all) => ({ ...all, [report.id]: '' }));
     } catch (err) {
       console.error('Moderation action failed:', err);
