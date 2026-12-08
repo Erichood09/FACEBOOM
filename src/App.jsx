@@ -164,6 +164,7 @@ function App() {
   const [savingPostEdit, setSavingPostEdit] = useState(false);
   const [posts, setPosts] = useState([]);
   const [blockedUserIds, setBlockedUserIds] = useState([]);
+  const [blockListsLoadedUid, setBlockListsLoadedUid] = useState('');
   const [postLikes, setPostLikes] = useState({});
   const [reactionMenuPostId, setReactionMenuPostId] = useState('');
   const [feedLoading, setFeedLoading] = useState(false);
@@ -528,6 +529,11 @@ function App() {
       setSavedPostsLoading(false);
       return undefined;
     }
+    if (blockListsLoadedUid !== user.uid) {
+      setSavedPostItems([]);
+      setSavedPostsLoading(true);
+      return undefined;
+    }
     let active = true;
     setSavedPostsLoading(true);
     Promise.all(savedPostIds.map(async (postId) => {
@@ -550,34 +556,57 @@ function App() {
       setSavedPostsLoading(false);
     });
     return () => { active = false; };
-  }, [user, showSavedPosts, savedPostIds, blockedUserIds]);
+  }, [user, showSavedPosts, savedPostIds, blockedUserIds, blockListsLoadedUid]);
 
   // LOAD THE CURRENT MEMBER'S BLOCK LIST
   useEffect(() => {
     if (!user) {
       setBlockedUserIds([]);
+      setBlockListsLoadedUid('');
       return undefined;
     }
     let ownBlocks = [];
     let incomingBlocks = [];
+    let ownBlocksLoaded = false;
+    let incomingBlocksLoaded = false;
     const updateHiddenMembers = () => {
       setBlockedUserIds([...new Set([...ownBlocks, ...incomingBlocks])]);
+      if (ownBlocksLoaded && incomingBlocksLoaded) setBlockListsLoadedUid(user.uid);
     };
     const unsubscribeOwn = onSnapshot(
       collection(db, 'users', user.uid, 'blocked'),
       (snapshot) => {
         ownBlocks = snapshot.docs.map((item) => item.id);
+        ownBlocksLoaded = true;
         updateHiddenMembers();
       },
-      (err) => console.error('Block list error:', err)
+      (err) => {
+        console.error('Block list error:', err);
+        setFeedError('Unable to verify your block settings. Posts are hidden until this is resolved.');
+        setFeedLoading(false);
+        setSavedPostsLoading(false);
+        setSharedProfileLoading(false);
+        setSharedProfileError('Unable to verify your block settings. This profile cannot be opened right now.');
+        setSavedPostsLoading(false);
+        setSharedProfileLoading(false);
+        setSharedProfileError('Unable to verify your block settings. This profile cannot be opened right now.');
+      }
     );
     const unsubscribeIncoming = onSnapshot(
       collection(db, 'users', user.uid, 'blockedBy'),
       (snapshot) => {
         incomingBlocks = snapshot.docs.map((item) => item.id);
+        incomingBlocksLoaded = true;
         updateHiddenMembers();
       },
-      (err) => console.error('Incoming block list error:', err)
+      (err) => {
+        console.error('Incoming block list error:', err);
+        setFeedError('Unable to verify your block settings. Posts are hidden until this is resolved.');
+        setFeedLoading(false);
+        setSavedPostsLoading(false);
+        setSharedProfileLoading(false);
+        setSharedProfileError('Unable to verify your block settings. This profile cannot be opened right now.');
+      }
     );
     return () => {
       unsubscribeOwn();
@@ -589,6 +618,17 @@ function App() {
   useEffect(() => {
     if (!user) return undefined;
     const profileUid = new URLSearchParams(window.location.search).get('profile');
+    if (profileUid && profileUid !== user.uid && blockListsLoadedUid !== user.uid) {
+      setSharedProfile(null);
+      setSharedProfileLoading(true);
+      return undefined;
+    }
+    if (profileUid && blockedUserIds.includes(profileUid)) {
+      setSharedProfile(null);
+      setSharedProfileLoading(false);
+      setSharedProfileError('This profile is not available.');
+      return undefined;
+    }
     if (!profileUid) {
       setSharedProfile(null);
       setSharedProfileError('');
@@ -643,12 +683,18 @@ function App() {
       });
 
     return () => { active = false; };
-  }, [user]);
+  }, [user, blockListsLoadedUid, blockedUserIds]);
 
   // LOAD ONLY POSTS THAT THE CURRENT MEMBER IS AUTHORIZED TO READ.
   // Firestore rules independently enforce the same audience constraints.
   useEffect(() => {
     if (!user) { setPosts([]); setFriendUserIds([]); return undefined; }
+    if (blockListsLoadedUid !== user.uid) {
+      setPosts([]);
+      setFriendUserIds([]);
+      setFeedLoading(true);
+      return undefined;
+    }
 
     let active = true;
     const unsubscribers = [];
@@ -726,7 +772,7 @@ function App() {
       active = false;
       unsubscribers.forEach((unsubscribe) => unsubscribe());
     };
-  }, [user, blockedUserIds]);
+  }, [user, blockedUserIds, blockListsLoadedUid]);
 
   const observedPosts = useMemo(() => {
     const unique = new Map();
