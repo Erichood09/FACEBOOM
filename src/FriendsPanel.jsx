@@ -58,6 +58,7 @@ export default function FriendsPanel({ user, profile, onBack }) {
       markLoaded();
     }, (err) => {
       setBlockListsFailed(true);
+      setPeople([]);
       setLoadingPeople(false);
       setError('Your block list could not be checked, so member discovery is paused to protect your privacy. Refresh the page to try again.');
       console.error('Load own block list:', err);
@@ -200,7 +201,7 @@ export default function FriendsPanel({ user, profile, onBack }) {
     return () => { active = false; };
   }, [blockedUserIds]);
 
-  const visibleFriends = friends.filter((friend) =>
+  const visibleFriends = (blockListsFailed ? [] : friends).filter((friend) =>
     !blockedUserIds.includes(friend.uid || friend.id)
     && !blockedByUserIds.includes(friend.uid || friend.id)
   );
@@ -209,11 +210,11 @@ export default function FriendsPanel({ user, profile, onBack }) {
   const filteredFriends = visibleFriends.filter((friend) =>
     `${friend.fullName || ''} ${friend.username || ''} ${friend.country || ''}`.toLowerCase().includes(searchTerm)
   );
-  const filteredIncoming = incoming.filter((request) =>
+  const filteredIncoming = (blockListsFailed ? [] : incoming).filter((request) =>
     !isFriend(request.fromUid)
     && `${request.fromName || ''} ${request.fromUsername || ''}`.toLowerCase().includes(searchTerm)
   );
-  const filteredOutgoing = outgoing.filter((request) =>
+  const filteredOutgoing = (blockListsFailed ? [] : outgoing).filter((request) =>
     !isFriend(request.toUid)
     && `${request.toName || ''} ${request.toUsername || ''}`.toLowerCase().includes(searchTerm)
   );
