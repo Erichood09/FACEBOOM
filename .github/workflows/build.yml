@@ -63,10 +63,11 @@ jobs:
       - name: Test Firestore security rules
         run: npm run test:rules
 
-      - name: Report LiveKit Worker dependency audit findings
+      - name: Validate secure LiveKit token worker
         working-directory: workers/livekit-token
-        continue-on-error: true
+        continue-on-error: false
         run: |
+          npm install
           audit_file="$RUNNER_TEMP/faceboom-livekit-audit.json"
           npm audit --json > "$audit_file" || audit_status=$?
           node - "$audit_file" <<'NODE'
@@ -79,11 +80,13 @@ jobs:
           }
           NODE
           echo "npm audit exit status: ${audit_status:-0}"
+          npm run check
 
-      - name: Report Flutterwave Worker dependency audit findings
+      - name: Test Flutterwave test-mode payment worker
         working-directory: workers/flutterwave-payments
-        continue-on-error: true
+        continue-on-error: false
         run: |
+          npm install
           audit_file="$RUNNER_TEMP/faceboom-flutterwave-audit.json"
           npm audit --json > "$audit_file" || audit_status=$?
           node - "$audit_file" <<'NODE'
@@ -96,17 +99,6 @@ jobs:
           }
           NODE
           echo "npm audit exit status: ${audit_status:-0}"
-
-      - name: Validate secure LiveKit token worker
-        working-directory: workers/livekit-token
-        run: |
-          npm install
-          npm run check
-
-      - name: Test Flutterwave test-mode payment worker
-        working-directory: workers/flutterwave-payments
-        run: |
-          npm install
           npm test
 
       - name: Build application
