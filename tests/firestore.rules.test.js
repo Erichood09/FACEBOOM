@@ -1808,7 +1808,6 @@ test('only moderators can suspend accounts and create immutable moderation histo
     suspensionUntil: until,
     moderationReason: 'Repeated spam',
     moderationUpdatedAt: serverTimestamp(),
-    moderationActionId: 'action-1',
   });
   batch.set(doc(moderatorDb, 'moderationAccounts/bob'), {
     uid: 'bob',
@@ -3311,7 +3310,6 @@ test('moderators cannot apply moderation actions to their own accounts', async (
     suspensionUntil: null,
     moderationReason: 'A moderator can still take action against another member.',
     moderationUpdatedAt: serverTimestamp(),
-    moderationActionId: 'other-member-action',
   });
   otherMemberBatch.set(doc(moderatorDb, 'moderationAccounts/alice'), {
     uid: 'alice',
