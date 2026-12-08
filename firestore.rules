@@ -170,7 +170,7 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly([
             'accountStatus', 'suspensionUntil',
-            'moderationReason', 'moderationUpdatedAt'
+            'moderationReason', 'moderationUpdatedAt', 'moderationActionId'
           ])
         && request.resource.data.accountStatus in ['active', 'suspended', 'banned']
         && (request.resource.data.suspensionUntil == null
@@ -178,6 +178,12 @@ service cloud.firestore {
         && request.resource.data.moderationReason is string
         && request.resource.data.moderationReason.size() <= 500
         && request.resource.data.moderationUpdatedAt == request.time
+         && request.resource.data.moderationActionId is string
+         && existsAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.moderationActionId))
+         && getAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.moderationActionId)).data.targetUid == userId
+         && getAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.moderationActionId)).data.moderatorUid == request.auth.uid
+         && getAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.moderationActionId)).data.reason == request.resource.data.moderationReason
+         && getAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.moderationActionId)).data.createdAt == request.time
       );
 
       allow delete: if false;
@@ -1165,7 +1171,7 @@ service cloud.firestore {
         && request.auth.uid != targetUid
         && request.resource.data.uid == targetUid
         && request.resource.data.keys().hasOnly([
-          'uid', 'accountStatus', 'suspensionUntil', 'reason',
+          'uid', 'accountStatus', 'suspensionUntil', 'reason', 'moderationActionId',
           'warningCount', 'latestWarning', 'warningAt', 'updatedAt'
         ])
         && request.resource.data.accountStatus in ['active', 'suspended', 'banned']
@@ -1173,6 +1179,12 @@ service cloud.firestore {
           || request.resource.data.suspensionUntil is timestamp)
         && request.resource.data.reason is string
         && request.resource.data.reason.size() <= 500
+         && request.resource.data.moderationActionId is string
+         && existsAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.moderationActionId))
+         && getAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.moderationActionId)).data.targetUid == targetUid
+         && getAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.moderationActionId)).data.moderatorUid == request.auth.uid
+         && getAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.moderationActionId)).data.reason == request.resource.data.reason
+         && getAfter(/databases/$(database)/documents/moderationActions/$(request.resource.data.moderationActionId)).data.createdAt == request.time
         && request.resource.data.warningCount is int
         && request.resource.data.warningCount >= 0
         && request.resource.data.latestWarning is string
@@ -1185,6 +1197,8 @@ service cloud.firestore {
           == request.resource.data.accountStatus
         && getAfter(/databases/$(database)/documents/users/$(targetUid)).data.suspensionUntil
           == request.resource.data.suspensionUntil;
+         && getAfter(/databases/$(database)/documents/users/$(targetUid)).data.moderationActionId
+           == request.resource.data.moderationActionId;
       allow delete: if false;
     }
 
@@ -1223,6 +1237,38 @@ service cloud.firestore {
           || (request.resource.data.durationHours is int
             && request.resource.data.durationHours in [24, 168, 720]))
         && request.resource.data.createdAt == request.time
+         && (
+           !(request.resource.data.action in ['warning', 'suspend', 'ban', 'reinstate'])
+           || (
+             existsAfter(/databases/$(database)/documents/users/$(request.resource.data.targetUid))
+             && existsAfter(/databases/$(database)/documents/moderationAccounts/$(request.resource.data.targetUid))
+             && getAfter(/databases/$(database)/documents/users/$(request.resource.data.targetUid)).data.moderationActionId == actionId
+             && getAfter(/databases/$(database)/documents/moderationAccounts/$(request.resource.data.targetUid)).data.moderationActionId == actionId
+             && getAfter(/databases/$(database)/documents/users/$(request.resource.data.targetUid)).data.moderationReason == request.resource.data.reason
+             && getAfter(/databases/$(database)/documents/moderationAccounts/$(request.resource.data.targetUid)).data.reason == request.resource.data.reason
+             && getAfter(/databases/$(database)/documents/users/$(request.resource.data.targetUid)).data.accountStatus
+               == getAfter(/databases/$(database)/documents/moderationAccounts/$(request.resource.data.targetUid)).data.accountStatus
+             && getAfter(/databases/$(database)/documents/users/$(request.resource.data.targetUid)).data.suspensionUntil
+               == getAfter(/databases/$(database)/documents/moderationAccounts/$(request.resource.data.targetUid)).data.suspensionUntil
+             && (
+               (request.resource.data.action == 'warning'
+                 && getAfter(/databases/$(database)/documents/users/$(request.resource.data.targetUid)).data.accountStatus
+                   == get(/databases/$(database)/documents/users/$(request.resource.data.targetUid)).data.accountStatus
+                 && getAfter(/databases/$(database)/documents/users/$(request.resource.data.targetUid)).data.suspensionUntil
+                   == get(/databases/$(database)/documents/users/$(request.resource.data.targetUid)).data.suspensionUntil)
+               || (request.resource.data.action == 'suspend'
+                 && getAfter(/databases/$(database)/documents/users/$(request.resource.data.targetUid)).data.accountStatus == 'suspended'
+                 && getAfter(/databases/$(database)/documents/users/$(request.resource.data.targetUid)).data.suspensionUntil > request.time
+                 && request.resource.data.durationHours in [24, 168, 720])
+               || (request.resource.data.action == 'ban'
+                 && getAfter(/databases/$(database)/documents/users/$(request.resource.data.targetUid)).data.accountStatus == 'banned'
+                 && getAfter(/databases/$(database)/documents/users/$(request.resource.data.targetUid)).data.suspensionUntil == null)
+               || (request.resource.data.action == 'reinstate'
+                 && getAfter(/databases/$(database)/documents/users/$(request.resource.data.targetUid)).data.accountStatus == 'active'
+                 && getAfter(/databases/$(database)/documents/users/$(request.resource.data.targetUid)).data.suspensionUntil == null)
+             )
+           )
+         )
         && (!('reportId' in request.resource.data)
           || (request.resource.data.reportId is string
             && exists(/databases/$(database)/documents/reports/$(request.resource.data.reportId))
