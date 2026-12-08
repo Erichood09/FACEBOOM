@@ -28,7 +28,7 @@ export default function SharedProfileTimeline({ user, profileUid }) {
         if (user.uid !== profileUid) {
           const [viewerBlocked, profileBlocked] = await Promise.all([
             getDoc(doc(db, 'users', user.uid, 'blocked', profileUid)),
-            getDoc(doc(db, 'users', profileUid, 'blocked', user.uid))
+            getDoc(doc(db, 'users', user.uid, 'blockedBy', profileUid))
           ]);
           if (viewerBlocked.exists() || profileBlocked.exists()) {
             if (active) setStatus('unavailable');
