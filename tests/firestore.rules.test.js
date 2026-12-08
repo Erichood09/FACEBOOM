@@ -1794,6 +1794,14 @@ test('only moderators can suspend accounts and create immutable moderation histo
     moderationUpdatedAt: serverTimestamp(),
   }));
 
+  await assertFails(updateDoc(doc(moderatorDb, 'users/bob'), {
+    accountStatus: 'banned',
+    suspensionUntil: null,
+    moderationReason: 'Direct moderator write without an action must fail.',
+    moderationUpdatedAt: serverTimestamp(),
+    moderationActionId: 'missing-audit-action',
+  }));
+
   const batch = writeBatch(moderatorDb);
   batch.update(doc(moderatorDb, 'users/bob'), {
     accountStatus: 'suspended',
@@ -2566,17 +2574,50 @@ test('moderator rejection of an appeal is recorded in immutable moderation histo
     status: 'reviewing',
     createdAt: new Date(),
   });
+  const acceptedActionId = 'appeal_appeal-accepted_accepted';
+  await seed('users/carol', {
+    accountStatus: 'suspended',
+    suspensionUntil: new Date(Date.now() + 60 * 60 * 1000),
+    moderationReason: 'Original restriction',
+  });
+  await seed('moderationAccounts/carol', {
+    uid: 'carol',
+    accountStatus: 'suspended',
+    suspensionUntil: new Date(Date.now() + 60 * 60 * 1000),
+    reason: 'Original restriction',
+    warningCount: 0,
+    latestWarning: '',
+    warningAt: null,
+  });
   const acceptedBatch = writeBatch(moderatorDb);
   acceptedBatch.update(doc(moderatorDb, 'moderationAppeals/appeal-accepted'), {
     status: 'accepted',
     reviewedAt: serverTimestamp(),
+  });
+  acceptedBatch.update(doc(moderatorDb, 'users/carol'), {
+    accountStatus: 'active',
+    suspensionUntil: null,
+    moderationReason: 'Appeal accepted',
+    moderationUpdatedAt: serverTimestamp(),
+    moderationActionId: acceptedActionId,
+  });
+  acceptedBatch.set(doc(moderatorDb, 'moderationAccounts/carol'), {
+    uid: 'carol',
+    accountStatus: 'active',
+    suspensionUntil: null,
+    reason: 'Appeal accepted',
+    moderationActionId: acceptedActionId,
+    warningCount: 0,
+    latestWarning: '',
+    warningAt: null,
+    updatedAt: serverTimestamp(),
   });
   acceptedBatch.set(doc(moderatorDb, 'moderationActions/appeal_appeal-accepted_accepted'), {
     targetUid: 'carol',
     appealId: 'appeal-accepted',
     moderatorUid: 'mod',
     action: 'reinstate',
-    reason: 'Appeal accepted; account reinstated after review.',
+    reason: 'Appeal accepted',
     durationHours: null,
     createdAt: serverTimestamp(),
   });
