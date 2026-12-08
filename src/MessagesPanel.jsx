@@ -85,7 +85,7 @@ export default function MessagesPanel({ user, profile, onBack }) {
     async function loadPeople() {
       try {
         const directory = collection(db, 'publicProfiles');
-        const directoryQuery = blockedUserIds.length > 0 && blockedUserIds.length <= 30
+        const directoryQuery = blockedUserIds.length > 0 && blockedUserIds.length <= 10
           ? query(directory, where(documentId(), 'not-in', blockedUserIds))
           : directory;
         const snap = await getDocs(directoryQuery);
