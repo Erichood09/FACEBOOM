@@ -1866,6 +1866,14 @@ test('suspended members can submit private appeals but active members cannot', a
     moderatorNote: null,
     createdAt: serverTimestamp(),
   }));
+  await assertFails(setDoc(doc(aliceDb, 'moderationAppeals/forged-stale-action'), {
+    uid: 'alice',
+    challengedActionId: 'alice-older-restriction',
+    reason: 'I want to appeal an older moderation decision.',
+    status: 'open',
+    moderatorNote: null,
+    createdAt: serverTimestamp(),
+  }));
   await assertFails(setDoc(doc(bobDb, 'moderationAppeals/appeal-2'), {
     uid: 'bob',
     reason: 'I want to appeal even though my account is active.',
