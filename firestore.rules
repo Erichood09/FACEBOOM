@@ -1122,7 +1122,13 @@ service cloud.firestore {
           'parentContentId', 'conversationId',
           'reason', 'details', 'status', 'createdAt'
         ]);
-      allow read: if (activeMember() && resource.data.reporterId == request.auth.uid) || isModerator();
+      // Legacy reports may contain an old moderatorNote field. Firestore
+      // cannot hide individual fields, so keep those whole documents private
+      // from reporters until the note is migrated to moderationCaseNotes.
+      allow read: if (isModerator()
+        || (activeMember()
+          && resource.data.reporterId == request.auth.uid
+          && !('moderatorNote' in resource.data)));
       allow update: if isModerator()
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['status', 'resolvedAt', 'auditId'])
