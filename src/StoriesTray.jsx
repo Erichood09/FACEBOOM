@@ -31,6 +31,7 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const storyFileInput = useRef(null);
+  const processedOpenStoryRequestRef = useRef('');
   const [previewUrl, setPreviewUrl] = useState('');
   const [storyReactions, setStoryReactions] = useState([]);
   const [storyViews, setStoryViews] = useState([]);
@@ -125,7 +126,13 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
 
   // Open a Story requested by a notification. Firestore rules enforce visibility.
   useEffect(() => {
-    if (!openStoryId || !user?.uid) return undefined;
+    if (!openStoryId || !user?.uid) {
+      processedOpenStoryRequestRef.current = '';
+      return undefined;
+    }
+    const requestKey = `${user.uid}:${openStoryId}:${blockedUserIds.join('|')}`;
+    if (processedOpenStoryRequestRef.current === requestKey) return undefined;
+    processedOpenStoryRequestRef.current = requestKey;
     let active = true;
     async function openRequestedStory() {
       try {
@@ -148,7 +155,7 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
     }
     openRequestedStory();
     return () => { active = false; };
-  }, [openStoryId, user?.uid, blockedUserIds, onStoryOpened, stories]);
+  }, [openStoryId, user?.uid, blockedUserIds, onStoryOpened]);
 
   async function publishStory(event) {
     event.preventDefault();
