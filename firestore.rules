@@ -1323,6 +1323,7 @@ service cloud.firestore {
     match /moderationAppeals/{appealId} {
       allow create: if signedIn()
         && request.resource.data.uid == request.auth.uid
+        && appealId == 'appeal_' + request.resource.data.challengedActionId
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.accountStatus
           in ['suspended', 'banned']
