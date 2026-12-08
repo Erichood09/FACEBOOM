@@ -29,6 +29,7 @@ import {
   sendEmailVerification,
   reload,
   onAuthStateChanged,
+  onIdTokenChanged,
   getIdTokenResult,
   signOut
 } from 'firebase/auth';
@@ -205,6 +206,39 @@ function App() {
     });
 
     return () => unsubscribe();
+  }, []);
+
+  // Re-check moderator UI whenever Firebase issues or refreshes an ID token.
+  // Firestore rules remain authoritative; this only keeps the visible controls
+  // aligned with the latest token claim.
+  useEffect(() => {
+    let active = true;
+    const unsubscribe = onIdTokenChanged(auth, async (currentUser) => {
+      if (!currentUser) {
+        if (active) {
+          setIsModerator(false);
+          setShowModerator(false);
+        }
+        return;
+      }
+      try {
+        const token = await getIdTokenResult(currentUser);
+        if (!active) return;
+        const moderator = token.claims.moderator === true;
+        setIsModerator(moderator);
+        if (!moderator) setShowModerator(false);
+      } catch (tokenError) {
+        console.error('Refresh moderator claim state:', tokenError);
+        if (active) {
+          setIsModerator(false);
+          setShowModerator(false);
+        }
+      }
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   // Load only this member's own appeal records for the restricted-account screen.
