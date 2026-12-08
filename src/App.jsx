@@ -2446,20 +2446,47 @@ function App() {
                     {!coverPhotoPreview && !profile.coverPhotoURL && (
                       <span style={coverPlaceholderStyle}>Add a cover photo to personalize your profile</span>
                     )}
+                    <button
+                      type="button"
+                      className="fb-profile-cover-edit"
+                      onClick={() => {
+                        setProfileMessage('');
+                        setProfileError('');
+                        setEditingProfile(true);
+                      }}
+                      aria-label="Change cover photo"
+                    >
+                      <span aria-hidden="true">📷</span> Edit cover photo
+                    </button>
                   </div>
                   <div className="fb-profile-identity">
-                    {profilePhotoPreview || profile.photoURL ? (
-                      <img
-                        className="fb-profile-avatar-image"
-                        src={profilePhotoPreview || profile.photoURL}
-                        alt="Profile"
-                        style={profileImageStyle}
-                      />
-                    ) : (
-                      <div className="fb-profile-avatar-fallback" style={avatarStyle}>
-                        {(profile.fullName || user.email || 'U').charAt(0).toUpperCase()}
-                      </div>
-                    )}
+                    <div className="fb-profile-avatar-wrap">
+                      {profilePhotoPreview || profile.photoURL ? (
+                        <img
+                          className="fb-profile-avatar-image"
+                          src={profilePhotoPreview || profile.photoURL}
+                          alt="Profile"
+                          style={profileImageStyle}
+                        />
+                      ) : (
+                        <div className="fb-profile-avatar-fallback" style={avatarStyle}>
+                          {(profile.fullName || user.email || 'U').charAt(0).toUpperCase()}
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        className="fb-profile-avatar-edit"
+                        onClick={() => {
+                          setProfileMessage('');
+                          setProfileError('');
+                          setEditingProfile(true);
+                        }}
+                        aria-label="Change profile picture"
+                        title="Change profile picture"
+                      >
+                        📷
+                      </button>
+                    </div>
                     <div className="fb-profile-identity-copy">
                       <h2>{profile.fullName || 'Your Name'}</h2>
                       <p>@{profile.username || 'username'}</p>
