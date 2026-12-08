@@ -334,77 +334,136 @@ export default function MessagesPanel({ user, profile, onBack }) {
     });
   }
 
-  const panelStyle = { background: '#fff', border: '1px solid #ddd', borderRadius: 10, padding: 16, marginBottom: 16 };
+  function returnToInbox() {
+    setSelectedPerson(null);
+    setMessages([]);
+    setError('');
+  }
+
+  const panelStyle = { background: '#fff', border: '1px solid #e4e6eb', borderRadius: 12, padding: 16, marginBottom: 16 };
   const buttonStyle = { border: '1px solid #d0d7de', background: '#f6f8fa', borderRadius: 8, padding: '9px 12px', cursor: 'pointer' };
-  const activeStyle = { ...buttonStyle, background: '#e7f1ff', borderColor: '#1877f2' };
+  const initialsFor = (person) => (person?.fullName || person?.username || 'M')
+    .split(/\\s+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join('');
 
   return (
-    <section className="fb-messages-panel">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <h2 style={{ color: '#1877f2', margin: '4px 0 14px' }}>Private Messages</h2>
+    <section className="fb-messages-panel" style={{ width: '100%', maxWidth: 900, margin: '0 auto' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+        <h2 style={{ color: '#1877f2', margin: 0, fontSize: 22 }}>Messages</h2>
         <button type="button" style={buttonStyle} onClick={onBack}>Back to Home</button>
       </div>
-      {error && <p style={{ color: '#b42318' }}>{error}</p>}
-      <div className="fb-message-layout" style={{ display: 'grid', gridTemplateColumns: 'minmax(230px, 0.85fr) minmax(280px, 1.5fr)', gap: 14 }}>
-        <div className="fb-inbox-panel" style={panelStyle}>
-          <h3 style={{ marginTop: 0 }}>Your Inbox</h3>
-          <input aria-label="Search conversations" value={inboxSearch} onChange={(event) => setInboxSearch(event.target.value)} placeholder="Search your conversations" className="fb-search-input" style={{ marginBottom: 10 }} />
-          {visibleConversations.length === 0 && <p style={{ color: '#666' }}>{inboxSearch.trim() ? 'No conversations match your search.' : 'No conversations yet. Search for a member below to send the first message.'}</p>}
-          {visibleConversations.map((conversation) => {
-            const person = people.find((item) => item.uid === conversation.otherUid);
-            const active = selectedPerson?.uid === conversation.otherUid;
+      {error && <p role="alert" style={{ color: '#b42318', background: '#fff1f0', padding: 10, borderRadius: 8, marginBottom: 12 }}>{error}</p>}
+
+      {!selectedPerson ? (
+        <div className="fb-messenger-inbox" style={{ ...panelStyle, padding: 0, overflow: 'hidden' }}>
+          <div style={{ padding: '18px 18px 12px', borderBottom: '1px solid #e4e6eb' }}>
+            <h3 style={{ margin: '0 0 12px', fontSize: 19 }}>Your conversations</h3>
+            <label htmlFor="fb-new-message-search" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#65676b', marginBottom: 6 }}>Start a new message</label>
+            <input
+              id="fb-new-message-search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search by name or username"
+              style={{ width: '100%', padding: 12, border: '1px solid #ccd0d5', borderRadius: 22, background: '#f0f2f5' }}
+            />
+          </div>
+
+          {search.trim() && (
+            <div style={{ borderBottom: '1px solid #e4e6eb', padding: 12 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#65676b', margin: '0 6px 8px' }}>MEMBERS</div>
+              {loadingPeople ? <p style={{ padding: 8, color: '#65676b' }}>Finding members...</p>
+                : filteredPeople.length === 0 ? <p style={{ padding: 8, color: '#65676b' }}>No matching members found.</p>
+                : filteredPeople.slice(0, 30).map((person) => (
+                  <button key={person.uid} type="button" onClick={() => openPerson(person)} className="fb-message-person-row">
+                    <span className="fb-message-avatar">{initialsFor(person)}</span>
+                    <span style={{ minWidth: 0, textAlign: 'left' }}>
+                      <strong style={{ display: 'block', color: '#1c1e21' }}>{person.fullName || 'FACEBOOM Member'}</strong>
+                      <small style={{ color: '#65676b' }}>@{person.username || 'member'}{person.country ? ` · ${person.country}` : ''}</small>
+                    </span>
+                  </button>
+                ))}
+            </div>
+          )}
+
+          <div style={{ padding: '14px 18px 8px' }}>
+            <h3 style={{ margin: 0, fontSize: 16 }}>Recent messages</h3>
+          </div>
+          {visibleConversations.length === 0 ? (
+            <p style={{ color: '#65676b', textAlign: 'center', padding: '28px 18px' }}>
+              {inboxSearch.trim() ? 'No conversations match your search.' : 'No conversations yet. Search for a member above, then select their name to open a chat.'}
+            </p>
+          ) : visibleConversations.map((conversation) => {
+            const person = people.find((item) => item.uid === conversation.otherUid) || {
+              uid: conversation.otherUid, fullName: 'FACEBOOM Member', username: ''
+            };
             return (
-              <button key={conversation.id} type="button" onClick={() => openConversation(conversation)} style={{ ...(active ? activeStyle : buttonStyle), display: 'block', width: '100%', textAlign: 'left', marginBottom: 8 }}>
-                <strong>{person?.fullName || 'FACEBOOM Member'}</strong>
-                <span style={{ display: 'block', color: '#666', fontSize: 13, overflowWrap: 'anywhere' }}>{conversation.lastMessage || 'Open conversation'}</span>
+              <button key={conversation.id} type="button" onClick={() => openConversation(conversation)} className="fb-message-person-row">
+                <span className="fb-message-avatar">{initialsFor(person)}</span>
+                <span style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
+                  <strong style={{ display: 'block', color: '#1c1e21' }}>{person.fullName}</strong>
+                  <small style={{ display: 'block', color: '#65676b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {conversation.lastSenderId === user.uid ? 'You: ' : ''}{conversation.lastMessage || 'Open conversation'}
+                  </small>
+                </span>
+                <span aria-hidden="true" style={{ color: '#8a8d91', fontSize: 22 }}>›</span>
               </button>
             );
           })}
-          <hr style={{ border: 0, borderTop: '1px solid #eee', margin: '16px 0' }} />
-          <h3>Start a new conversation</h3>
-          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name, username or country" style={{ width: '100%', boxSizing: 'border-box', padding: 10, border: '1px solid #ccc', borderRadius: 8, marginBottom: 10 }} />
-          {loadingPeople ? <p>Loading members...</p> : filteredPeople.length === 0 ? <p style={{ color: '#666' }}>No matching members found.</p> : filteredPeople.slice(0, 50).map((person) => (
-            <button key={person.uid} type="button" onClick={() => openPerson(person)} style={{ ...(selectedPerson?.uid === person.uid ? activeStyle : buttonStyle), display: 'block', width: '100%', textAlign: 'left', marginBottom: 7 }}>
-              <strong>{person.fullName || 'FACEBOOM Member'}</strong>
-              <span style={{ display: 'block', color: '#666', fontSize: 12 }}>@{person.username || 'member'} {person.country ? `· ${person.country}` : ''}</span>
-            </button>
-          ))}
         </div>
-
-        <div className="fb-chat-panel" style={{ ...panelStyle, minHeight: 440, display: 'flex', flexDirection: 'column' }}>
-          {!selectedPerson ? (
-            <div style={{ margin: 'auto', textAlign: 'center', color: '#666' }}>
-              <h3>Select a member</h3>
-              <p>Choose someone from the list to start a private conversation.</p>
+      ) : (
+        <div className="fb-messenger-chat" style={{ ...panelStyle, padding: 0, minHeight: 560, height: 'min(72vh, 760px)', display: 'flex', flexDirection: 'column', overflow: 'hidden', marginBottom: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', borderBottom: '1px solid #e4e6eb', boxShadow: '0 1px 2px rgba(0,0,0,.04)' }}>
+            <button type="button" onClick={returnToInbox} aria-label="Back to conversations" style={{ ...buttonStyle, border: 0, background: 'transparent', color: '#1877f2', fontSize: 15, fontWeight: 700, padding: '8px 4px' }}>‹ Chats</button>
+            <span className="fb-message-avatar">{initialsFor(selectedPerson)}</span>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <strong style={{ display: 'block', color: '#1c1e21' }}>{selectedPerson.fullName || 'FACEBOOM Member'}</strong>
+              <small style={{ color: '#65676b' }}>@{selectedPerson.username || 'member'}</small>
             </div>
-          ) : (
-            <>
-              <div style={{ borderBottom: '1px solid #eee', paddingBottom: 10, marginBottom: 12 }}>
-                <strong>{selectedPerson.fullName || 'FACEBOOM Member'}</strong>
-                <div style={{ color: '#666', fontSize: 13 }}>Private conversation</div>
-                <SafetyActions user={user} targetUid={selectedPerson.uid} targetName={selectedPerson.fullName} contentType="account" contentId={selectedPerson.uid} />
+            <SafetyActions user={user} targetUid={selectedPerson.uid} targetName={selectedPerson.fullName} contentType="account" contentId={selectedPerson.uid} />
+          </div>
+
+          <div className="fb-message-history" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10, padding: 16, background: '#fff' }}>
+            {!selectedConversation && messages.length === 0 && (
+              <div style={{ margin: 'auto', textAlign: 'center', color: '#65676b', maxWidth: 280 }}>
+                <span className="fb-message-avatar" style={{ margin: '0 auto 10px', width: 58, height: 58, fontSize: 20 }}>{initialsFor(selectedPerson)}</span>
+                <strong style={{ display: 'block', color: '#1c1e21' }}>{selectedPerson.fullName || 'FACEBOOM Member'}</strong>
+                <p style={{ marginTop: 5, fontSize: 13 }}>This is the beginning of your conversation. Send a message to get started.</p>
               </div>
-              <div style={{ flex: 1, minHeight: 280, maxHeight: 440, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 9, padding: '4px 2px' }}>
-                {!selectedConversation && <p style={{ color: '#666', textAlign: 'center' }}>This is the start of your conversation. Send a message when you're ready.</p>}
-                {messages.map((message) => {
-                  const mine = message.senderId === user.uid;
-                  return <div key={message.id} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '82%', background: mine ? '#e7f1ff' : '#f1f3f5', padding: '9px 12px', borderRadius: 12, overflowWrap: 'anywhere' }}>
-                    <div style={{ fontSize: 11, color: '#666', marginBottom: 3 }}>{mine ? 'You' : (message.senderName || selectedPerson.fullName)}</div>
-                    <div style={{ whiteSpace: 'pre-wrap' }}>{message.text}</div>
-                    {!mine && <SafetyActions user={user} targetUid={message.senderId} targetName={message.senderName || selectedPerson.fullName} contentType="message" contentId={message.id} conversationId={selectedConversation?.id} />}
-                    {mine && message.readAt && <small style={{ display: 'block', marginTop: 4, color: '#1877f2', textAlign: 'right' }}>Seen</small>}
-                  </div>;
-                })}
-              </div>
-              <form onSubmit={sendMessage} style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-                <input value={draft} onChange={(event) => setDrafts((current) => ({ ...current, [selectedPerson.uid]: event.target.value }))} maxLength={4000} placeholder="Write a private message..." style={{ flex: 1, minWidth: 0, padding: 11, border: '1px solid #ccc', borderRadius: 8 }} />
-                <button type="submit" disabled={sending || !draft.trim()} style={{ ...buttonStyle, background: '#1877f2', color: '#fff', borderColor: '#1877f2', opacity: sending || !draft.trim() ? 0.6 : 1 }}>{sending ? 'Sending...' : 'Send'}</button>
-              </form>
-            </>
-          )}
+            )}
+            {messages.map((message) => {
+              const mine = message.senderId === user.uid;
+              return (
+                <div key={message.id} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: 'min(78%, 520px)' }}>
+                  <div style={{ background: mine ? '#1877f2' : '#f0f2f5', color: mine ? '#fff' : '#1c1e21', padding: '10px 14px', borderRadius: mine ? '18px 18px 4px 18px' : '18px 18px 18px 4px', overflowWrap: 'anywhere', whiteSpace: 'pre-wrap', lineHeight: 1.4 }}>
+                    {message.text}
+                  </div>
+                  {!mine && <SafetyActions user={user} targetUid={message.senderId} targetName={message.senderName || selectedPerson.fullName} contentType="message" contentId={message.id} conversationId={selectedConversation?.id} />}
+                  {mine && message.readAt && <small style={{ display: 'block', marginTop: 3, color: '#1877f2', textAlign: 'right' }}>Seen</small>}
+                </div>
+              );
+            })}
+          </div>
+
+          <form onSubmit={sendMessage} style={{ display: 'flex', alignItems: 'center', gap: 9, padding: 12, borderTop: '1px solid #e4e6eb', background: '#fff' }}>
+            <input
+              value={draft}
+              onChange={(event) => setDrafts((current) => ({ ...current, [selectedPerson.uid]: event.target.value }))}
+              maxLength={4000}
+              aria-label={`Message ${selectedPerson.fullName || 'member'}`}
+              placeholder="Aa"
+              style={{ flex: 1, minWidth: 0, padding: '12px 16px', border: 0, borderRadius: 22, background: '#f0f2f5' }}
+            />
+            <button type="submit" disabled={sending || !draft.trim()} aria-label="Send message" style={{ border: 0, borderRadius: 20, padding: '11px 17px', background: '#1877f2', color: '#fff', fontWeight: 700, opacity: sending || !draft.trim() ? 0.55 : 1 }}>
+              {sending ? 'Sending…' : 'Send'}
+            </button>
+          </form>
         </div>
-      </div>
-      <style>{`@media (max-width: 680px) { section > div:nth-of-type(2) { grid-template-columns: 1fr !important; } }`}</style>
+      )}
+      <style>{`
+        .fb-message-person-row { display:flex; align-items:center; gap:12px; width:100%; padding:12px 18px; border:0; border-bottom:1px solid #f0f2f5; background:#fff; cursor:pointer; text-align:left; }
+        .fb-message-person-row:hover { background:#f7f8fa; }
+        .fb-message-avatar { display:flex; align-items:center; justify-content:center; flex:0 0 46px; width:46px; height:46px; border-radius:50%; background:#e7f3ff; color:#1877f2; font-weight:700; font-size:15px; }
+        @media(max-width:600px) { .fb-messenger-chat { height:calc(100dvh - 150px) !important; min-height:440px !important; } .fb-message-person-row { padding:12px; } }
+      `}</style>
     </section>
   );
 }
