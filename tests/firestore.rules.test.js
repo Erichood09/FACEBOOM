@@ -378,6 +378,34 @@ test('disabled Story alerts do not block a member reaction', async () => {
   }));
 });
 
+test('expired Stories cannot be read directly or through a list query', async () => {
+  await seed('stories/current-public-story', {
+    authorId: 'alice',
+    audience: 'Public',
+    expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+  });
+  await seed('stories/expired-public-story', {
+    authorId: 'alice',
+    audience: 'Public',
+    expiresAt: new Date(Date.now() - 60 * 60 * 1000),
+  });
+
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  await assertSucceeds(getDoc(doc(bobDb, 'stories/current-public-story')));
+  await assertFails(getDoc(doc(bobDb, 'stories/expired-public-story')));
+  await assertSucceeds(getDocs(query(
+    collection(bobDb, 'stories'),
+    where('authorId', '==', 'alice'),
+    where('audience', '==', 'Public'),
+    where('expiresAt', '>', new Date())
+  )));
+  await assertFails(getDocs(query(
+    collection(bobDb, 'stories'),
+    where('authorId', '==', 'alice'),
+    where('audience', '==', 'Public')
+  )));
+});
+
 test('members can remove their own story reactions after a block or story expiry', async () => {
   await seed('stories/blocked-story', {
     authorId: 'alice',
