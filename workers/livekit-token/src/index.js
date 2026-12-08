@@ -1,5 +1,6 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { AccessToken, RoomServiceClient } from 'livekit-server-sdk';
+import { isAccountEligible } from '../../shared/accountStatus.js';
 
 const DEFAULT_FIREBASE_PROJECT_ID = 'faceboom-46273';
 const FIREBASE_PROJECT_IDS = (env) => (env.FIREBASE_PROJECT_IDS || DEFAULT_FIREBASE_PROJECT_ID).split(',').map((value) => value.trim()).filter(Boolean);
@@ -66,12 +67,7 @@ export default {
       if (!profileResponse.ok) return json({ error: 'Could not verify your FACEBOOM account.' }, 403, origin);
       diagnosticStage = 'read_user_profile';
       const profileDocument = await profileResponse.json();
-      const accountStatus = profileDocument.fields?.accountStatus?.stringValue || 'active';
-      const suspensionUntil = profileDocument.fields?.suspensionUntil?.timestampValue || '';
-      const suspensionExpired = accountStatus === 'suspended'
-        && suspensionUntil
-        && Date.parse(suspensionUntil) <= Date.now();
-      if (accountStatus !== 'active' && !suspensionExpired) {
+      if (!isAccountEligible(profileDocument.fields)) {
         return json({ error: 'Your account cannot join a live broadcast.' }, 403, origin);
       }
 
