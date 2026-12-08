@@ -335,6 +335,10 @@ export default function ModeratorPanel({ user, onBack }) {
       setError(uid === user.uid ? 'You cannot moderate your own account.' : 'Enter a reason before applying an action.');
       return;
     }
+    if (!['open', 'reviewing'].includes(report.status || 'open')) {
+      setError('Reopen this report before applying an account action.');
+      return;
+    }
     setBusy(report.id);
     setError('');
     try {
@@ -506,6 +510,7 @@ export default function ModeratorPanel({ user, onBack }) {
         const account = states[report.targetUid] || { accountStatus: 'active', warningCount: 0 };
         const until = account.suspensionUntil;
         const restricted = account.accountStatus === 'banned' || (account.accountStatus === 'suspended' && (!until || (until.toDate ? until.toDate().getTime() : new Date(until).getTime()) > Date.now()));
+        const canEnforceFromReport = ['open', 'reviewing'].includes(report.status || 'open');
         return (
           <article key={report.id} style={panel}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
@@ -551,13 +556,14 @@ export default function ModeratorPanel({ user, onBack }) {
               <label>Moderator reason (required)
                 <textarea style={{ ...field, minHeight: 65 }} maxLength={500} value={reasons[report.id] || ''} onChange={(e) => setReasons((all) => ({ ...all, [report.id]: e.target.value }))} placeholder="Explain the rule violation and why this action is appropriate." />
               </label>
+              {!canEnforceFromReport && <small role="note" style={{ color: '#8a5a00' }}>Reopen this report before applying an account action.</small>}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <button type="button" style={button} disabled={!!busy || !reasons[report.id]?.trim() || report.targetUid === user.uid} onClick={() => applyAction(report, 'warning')}>Issue warning</button>
-                <button type="button" style={button} disabled={!!busy || !reasons[report.id]?.trim() || report.targetUid === user.uid} onClick={() => applyAction(report, 'suspend', 24)}>Suspend 24 hours</button>
-                <button type="button" style={button} disabled={!!busy || !reasons[report.id]?.trim() || report.targetUid === user.uid} onClick={() => applyAction(report, 'suspend', 168)}>Suspend 7 days</button>
-                <button type="button" style={button} disabled={!!busy || !reasons[report.id]?.trim() || report.targetUid === user.uid} onClick={() => applyAction(report, 'suspend', 720)}>Suspend 30 days</button>
-                <button type="button" style={danger} disabled={!!busy || !reasons[report.id]?.trim() || report.targetUid === user.uid} onClick={() => applyAction(report, 'ban')}>Permanent ban</button>
-                <button type="button" style={button} disabled={!!busy || !reasons[report.id]?.trim() || report.targetUid === user.uid || account.accountStatus === 'active'} onClick={() => applyAction(report, 'reinstate')}>Reinstate</button>
+                <button type="button" style={button} disabled={!!busy || !reasons[report.id]?.trim() || report.targetUid === user.uid || !canEnforceFromReport} onClick={() => applyAction(report, 'warning')}>Issue warning</button>
+                <button type="button" style={button} disabled={!!busy || !reasons[report.id]?.trim() || report.targetUid === user.uid || !canEnforceFromReport} onClick={() => applyAction(report, 'suspend', 24)}>Suspend 24 hours</button>
+                <button type="button" style={button} disabled={!!busy || !reasons[report.id]?.trim() || report.targetUid === user.uid || !canEnforceFromReport} onClick={() => applyAction(report, 'suspend', 168)}>Suspend 7 days</button>
+                <button type="button" style={button} disabled={!!busy || !reasons[report.id]?.trim() || report.targetUid === user.uid || !canEnforceFromReport} onClick={() => applyAction(report, 'suspend', 720)}>Suspend 30 days</button>
+                <button type="button" style={danger} disabled={!!busy || !reasons[report.id]?.trim() || report.targetUid === user.uid || !canEnforceFromReport} onClick={() => applyAction(report, 'ban')}>Permanent ban</button>
+                <button type="button" style={button} disabled={!!busy || !reasons[report.id]?.trim() || report.targetUid === user.uid || account.accountStatus === 'active' || !canEnforceFromReport} onClick={() => applyAction(report, 'reinstate')}>Reinstate</button>
               </div>
             </div>}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
