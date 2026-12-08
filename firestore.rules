@@ -618,12 +618,18 @@ service cloud.firestore {
     // Stories expire automatically after 24 hours. Queries must be scoped to
     // Public stories, the viewer's own stories, or a specific confirmed friend.
     match /stories/{storyId} {
+      // Expired Stories are unavailable at the database boundary, not
+      // merely hidden by the client-side 24-hour filter.
       allow get: if activeMember()
+        && resource.data.expiresAt is timestamp
+        && resource.data.expiresAt > request.time
         && canViewStory(
           resource.data.authorId,
           ('audience' in resource.data) ? resource.data.audience : 'Friends'
         );
       allow list: if activeMember()
+        && resource.data.expiresAt is timestamp
+        && resource.data.expiresAt > request.time
         && canViewStory(
           resource.data.authorId,
           ('audience' in resource.data) ? resource.data.audience : 'Friends'
