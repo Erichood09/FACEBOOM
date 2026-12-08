@@ -13,6 +13,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  startAfter,
   Timestamp,
   where,
   writeBatch
@@ -56,7 +57,7 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
   const processedOpenStoryRequestRef = useRef('');
   const [previewUrl, setPreviewUrl] = useState('');
   const [storyReactions, setStoryReactions] = useState([]);
-  const [storyViews, setStoryViews] = useState([]);\n  const [storyViewCount, setStoryViewCount] = useState(0);\n  const [reactionCounts, setReactionCounts] = useState({});
+  const [storyViews, setStoryViews] = useState([]);\n  const [storyViewCount, setStoryViewCount] = useState(0);\n  const [storyViewCursor, setStoryViewCursor] = useState(null);\n  const [hasMoreStoryViews, setHasMoreStoryViews] = useState(false);\n  const [loadingMoreStoryViews, setLoadingMoreStoryViews] = useState(false);\n  const [reactionCounts, setReactionCounts] = useState({});
   const [savingReaction, setSavingReaction] = useState(false);
 
   useEffect(() => {
@@ -365,6 +366,31 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
     return undefined;
   }, [selectedStory?.id, selectedStory?.authorId, user?.uid, user?.displayName, user?.photoURL, profile?.fullName, profile?.username, profile?.photoURL]);
 
+  async function loadMoreStoryViews() {
+    if (!selectedStory?.id || !storyViewCursor || loadingMoreStoryViews) return;
+    setLoadingMoreStoryViews(true);
+    try {
+      const nextPage = await getDocs(query(
+        collection(db, 'stories', selectedStory.id, 'views'),
+        orderBy('viewedAt', 'desc'),
+        startAfter(storyViewCursor),
+        limit(STORY_VIEWER_PREVIEW_LIMIT)
+      ));
+      const nextViewers = nextPage.docs.map((item) => ({ id: item.id, ...item.data() }));
+      setStoryViews((current) => {
+        const existingIds = new Set(current.map((item) => item.id));
+        return [...current, ...nextViewers.filter((item) => !existingIds.has(item.id))];
+      });
+      setStoryViewCursor(nextPage.docs.at(-1) || storyViewCursor);
+      setHasMoreStoryViews(nextPage.size === STORY_VIEWER_PREVIEW_LIMIT);
+    } catch (loadError) {
+      console.error('Load more story viewers:', loadError);
+      setError('More story viewers could not be loaded.');
+    } finally {
+      setLoadingMoreStoryViews(false);
+    }
+  }
+
   async function toggleStoryReaction(emoji) {
     if (!selectedStory || savingReaction || selectedStory.authorId === user.uid) return;
     setSavingReaction(true);
@@ -568,8 +594,14 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
                         </li>
                       ))}
                     </ul>
-                    {storyViewCount > STORY_VIEWER_PREVIEW_LIMIT && (
-                      <small>Showing the latest {STORY_VIEWER_PREVIEW_LIMIT} viewers.</small>
+                    {hasMoreStoryViews && (
+                      <button
+                        type="button"
+                        onClick={loadMoreStoryViews}
+                        disabled={loadingMoreStoryViews}
+                      >
+                        {loadingMoreStoryViews ? 'Loading...' : 'See more viewers'}
+                      </button>
                     )}
                   </>
                 )}
