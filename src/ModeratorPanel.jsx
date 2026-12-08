@@ -291,7 +291,7 @@ export default function ModeratorPanel({ user, onBack }) {
           : status === 'open' ? 'report_reopened'
           : status === 'resolved' ? 'report_resolved' : 'report_dismissed';
         const detail = String(report.reason || 'community report').replaceAll('_', ' ');
-        const actionRef = doc(collection(db, 'moderationActions'));
+        const actionRef = doc(db, 'moderationActions', `appeal_${appeal.id}_reviewing`);
         changes.auditId = actionRef.id;
         batch.set(actionRef, {
           targetUid: report.targetUid,
@@ -341,7 +341,7 @@ export default function ModeratorPanel({ user, onBack }) {
         uid, accountStatus: status, suspensionUntil: until, reason,
         warningCount, latestWarning, warningAt, updatedAt: serverTimestamp()
       });
-      batch.set(doc(collection(db, 'moderationActions')), {
+      batch.set(doc(db, 'moderationActions', `appeal_${appeal.id}_${status}`), {
         targetUid: uid, reportId: report.id, moderatorUid: user.uid, action, reason,
         durationHours, createdAt: serverTimestamp()
       });
@@ -362,7 +362,7 @@ export default function ModeratorPanel({ user, onBack }) {
       const note = (notes[appeal.id] || '').trim();
       const batch = writeBatch(db);
       if (note) {
-        batch.set(doc(collection(db, 'moderationAppealNotes')), {
+        batch.set(doc(db, 'moderationAppealNotes', `appeal_${appeal.id}_${status}`), {
           appealId: appeal.id,
           targetUid: appeal.uid,
           moderatorUid: user.uid,
