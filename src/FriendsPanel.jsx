@@ -69,6 +69,7 @@ export default function FriendsPanel({ user, profile, onBack }) {
       markLoaded();
     }, (err) => {
       setBlockListsFailed(true);
+      setPeople([]);
       setLoadingPeople(false);
       setError('Your block list could not be checked, so member discovery is paused to protect your privacy. Refresh the page to try again.');
       console.error('Load incoming block relationships:', err);
