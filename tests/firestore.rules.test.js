@@ -399,11 +399,11 @@ test('expired Stories cannot be read directly or through a list query', async ()
     where('audience', '==', 'Public'),
     where('expiresAt', '>', new Date(Date.now() + 60 * 1000))
   )));
+  // A query without an expiry constraint cannot prove that every result is active.
   await assertFails(getDocs(query(
     collection(bobDb, 'stories'),
     where('authorId', '==', 'alice'),
-    where('audience', '==', 'Public'),
-    where('expiresAt', '>', new Date(Date.now() + 60 * 1000))
+    where('audience', '==', 'Public')
   )));
 });
 
@@ -2116,7 +2116,8 @@ test('story audience is enforced for direct reads and scoped queries', async () 
   await assertFails(getDocs(query(
     collection(malloryDb, 'stories'),
     where('authorId', '==', 'alice'),
-    where('audience', '==', 'Friends')
+    where('audience', '==', 'Friends'),
+    where('expiresAt', '>', new Date(Date.now() + 60 * 1000))
   )));
   await assertFails(deleteDoc(doc(bobDb, 'stories/story-alice')));
   await assertSucceeds(deleteDoc(storyRef));
