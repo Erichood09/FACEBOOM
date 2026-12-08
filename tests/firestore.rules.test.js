@@ -1848,12 +1848,28 @@ test('suspended members can submit private appeals but active members cannot', a
     accountStatus: 'suspended',
     suspensionUntil: new Date(Date.now() + 60 * 60 * 1000),
   });
+  await seed('moderationAccounts/alice', {
+    uid: 'alice',
+    accountStatus: 'suspended',
+    suspensionUntil: new Date(Date.now() + 60 * 60 * 1000),
+    reason: 'Original restriction',
+    moderationActionId: 'alice-current-restriction',
+  });
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
   const bobDb = testEnv.authenticatedContext('bob').firestore();
 
   await assertSucceeds(setDoc(doc(aliceDb, 'moderationAppeals/appeal-1'), {
     uid: 'alice',
+    challengedActionId: 'alice-current-restriction',
     reason: 'I believe this suspension was applied in error.',
+    status: 'open',
+    moderatorNote: null,
+    createdAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(aliceDb, 'moderationAppeals/forged-stale-action'), {
+    uid: 'alice',
+    challengedActionId: 'alice-older-restriction',
+    reason: 'I want to appeal an older moderation decision.',
     status: 'open',
     moderatorNote: null,
     createdAt: serverTimestamp(),
@@ -2571,6 +2587,7 @@ test('moderator rejection of an appeal is recorded in immutable moderation histo
 
   await seed('moderationAppeals/appeal-accepted', {
     uid: 'carol',
+    challengedActionId: 'carol-original-restriction',
     reason: 'I have provided evidence for review.',
     status: 'reviewing',
     createdAt: new Date(),
@@ -2586,6 +2603,7 @@ test('moderator rejection of an appeal is recorded in immutable moderation histo
     accountStatus: 'suspended',
     suspensionUntil: new Date(Date.now() + 60 * 60 * 1000),
     reason: 'Original restriction',
+    moderationActionId: 'carol-original-restriction',
     warningCount: 0,
     latestWarning: '',
     warningAt: null,
@@ -2622,6 +2640,62 @@ test('moderator rejection of an appeal is recorded in immutable moderation histo
     createdAt: serverTimestamp(),
   });
   await assertSucceeds(acceptedBatch.commit());
+
+  // A later moderation action supersedes the decision challenged by an old appeal.
+  await seed('users/dana', {
+    accountStatus: 'suspended',
+    suspensionUntil: new Date(Date.now() + 60 * 60 * 1000),
+    moderationReason: 'Newer restriction',
+  });
+  await seed('moderationAccounts/dana', {
+    uid: 'dana',
+    accountStatus: 'suspended',
+    suspensionUntil: new Date(Date.now() + 60 * 60 * 1000),
+    reason: 'Newer restriction',
+    moderationActionId: 'dana-newer-restriction',
+    warningCount: 0,
+    latestWarning: '',
+    warningAt: null,
+  });
+  await seed('moderationAppeals/dana-stale-appeal', {
+    uid: 'dana',
+    challengedActionId: 'dana-older-restriction',
+    reason: 'I am appealing an earlier restriction decision.',
+    status: 'reviewing',
+    createdAt: new Date(),
+  });
+  const staleBatch = writeBatch(moderatorDb);
+  staleBatch.update(doc(moderatorDb, 'moderationAppeals/dana-stale-appeal'), {
+    status: 'accepted',
+    reviewedAt: serverTimestamp(),
+  });
+  staleBatch.update(doc(moderatorDb, 'users/dana'), {
+    accountStatus: 'active',
+    suspensionUntil: null,
+    moderationReason: 'Appeal accepted',
+    moderationUpdatedAt: serverTimestamp(),
+  });
+  staleBatch.set(doc(moderatorDb, 'moderationAccounts/dana'), {
+    uid: 'dana',
+    accountStatus: 'active',
+    suspensionUntil: null,
+    reason: 'Appeal accepted',
+    moderationActionId: 'appeal_dana-stale-appeal_accepted',
+    warningCount: 0,
+    latestWarning: '',
+    warningAt: null,
+    updatedAt: serverTimestamp(),
+  });
+  staleBatch.set(doc(moderatorDb, 'moderationActions/appeal_dana-stale-appeal_accepted'), {
+    targetUid: 'dana',
+    appealId: 'dana-stale-appeal',
+    moderatorUid: 'mod',
+    action: 'reinstate',
+    reason: 'Appeal accepted',
+    durationHours: null,
+    createdAt: serverTimestamp(),
+  });
+  await assertFails(staleBatch.commit());
 });
 
 

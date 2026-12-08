@@ -1143,8 +1143,16 @@ function App() {
     setAppealBusy(true);
     setAppealMessage('');
     try {
+      const accountSnapshot = await getDoc(doc(db, 'moderationAccounts', user.uid));
+      const challengedActionId = accountSnapshot.exists()
+        ? accountSnapshot.data().moderationActionId
+        : '';
+      if (typeof challengedActionId !== 'string' || !challengedActionId) {
+        throw new Error('Your current moderation decision could not be verified. Please contact FACEBOOM support.');
+      }
       await addDoc(collection(db, 'moderationAppeals'), {
         uid: user.uid,
+        challengedActionId,
         reason: reason.slice(0, 2000),
         status: 'open',
         moderatorNote: null,
@@ -1154,7 +1162,9 @@ function App() {
       setAppealMessage('Your appeal has been submitted for moderator review.');
     } catch (err) {
       console.error('Appeal submission failed:', err);
-      setAppealMessage('Unable to submit your appeal. Please try again.');
+      setAppealMessage(err.message === 'Your current moderation decision could not be verified. Please contact FACEBOOM support.'
+        ? err.message
+        : 'Unable to submit your appeal. Please try again.');
     } finally {
       setAppealBusy(false);
     }

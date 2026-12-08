@@ -473,7 +473,9 @@ export default function ModeratorPanel({ user, onBack }) {
       }));
     } catch (err) {
       console.error('Appeal review failed:', err);
-      setError('Unable to save the appeal decision.');
+      setError(status === 'accepted' && err.code === 'permission-denied'
+        ? 'This appeal challenges an older moderation decision. A newer restriction is now in effect, so this appeal cannot reinstate the account.'
+        : 'Unable to save the appeal decision.');
     } finally { setBusy(''); }
   }
 
