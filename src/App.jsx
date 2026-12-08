@@ -1612,16 +1612,19 @@ function App() {
     const file = event.target.files?.[0];
     if (!file) return;
 
+    // Clear the native input after capturing the File so selecting the same
+    // image again (after canceling or a failed upload) still fires onChange.
+    event.target.value = '';
+
     if (!file.type.startsWith('image/')) {
       setProfileError('Please choose an image file.');
-      event.target.value = '';
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
       setProfileError('Profile and cover images must be 5MB or smaller.');
-      event.target.value = '';
-      return;    }
+      return;
+    }
 
     setProfileError('');
     const preview = URL.createObjectURL(file);
