@@ -1242,7 +1242,18 @@ service cloud.firestore {
         && (!('appealId' in request.resource.data)
           || (request.resource.data.appealId is string
             && exists(/databases/$(database)/documents/moderationAppeals/$(request.resource.data.appealId))
-            && get(/databases/$(database)/documents/moderationAppeals/$(request.resource.data.appealId)).data.uid == request.resource.data.targetUid))
+            && get(/databases/$(database)/documents/moderationAppeals/$(request.resource.data.appealId)).data.uid == request.resource.data.targetUid
+            && (
+              (request.resource.data.action == 'appeal_review_started'
+                && get(/databases/$(database)/documents/moderationAppeals/$(request.resource.data.appealId)).data.status == 'open'
+                && getAfter(/databases/$(database)/documents/moderationAppeals/$(request.resource.data.appealId)).data.status == 'reviewing')
+              || (request.resource.data.action == 'reinstate'
+                && get(/databases/$(database)/documents/moderationAppeals/$(request.resource.data.appealId)).data.status in ['open', 'reviewing']
+                && getAfter(/databases/$(database)/documents/moderationAppeals/$(request.resource.data.appealId)).data.status == 'accepted')
+              || (request.resource.data.action == 'appeal_rejected'
+                && get(/databases/$(database)/documents/moderationAppeals/$(request.resource.data.appealId)).data.status in ['open', 'reviewing']
+                && getAfter(/databases/$(database)/documents/moderationAppeals/$(request.resource.data.appealId)).data.status == 'rejected')
+            )))
         && request.resource.data.keys().hasOnly([
           'targetUid', 'moderatorUid', 'action', 'reason',
           'durationHours', 'reportId', 'appealId', 'createdAt'
@@ -1292,6 +1303,7 @@ service cloud.firestore {
                 && resource.data.status == 'open'
                 && existsAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_reviewing'))
                 && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_reviewing')).data.targetUid == resource.data.uid
+                 && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_reviewing')).data.appealId == appealId
                 && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_reviewing')).data.moderatorUid == request.auth.uid
                 && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_reviewing')).data.action == 'appeal_review_started'
                 && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_reviewing')).data.createdAt == request.time)
@@ -1300,6 +1312,7 @@ service cloud.firestore {
                 && resource.data.status in ['open', 'reviewing']
                 && existsAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_' + request.resource.data.status))
                 && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_' + request.resource.data.status)).data.targetUid == resource.data.uid
+                 && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_' + request.resource.data.status)).data.appealId == appealId
                 && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_' + request.resource.data.status)).data.moderatorUid == request.auth.uid
                 && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_' + request.resource.data.status)).data.action
                   == (request.resource.data.status == 'accepted' ? 'reinstate' : 'appeal_rejected')
@@ -1323,7 +1336,31 @@ service cloud.firestore {
         && request.resource.data.note.size() > 0
         && request.resource.data.note.size() <= 1000
         && request.resource.data.createdAt == request.time
-        && request.resource.data.keys().hasOnly([
+         && (
+           (noteId == 'legacy_' + request.resource.data.appealId
+             && get(/databases/$(database)/documents/moderationAppeals/$(request.resource.data.appealId)).data.moderatorNote is string
+             && get(/databases/$(database)/documents/moderationAppeals/$(request.resource.data.appealId)).data.moderatorNote == request.resource.data.note
+             && getAfter(/databases/$(database)/documents/moderationAppeals/$(request.resource.data.appealId)).data.moderatorNote == null)
+           || (request.resource.data.status == 'reviewing'
+             && get(/databases/$(database)/documents/moderationAppeals/$(request.resource.data.appealId)).data.status == 'open'
+             && getAfter(/databases/$(database)/documents/moderationAppeals/$(request.resource.data.appealId)).data.status == 'reviewing'
+             && existsAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + request.resource.data.appealId + '_reviewing'))
+             && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + request.resource.data.appealId + '_reviewing')).data.targetUid == request.resource.data.targetUid
+                 && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + request.resource.data.appealId + '_reviewing')).data.appealId == request.resource.data.appealId
+             && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + request.resource.data.appealId + '_reviewing')).data.moderatorUid == request.auth.uid
+             && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + request.resource.data.appealId + '_reviewing')).data.action == 'appeal_review_started'
+             && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + request.resource.data.appealId + '_reviewing')).data.createdAt == request.time)
+           || (request.resource.data.status in ['accepted', 'rejected']
+             && get(/databases/$(database)/documents/moderationAppeals/$(request.resource.data.appealId)).data.status in ['open', 'reviewing']
+             && getAfter(/databases/$(database)/documents/moderationAppeals/$(request.resource.data.appealId)).data.status == request.resource.data.status
+             && existsAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + request.resource.data.appealId + '_' + request.resource.data.status))
+             && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + request.resource.data.appealId + '_' + request.resource.data.status)).data.targetUid == request.resource.data.targetUid
+                 && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + request.resource.data.appealId + '_' + request.resource.data.status)).data.appealId == request.resource.data.appealId
+             && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + request.resource.data.appealId + '_' + request.resource.data.status)).data.moderatorUid == request.auth.uid
+             && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + request.resource.data.appealId + '_' + request.resource.data.status)).data.action == (request.resource.data.status == 'accepted' ? 'reinstate' : 'appeal_rejected')
+             && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + request.resource.data.appealId + '_' + request.resource.data.status)).data.createdAt == request.time)
+         )
+         && request.resource.data.keys().hasOnly([
           'appealId', 'targetUid', 'moderatorUid', 'status', 'note', 'createdAt'
         ]);
       allow read: if isModerator();

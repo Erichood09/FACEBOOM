@@ -2496,6 +2496,7 @@ test('moderator starting an appeal review is recorded in immutable moderation hi
   });
   batch.set(doc(moderatorDb, 'moderationActions/appeal_appeal-review-start_reviewing'), {
     targetUid: 'bob',
+    appealId: 'appeal-review-start',
     moderatorUid: 'mod',
     action: 'appeal_review_started',
     reason: 'Appeal moved into moderator review.',
@@ -2538,6 +2539,7 @@ test('moderator rejection of an appeal is recorded in immutable moderation histo
   });
   batch.set(doc(moderatorDb, 'moderationActions/appeal_appeal-rejected_rejected'), {
     targetUid: 'bob',
+    appealId: 'appeal-rejected',
     moderatorUid: 'mod',
     action: 'appeal_rejected',
     reason: 'Appeal rejected; original moderation decision remains in effect.',
@@ -2569,6 +2571,7 @@ test('moderator rejection of an appeal is recorded in immutable moderation histo
   });
   acceptedBatch.set(doc(moderatorDb, 'moderationActions/appeal_appeal-accepted_accepted'), {
     targetUid: 'carol',
+    appealId: 'appeal-accepted',
     moderatorUid: 'mod',
     action: 'reinstate',
     reason: 'Appeal accepted; account reinstated after review.',
@@ -2963,11 +2966,17 @@ test('moderation audit entries can reference only matching report and appeal cas
     durationHours: null, createdAt: serverTimestamp(),
   });
   await assertSucceeds(validReportBatch.commit());
-  await assertSucceeds(setDoc(doc(moderatorDb, 'moderationActions/trace-valid-appeal'), {
+  const validAppealBatch = writeBatch(moderatorDb);
+  validAppealBatch.update(doc(moderatorDb, 'moderationAppeals/trace-appeal'), {
+    status: 'reviewing',
+    reviewedAt: serverTimestamp(),
+  });
+  validAppealBatch.set(doc(moderatorDb, 'moderationActions/appeal_trace-appeal_reviewing'), {
     targetUid: 'bob', appealId: 'trace-appeal', moderatorUid: 'mod',
     action: 'appeal_review_started', reason: 'Reviewing appeal case.',
     durationHours: null, createdAt: serverTimestamp(),
-  }));
+  });
+  await assertSucceeds(validAppealBatch.commit());
 
   await assertFails(setDoc(doc(moderatorDb, 'moderationActions/trace-wrong-report'), {
     targetUid: 'alice', reportId: 'trace-report', moderatorUid: 'mod',
@@ -3050,12 +3059,43 @@ test('appeal status is member-readable while moderator decision notes remain pri
   await assertFails(getDoc(privateNoteRef));
   await assertFails(getDocs(collection(bobDb, 'moderationAppealNotes')));
   await assertSucceeds(getDoc(doc(moderatorDb, 'moderationAppealNotes/appeal_private-note-appeal_rejected')));
-  await assertSucceeds(setDoc(doc(moderatorDb, 'moderationAppealNotes/appeal_private-note-appeal_reviewing'), {
-    appealId: 'private-note-appeal',
+  await seed('moderationAppeals/private-note-reviewing', {
+    uid: 'bob',
+    reason: 'Please review this separate appeal.',
+    status: 'open',
+    moderatorNote: null,
+    createdAt: new Date(),
+  });
+  const reviewingAppealBatch = writeBatch(moderatorDb);
+  reviewingAppealBatch.update(doc(moderatorDb, 'moderationAppeals/private-note-reviewing'), {
+    status: 'reviewing',
+    reviewedAt: serverTimestamp(),
+  });
+  reviewingAppealBatch.set(doc(moderatorDb, 'moderationActions/appeal_private-note-reviewing_reviewing'), {
+    targetUid: 'bob',
+    appealId: 'private-note-reviewing',
+    moderatorUid: 'mod',
+    action: 'appeal_review_started',
+    reason: 'Reviewing appeal case.',
+    durationHours: null,
+    createdAt: serverTimestamp(),
+  });
+  reviewingAppealBatch.set(doc(moderatorDb, 'moderationAppealNotes/appeal_private-note-reviewing_reviewing'), {
+    appealId: 'private-note-reviewing',
     targetUid: 'bob',
     moderatorUid: 'mod',
     status: 'reviewing',
     note: 'Moderator-only review note.',
+    createdAt: serverTimestamp(),
+  });
+  await assertSucceeds(reviewingAppealBatch.commit());
+  await assertSucceeds(getDoc(doc(moderatorDb, 'moderationAppealNotes/appeal_private-note-reviewing_reviewing')));
+  await assertFails(setDoc(doc(moderatorDb, 'moderationAppealNotes/standalone-note'), {
+    appealId: 'private-note-appeal',
+    targetUid: 'bob',
+    moderatorUid: 'mod',
+    status: 'rejected',
+    note: 'A note without a matching decision transition must be denied.',
     createdAt: serverTimestamp(),
   }));
   await assertFails(setDoc(doc(bobDb, 'moderationAppealNotes/member-forged-note'), {
