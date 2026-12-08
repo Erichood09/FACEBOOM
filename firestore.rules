@@ -1196,7 +1196,7 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/users/$(targetUid)).data.accountStatus
           == request.resource.data.accountStatus
         && getAfter(/databases/$(database)/documents/users/$(targetUid)).data.suspensionUntil
-          == request.resource.data.suspensionUntil;
+          == request.resource.data.suspensionUntil
          && getAfter(/databases/$(database)/documents/users/$(targetUid)).data.moderationActionId
            == request.resource.data.moderationActionId;
       allow delete: if false;
