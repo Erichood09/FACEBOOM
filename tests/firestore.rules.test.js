@@ -378,6 +378,36 @@ test('disabled Story alerts do not block a member reaction', async () => {
   }));
 });
 
+test('expired Stories are denied on direct reads while scoped list queries remain audience-limited', async () => {
+  await seed('stories/current-public-story', {
+    authorId: 'alice',
+    audience: 'Public',
+    expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+  });
+  await seed('stories/expired-public-story', {
+    authorId: 'alice',
+    audience: 'Public',
+    expiresAt: new Date(Date.now() - 60 * 60 * 1000),
+  });
+
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  await assertSucceeds(getDoc(doc(bobDb, 'stories/current-public-story')));
+  await assertFails(getDoc(doc(bobDb, 'stories/expired-public-story')));
+  await assertSucceeds(getDocs(query(
+    collection(bobDb, 'stories'),
+    where('authorId', '==', 'alice'),
+    where('audience', '==', 'Public'),
+    where('expiresAt', '>', new Date(Date.now() + 60 * 1000))
+  )));
+  // List rules cannot compare query expiry filters with request.time; the client query excludes expired documents.
+  const scopedWithoutExpiry = await assertSucceeds(getDocs(query(
+    collection(bobDb, 'stories'),
+    where('authorId', '==', 'alice'),
+    where('audience', '==', 'Public')
+  )));
+  assert.equal(scopedWithoutExpiry.size, 2);
+});
+
 test('members can remove their own story reactions after a block or story expiry', async () => {
   await seed('stories/blocked-story', {
     authorId: 'alice',
@@ -2062,7 +2092,8 @@ test('story audience is enforced for direct reads and scoped queries', async () 
   await assertSucceeds(getDocs(query(
     collection(bobDb, 'stories'),
     where('authorId', '==', 'alice'),
-    where('audience', '==', 'Friends')
+    where('audience', '==', 'Friends'),
+    where('expiresAt', '>', new Date(Date.now() + 60 * 1000))
   )));
 
   // Story tray batches confirmed friend IDs while keeping each audience query scoped.
@@ -2077,6 +2108,7 @@ test('story audience is enforced for direct reads and scoped queries', async () 
     collection(bobDb, 'stories'),
     where('authorId', 'in', ['alice', 'carol']),
     where('audience', '==', 'Friends'),
+    where('expiresAt', '>', new Date(Date.now() + 60 * 1000)),
     orderBy('createdAt', 'desc')
   )));
   assert.equal(batchedStoryQuery.size, 2);
@@ -2085,7 +2117,8 @@ test('story audience is enforced for direct reads and scoped queries', async () 
   await assertFails(getDocs(query(
     collection(malloryDb, 'stories'),
     where('authorId', '==', 'alice'),
-    where('audience', '==', 'Friends')
+    where('audience', '==', 'Friends'),
+    where('expiresAt', '>', new Date(Date.now() + 60 * 1000))
   )));
   await assertFails(deleteDoc(doc(bobDb, 'stories/story-alice')));
   await assertSucceeds(deleteDoc(storyRef));
@@ -2107,7 +2140,8 @@ test('story audience is enforced for direct reads and scoped queries', async () 
   await assertSucceeds(getDocs(query(
     collection(malloryDb, 'stories'),
     where('authorId', '==', 'alice'),
-    where('audience', '==', 'Public')
+    where('audience', '==', 'Public'),
+    where('expiresAt', '>', new Date(Date.now() + 60 * 1000))
   )));
 
   await seed('users/alice/settings/privacy', { storyAudience: 'Only me' });

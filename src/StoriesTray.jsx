@@ -84,13 +84,14 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
             stories,
             where('authorId', 'in', friendIdChunk),
             where('audience', '==', audience),
-            orderBy('createdAt', 'desc'),
+            where('expiresAt', '>', Timestamp.now()),
+            orderBy('expiresAt', 'desc'),
             limit(40)
           ))
         );
         const storyQueries = [
-          query(stories, where('audience', '==', 'Public'), orderBy('createdAt', 'desc'), limit(40)),
-          query(stories, where('authorId', '==', user.uid), orderBy('createdAt', 'desc'), limit(40)),
+          query(stories, where('audience', '==', 'Public'), where('expiresAt', '>', Timestamp.now()), orderBy('expiresAt', 'desc'), limit(40)),
+          query(stories, where('authorId', '==', user.uid), where('expiresAt', '>', Timestamp.now()), orderBy('expiresAt', 'desc'), limit(40)),
           ...friendStoryQueries
         ];
 
