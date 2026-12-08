@@ -57,7 +57,12 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
   const processedOpenStoryRequestRef = useRef('');
   const [previewUrl, setPreviewUrl] = useState('');
   const [storyReactions, setStoryReactions] = useState([]);
-  const [storyViews, setStoryViews] = useState([]);\n  const [storyViewCount, setStoryViewCount] = useState(0);\n  const [storyViewCursor, setStoryViewCursor] = useState(null);\n  const [hasMoreStoryViews, setHasMoreStoryViews] = useState(false);\n  const [loadingMoreStoryViews, setLoadingMoreStoryViews] = useState(false);\n  const [reactionCounts, setReactionCounts] = useState({});
+  const [storyViews, setStoryViews] = useState([]);
+  const [storyViewCount, setStoryViewCount] = useState(0);
+  const [storyViewCursor, setStoryViewCursor] = useState(null);
+  const [hasMoreStoryViews, setHasMoreStoryViews] = useState(false);
+  const [loadingMoreStoryViews, setLoadingMoreStoryViews] = useState(false);
+  const [reactionCounts, setReactionCounts] = useState({});
   const [savingReaction, setSavingReaction] = useState(false);
 
   useEffect(() => {
