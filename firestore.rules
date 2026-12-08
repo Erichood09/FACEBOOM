@@ -1246,7 +1246,7 @@ service cloud.firestore {
              existsAfter(/databases/$(database)/documents/users/$(request.resource.data.targetUid))
              && existsAfter(/databases/$(database)/documents/moderationAccounts/$(request.resource.data.targetUid))
              && getAfter(/databases/$(database)/documents/moderationAccounts/$(request.resource.data.targetUid)).data.moderationActionId == actionId
-             && getAfter(/databases/$(database)/documents/moderationAccounts/$(request.resource.data.targetUid)).data.moderationActionId == actionId
+
              && getAfter(/databases/$(database)/documents/users/$(request.resource.data.targetUid)).data.moderationReason == request.resource.data.reason
              && getAfter(/databases/$(database)/documents/moderationAccounts/$(request.resource.data.targetUid)).data.reason == request.resource.data.reason
              && getAfter(/databases/$(database)/documents/users/$(request.resource.data.targetUid)).data.accountStatus
