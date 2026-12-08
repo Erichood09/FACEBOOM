@@ -2737,3 +2737,25 @@ body { background: var(--fb-page); color: var(--fb-text); }
   .fb-profile-identity-copy { padding-top: 9px; }
   .fb-profile-identity-copy h2 { font-size: 18px; }
 }
+
+
+/* KEYBOARD ACCESSIBILITY AND REDUCED-MOTION SUPPORT */
+:where(a, button, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 3px solid #0866ff;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
