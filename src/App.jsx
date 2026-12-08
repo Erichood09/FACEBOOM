@@ -395,6 +395,60 @@ function App() {
     }, (err) => console.warn('Live account status listener:', err));
   }, [user]);
 
+  // Recheck temporary restrictions at their expiry boundary, even when the
+  // account document does not change. Also recheck when a background tab resumes.
+  useEffect(() => {
+    if (!user?.uid || accountRestriction?.status !== 'suspended' || !accountRestriction.until) {
+      return undefined;
+    }
+
+    let active = true;
+    let expiryTimer;
+    const expiryAt = accountRestriction.until.getTime();
+
+    async function refreshAccountStatus() {
+      try {
+        const snapshot = await getDoc(doc(db, 'users', user.uid));
+        if (!active || !snapshot.exists()) return;
+        const data = snapshot.data();
+        const status = data.accountStatus || 'active';
+        const until = data.suspensionUntil?.toDate ? data.suspensionUntil.toDate() : null;
+        const restricted = status === 'banned'
+          || (status === 'suspended' && (!until || until.getTime() > Date.now()));
+        setAccountRestriction(restricted ? {
+          status,
+          reason: data.moderationReason || '',
+          until
+        } : null);
+      } catch (err) {
+        console.warn('Refresh account status at suspension expiry:', err);
+      }
+    }
+
+    function checkExpiry() {
+      const remaining = expiryAt - Date.now();
+      if (remaining > 0) {
+        expiryTimer = setTimeout(checkExpiry, Math.min(remaining + 50, 2147483647));
+        return;
+      }
+      refreshAccountStatus();
+    }
+
+    checkExpiry();
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && Date.now() >= expiryAt) {
+        refreshAccountStatus();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      active = false;
+      clearTimeout(expiryTimer);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [user?.uid, accountRestriction?.status, accountRestriction?.until]);
+
   // Display new warnings as soon as a moderator records them.
   useEffect(() => {
     if (!user) return undefined;
