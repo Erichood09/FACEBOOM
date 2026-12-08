@@ -20,6 +20,8 @@ export default function ModeratorPanel({ user, onBack }) {
   const [caseNotes, setCaseNotes] = useState([]);
   const [noteDrafts, setNoteDrafts] = useState({});
   const [appeals, setAppeals] = useState([]);
+  const [appealNotes, setAppealNotes] = useState([]);
+  const [appealNotesError, setAppealNotesError] = useState('');
   const [appealCursor, setAppealCursor] = useState(null);
   const [appealHasMore, setAppealHasMore] = useState(false);
   const [appealLoading, setAppealLoading] = useState(false);
@@ -110,6 +112,42 @@ export default function ModeratorPanel({ user, onBack }) {
     });
     return () => { alive = false; stopReports(); stopActions(); stopAppeals(); };
   }, []);
+
+  // Load saved moderator-only notes for the appeal cases currently in view.
+  // Chunk IDs to stay within Firestore's bounded "in" query limit.
+  const appealIdsKey = [...new Set(appeals.map((appeal) => appeal.id))].sort().join('|');
+  useEffect(() => {
+    if (!appealIdsKey) {
+      setAppealNotes([]);
+      setAppealNotesError('');
+      return undefined;
+    }
+    let active = true;
+    const appealIds = appealIdsKey.split('|');
+    const chunks = [];
+    for (let index = 0; index < appealIds.length; index += 30) {
+      chunks.push(appealIds.slice(index, index + 30));
+    }
+    const notesByChunk = new Map();
+    const stops = chunks.map((ids, index) => onSnapshot(query(
+      collection(db, 'moderationAppealNotes'),
+      where('appealId', 'in', ids)
+    ), (snap) => {
+      if (!active) return;
+      notesByChunk.set(index, snap.docs.map((item) => ({ id: item.id, ...item.data() })));
+      setAppealNotes([...notesByChunk.values()].flat().sort((a, b) =>
+        (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0)
+      ));
+      setAppealNotesError('');
+    }, (err) => {
+      console.error('Saved private appeal notes:', err);
+      if (active) setAppealNotesError('Saved moderator notes could not be loaded. Previously loaded notes may be incomplete.');
+    }));
+    return () => {
+      active = false;
+      stops.forEach((stop) => stop());
+    };
+  }, [appealIdsKey]);
 
   // Load every private note for the reports currently in the queue. A single
   // global limit hid older notes once more than 100 notes existed across FACEBOOM.
@@ -324,7 +362,7 @@ export default function ModeratorPanel({ user, onBack }) {
       const note = (notes[appeal.id] || '').trim();
       const batch = writeBatch(db);
       if (note) {
-        batch.set(doc(db, 'moderationAppealNotes', `appeal_${appeal.id}_${status}`), {
+        batch.set(doc(collection(db, 'moderationAppealNotes')), {
           appealId: appeal.id,
           targetUid: appeal.uid,
           moderatorUid: user.uid,
@@ -334,7 +372,7 @@ export default function ModeratorPanel({ user, onBack }) {
         });
       }
       if (status === 'reviewing') {
-        batch.set(doc(db, 'moderationActions', `appeal_${appeal.id}_reviewing`), {
+        batch.set(doc(collection(db, 'moderationActions')), {
           targetUid: appeal.uid,
           appealId: appeal.id,
           moderatorUid: user.uid,
@@ -356,7 +394,7 @@ export default function ModeratorPanel({ user, onBack }) {
           latestWarning: current.latestWarning || '', warningAt: current.warningAt || null,
           updatedAt: serverTimestamp()
         });
-        batch.set(doc(db, 'moderationActions', `appeal_${appeal.id}_${status}`), {
+        batch.set(doc(collection(db, 'moderationActions')), {
           targetUid: appeal.uid, appealId: appeal.id, moderatorUid: user.uid, action: 'reinstate',
           reason: 'Appeal accepted; account reinstated after review.',
           durationHours: null, createdAt: serverTimestamp()
@@ -546,6 +584,7 @@ export default function ModeratorPanel({ user, onBack }) {
         <small style={{ color: '#666' }}>Showing {filteredAppeals.length} matching appeal cases out of {appeals.length} loaded.</small>
       </div>
       {appealError && <div role="alert" style={{ ...panel, color: '#8a2d2d' }}>{appealError}</div>}
+      {appealNotesError && <div role="alert" style={{ ...panel, color: '#8a2d2d' }}>{appealNotesError}</div>}
       {appeals.length === 0 ? <div style={panel}>{appealError ? 'Appeal cases are unavailable.' : 'There are no appeal cases.'}</div>
         : filteredAppeals.length === 0 ? <div style={panel}>No appeals match this filter or search.</div>
         : filteredAppeals.map((appeal) => (
@@ -554,6 +593,13 @@ export default function ModeratorPanel({ user, onBack }) {
           <p><strong>Member:</strong> {appeal.uid}</p>
           <p><strong>Status:</strong> {appeal.status}</p>
           <p style={{ whiteSpace: 'pre-wrap' }}>{appeal.reason}</p>
+          {appealNotes.filter((item) => item.appealId === appeal.id).map((item) => (
+            <div key={item.id} style={{ ...panel, padding: 10, background: '#f8f9fa' }}>
+              <strong>Saved {String(item.status || 'review').replaceAll('_', ' ')} note</strong>
+              <small style={{ display: 'block', color: '#666', marginTop: 3 }}>Moderator: {item.moderatorUid} · {displayDate(item.createdAt)}</small>
+              <p style={{ whiteSpace: 'pre-wrap', marginBottom: 0 }}>{item.note}</p>
+            </div>
+          ))}
           <textarea style={{ ...field, minHeight: 60 }} maxLength={1000} placeholder="Moderator decision notes (optional)" value={notes[appeal.id] || ''} onChange={(e) => setNotes((all) => ({ ...all, [appeal.id]: e.target.value }))} />
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button type="button" style={button} disabled={!!busy || appeal.status !== 'open'} onClick={() => reviewAppeal(appeal, 'reviewing')}>Mark reviewing</button>
