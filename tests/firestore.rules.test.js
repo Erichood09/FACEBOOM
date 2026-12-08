@@ -2627,6 +2627,63 @@ test('moderator rejection of an appeal is recorded in immutable moderation histo
     createdAt: serverTimestamp(),
   });
   await assertSucceeds(acceptedBatch.commit());
+
+  // A later moderation action supersedes the decision challenged by an old appeal.
+  await seed('users/dana', {
+    accountStatus: 'suspended',
+    suspensionUntil: new Date(Date.now() + 60 * 60 * 1000),
+    moderationReason: 'Newer restriction',
+    moderationActionId: 'dana-newer-restriction',
+  });
+  await seed('moderationAccounts/dana', {
+    uid: 'dana',
+    accountStatus: 'suspended',
+    suspensionUntil: new Date(Date.now() + 60 * 60 * 1000),
+    reason: 'Newer restriction',
+    moderationActionId: 'dana-newer-restriction',
+    warningCount: 0,
+    latestWarning: '',
+    warningAt: null,
+  });
+  await seed('moderationAppeals/dana-stale-appeal', {
+    uid: 'dana',
+    challengedActionId: 'dana-older-restriction',
+    reason: 'I am appealing an earlier restriction decision.',
+    status: 'reviewing',
+    createdAt: new Date(),
+  });
+  const staleBatch = writeBatch(moderatorDb);
+  staleBatch.update(doc(moderatorDb, 'moderationAppeals/dana-stale-appeal'), {
+    status: 'accepted',
+    reviewedAt: serverTimestamp(),
+  });
+  staleBatch.update(doc(moderatorDb, 'users/dana'), {
+    accountStatus: 'active',
+    suspensionUntil: null,
+    moderationReason: 'Appeal accepted',
+    moderationUpdatedAt: serverTimestamp(),
+  });
+  staleBatch.set(doc(moderatorDb, 'moderationAccounts/dana'), {
+    uid: 'dana',
+    accountStatus: 'active',
+    suspensionUntil: null,
+    reason: 'Appeal accepted',
+    moderationActionId: 'appeal_dana-stale-appeal_accepted',
+    warningCount: 0,
+    latestWarning: '',
+    warningAt: null,
+    updatedAt: serverTimestamp(),
+  });
+  staleBatch.set(doc(moderatorDb, 'moderationActions/appeal_dana-stale-appeal_accepted'), {
+    targetUid: 'dana',
+    appealId: 'dana-stale-appeal',
+    moderatorUid: 'mod',
+    action: 'reinstate',
+    reason: 'Appeal accepted',
+    durationHours: null,
+    createdAt: serverTimestamp(),
+  });
+  await assertFails(staleBatch.commit());
 });
 
 
