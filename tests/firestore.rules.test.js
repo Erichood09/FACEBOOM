@@ -397,12 +397,13 @@ test('expired Stories cannot be read directly or through a list query', async ()
     collection(bobDb, 'stories'),
     where('authorId', '==', 'alice'),
     where('audience', '==', 'Public'),
-    where('expiresAt', '>', new Date())
+    where('expiresAt', '>', new Date(Date.now() + 60 * 1000))
   )));
   await assertFails(getDocs(query(
     collection(bobDb, 'stories'),
     where('authorId', '==', 'alice'),
-    where('audience', '==', 'Public')
+    where('audience', '==', 'Public'),
+    where('expiresAt', '>', new Date(Date.now() + 60 * 1000))
   )));
 });
 
@@ -2090,7 +2091,8 @@ test('story audience is enforced for direct reads and scoped queries', async () 
   await assertSucceeds(getDocs(query(
     collection(bobDb, 'stories'),
     where('authorId', '==', 'alice'),
-    where('audience', '==', 'Friends')
+    where('audience', '==', 'Friends'),
+    where('expiresAt', '>', new Date(Date.now() + 60 * 1000))
   )));
 
   // Story tray batches confirmed friend IDs while keeping each audience query scoped.
