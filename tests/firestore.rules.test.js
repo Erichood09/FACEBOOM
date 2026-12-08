@@ -2241,9 +2241,6 @@ test('story view receipts are recorded by eligible viewers and readable only by 
     photoURL: '', viewedAt: serverTimestamp(),
   }));
   await assertSucceeds(updateDoc(bobView, { viewedAt: serverTimestamp() }));
-  await assertSucceeds(getDoc(bobView, { source: 'server' }).then(() => {
-    // The viewer cannot read their receipt; the owner can.
-  }).catch(() => null));
   await assertSucceeds(getDoc(doc(aliceDb, 'stories/viewed-story/views/bob')));
   await assertSucceeds(getDocs(collection(aliceDb, 'stories/viewed-story/views')));
   await assertFails(getDoc(doc(bobDb, 'stories/viewed-story/views/bob')));
