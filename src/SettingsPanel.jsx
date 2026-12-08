@@ -10,7 +10,7 @@ const defaults = {
   activeStatus: true, readReceipts: true, notifyFriendRequests: true,
   notifyMessages: true, notifyComments: true, notifyLikes: true, notifyStories: true
 };
-const audiences = ['Public', 'Friends', 'Friends of friends', 'Only me'];
+const audiences = ['Public', 'Friends', 'Only me'];
 const contactOptions = ['Everyone', 'Friends'];
 
 function SelectSetting({ label, help, value, options, onChange, disabled = false }) {
@@ -58,7 +58,12 @@ export default function SettingsPanel({ user, onBack }) {
       if (active) {
         const loadedSettings = { ...defaults, ...(snapshot.exists() ? snapshot.data() : {}) };
         // Friends-of-friends matching needs a trusted mutual-friend lookup.
-        // Until that exists, migrate the old choice to the safer No one setting.
+        // Until that exists, migrate legacy audience choices to their actual
+        // current reach so the controls never promise a wider audience.
+        for (const key of ['futurePosts', 'storyAudience', 'friendsList', 'profileDetails', 'taggedPosts', 'emailLookup', 'phoneLookup']) {
+          if (loadedSettings[key] === 'Friends of friends') loadedSettings[key] = 'Friends';
+        }
+        // The request setting currently supports Everyone or No one only.
         if (loadedSettings.whoCanSendRequests !== 'Everyone') loadedSettings.whoCanSendRequests = 'No one';
         // Messaging currently supports only Everyone and confirmed Friends.
         if (!['Everyone', 'Friends'].includes(loadedSettings.whoCanMessage)) loadedSettings.whoCanMessage = 'Friends';
@@ -92,12 +97,12 @@ export default function SettingsPanel({ user, onBack }) {
     <div className="fb-settings-heading"><div><h2>Settings &amp; Privacy</h2><p>Choose who can see your information and contact you on FACEBOOM.</p></div><button type="button" className="fb-settings-back" onClick={onBack}>Back to Home</button></div>
     <form onSubmit={saveSettings}>
       <Section title="Posts and Stories">
-        <SelectSetting label="Who can see your future posts?" help="Friends of friends currently has the same reach as Friends: only confirmed friends can see the post. Changing this does not change posts already published." value={settings.futurePosts} options={audiences} onChange={v => update('futurePosts', v)} />
-        <SelectSetting label="Who can see your Stories?" help="Friends of friends currently has the same reach as Friends: only confirmed friends can see the Story." value={settings.storyAudience} options={audiences} onChange={v => update('storyAudience', v)} />
+        <SelectSetting label="Who can see your future posts?" help="Friends can see the post; Public posts can be seen by anyone. Changing this does not change posts already published." value={settings.futurePosts} options={audiences} onChange={v => update('futurePosts', v)} />
+        <SelectSetting label="Who can see your Stories?" help="Friends can see the Story; Public Stories can be seen by anyone." value={settings.storyAudience} options={audiences} onChange={v => update('storyAudience', v)} />
       </Section>
       <Section title="Profile and Timeline">
-        <SelectSetting label="Who can see your friends list?" help="Controls who can view your friends list on your profile. Friends of friends is currently limited to confirmed friends." value={settings.friendsList} options={audiences} onChange={v => update('friendsList', v)} />
-        <SelectSetting label="Who can see your profile details?" help="Controls visibility of your country and bio. Friends of friends currently has the same reach as Friends: only confirmed friends can see these details." value={settings.profileDetails} options={audiences} onChange={v => update('profileDetails', v)} />
+        <SelectSetting label="Who can see your friends list?" help="Controls who can view your friends list on your profile. Friends means confirmed friends only." value={settings.friendsList} options={audiences} onChange={v => update('friendsList', v)} />
+        <SelectSetting label="Who can see your profile details?" help="Controls visibility of your country and bio. Friends means confirmed friends only." value={settings.profileDetails} options={audiences} onChange={v => update('profileDetails', v)} />
         <SelectSetting label="Who can see posts you're tagged in on your profile?" help="Tagged-post visibility is not available until tagged posts are supported." value={settings.taggedPosts} options={audiences} disabled onChange={v => update('taggedPosts', v)} />
         <SelectSetting label="Who can post on your timeline?" help="Visitor posts on profiles are not currently supported, so this setting has no effect yet." value={settings.whoCanPostOnTimeline} options={['Friends', 'Only me']} disabled onChange={v => update('whoCanPostOnTimeline', v)} />
         <ToggleSetting label="Review posts you're tagged in before they appear on your profile" help="Tagged-post review is not implemented yet." checked={settings.timelineReview} disabled onChange={v => update('timelineReview', v)} />
