@@ -26,6 +26,7 @@ function Section({ title, children }) {
 export default function SettingsPanel({ user, onBack }) {
   const [settings, setSettings] = useState(defaults);
   const [loading, setLoading] = useState(true);
+  const [settingsLoadFailed, setSettingsLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -71,7 +72,10 @@ export default function SettingsPanel({ user, onBack }) {
       }
     }).catch(err => {
       console.error('Load privacy settings:', err);
-      if (active) setError('Unable to load settings. Please check your connection.');
+      if (active) {
+        setSettingsLoadFailed(true);
+        setError('Unable to load your saved privacy settings. Check your connection and reload Settings before saving changes.');
+      }
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [user.uid]);
@@ -82,6 +86,10 @@ export default function SettingsPanel({ user, onBack }) {
   }
   async function saveSettings(event) {
     event.preventDefault();
+    if (settingsLoadFailed) {
+      setError('Your saved privacy settings were not loaded. Reload Settings before saving so existing choices are not overwritten.');
+      return;
+    }
     setSaving(true); setMessage(''); setError('');
     try {
       await setDoc(doc(db, 'users', user.uid, 'settings', 'privacy'), { ...settings, updatedAt: serverTimestamp() }, { merge: true });
@@ -150,7 +158,7 @@ export default function SettingsPanel({ user, onBack }) {
       </Section>
       {message && <p className="fb-settings-success" role="status">{message}</p>}
       {error && <p className="fb-settings-error" role="alert">{error}</p>}
-      <div className="fb-settings-actions"><button type="submit" disabled={saving}>{saving ? 'Saving settings...' : 'Save Changes'}</button><button type="button" className="fb-settings-cancel" onClick={onBack}>Cancel</button></div>
+      <div className="fb-settings-actions"><button type="submit" disabled={saving || settingsLoadFailed}>{saving ? 'Saving settings...' : settingsLoadFailed ? 'Reload settings before saving' : 'Save Changes'}</button><button type="button" className="fb-settings-cancel" onClick={onBack}>Cancel</button></div>
     </form>
   </section>;
 }
