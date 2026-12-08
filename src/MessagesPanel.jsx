@@ -49,6 +49,7 @@ export default function MessagesPanel({ user, profile, onBack }) {
   const [people, setPeople] = useState([]);
   const [blockedUserIds, setBlockedUserIds] = useState([]);
   const [blockListsLoaded, setBlockListsLoaded] = useState(false);
+  const [blockListsError, setBlockListsError] = useState(false);
   const [conversations, setConversations] = useState([]);
   const [selectedPerson, setSelectedPerson] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -93,12 +94,22 @@ export default function MessagesPanel({ user, profile, onBack }) {
       ownBlocks = snap.docs.map((item) => item.id);
       ownBlocksLoaded = true;
       updateHiddenMembers();
-    }, (err) => console.error('Load block list:', err));
+    }, (err) => {
+      setBlockListsError(true);
+      setLoadingPeople(false);
+      setError('Your block list could not be checked. Member search and inbox previews are paused to protect your privacy. Refresh the page to try again.');
+      console.error('Load block list:', err);
+    });
     const unsubscribeIncoming = onSnapshot(collection(db, 'users', user.uid, 'blockedBy'), (snap) => {
       incomingBlocks = snap.docs.map((item) => item.id);
       incomingBlocksLoaded = true;
       updateHiddenMembers();
-    }, (err) => console.error('Load incoming block list:', err));
+    }, (err) => {
+      setBlockListsError(true);
+      setLoadingPeople(false);
+      setError('Your block list could not be checked. Member search and inbox previews are paused to protect your privacy. Refresh the page to try again.');
+      console.error('Load incoming block list:', err);
+    });
     return () => {
       unsubscribeOwn();
       unsubscribeIncoming();
@@ -108,6 +119,10 @@ export default function MessagesPanel({ user, profile, onBack }) {
   useEffect(() => {
     let active = true;
     async function loadPeople() {
+      if (blockListsError) {
+        setLoadingPeople(false);
+        return;
+      }
       if (!blockListsLoaded) {
         setLoadingPeople(true);
         return;
@@ -138,7 +153,7 @@ export default function MessagesPanel({ user, profile, onBack }) {
     }
     loadPeople();
     return () => { active = false; };
-  }, [user.uid, blockedUserIds, blockListsLoaded]);
+  }, [user.uid, blockedUserIds, blockListsLoaded, blockListsError]);
 
   useEffect(() => {
     if (selectedPerson && blockedUserIds.includes(selectedPerson.uid)) {
