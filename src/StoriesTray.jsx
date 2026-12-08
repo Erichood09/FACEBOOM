@@ -259,7 +259,10 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
   }, [selectedIndex, visibleStories.length]);
 
   const selectedStory = visibleStories[selectedIndex];
-  selectedStoryIdRef.current = selectedStory?.id || '';
+
+  useEffect(() => {
+    selectedStoryIdRef.current = selectedStory?.id || '';
+  }, [selectedStory?.id]);
 
   // A live Firestore listener does not emit an event merely because a Story's
   // expiresAt timestamp has passed. Schedule the next local expiry so an
