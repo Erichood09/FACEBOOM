@@ -1465,6 +1465,27 @@ test('report cooldown is atomic and prevents multiple reports in one batch', asy
   await assertFails(multi.commit());
 });
 
+test('legacy report documents containing moderator-only notes are hidden from reporters', async () => {
+  await seed('reports/legacy-private-note-report', {
+    reporterId: 'alice',
+    targetUid: 'bob',
+    contentType: 'account',
+    contentId: 'bob',
+    reason: 'harassment',
+    details: 'A reported incident.',
+    status: 'reviewing',
+    moderatorNote: 'Legacy internal note; never expose to reporter.',
+    createdAt: new Date(),
+  });
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const moderatorDb = testEnv.authenticatedContext('mod', { moderator: true }).firestore();
+
+  // Firestore returns complete documents, so deny this legacy document to its
+  // reporter until its note is migrated to the moderator-only notes collection.
+  await assertFails(getDoc(doc(aliceDb, 'reports/legacy-private-note-report')));
+  await assertSucceeds(getDoc(doc(moderatorDb, 'reports/legacy-private-note-report')));
+});
+
 test('reports are private to their reporter and moderators, and only moderators can update them', async () => {
   await seed('reports/report-1', {
     reporterId: 'alice',
