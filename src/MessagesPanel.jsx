@@ -96,6 +96,9 @@ export default function MessagesPanel({ user, profile, onBack }) {
       updateHiddenMembers();
     }, (err) => {
       setBlockListsError(true);
+      setPeople([]);
+      setSelectedPerson(null);
+      setMessages([]);
       setLoadingPeople(false);
       setError('Your block list could not be checked. Member search and inbox previews are paused to protect your privacy. Refresh the page to try again.');
       console.error('Load block list:', err);
@@ -164,7 +167,9 @@ export default function MessagesPanel({ user, profile, onBack }) {
       });
       setSelectedPerson(null);
       setMessages([]);
-      setError('This member is blocked. You can manage blocked members in Find Friends.');
+      setError(blockListsError
+        ? 'Your block list could not be checked. Messaging is paused to protect your privacy.'
+        : 'This member is blocked. You can manage blocked members in Find Friends.');
     }
   }, [blockedUserIds, selectedPerson]);
 
@@ -195,7 +200,7 @@ export default function MessagesPanel({ user, profile, onBack }) {
 
   // Do not render inbox previews until both block directions are known.
   // Otherwise a stale summary can flash before the block listeners resolve.
-  const visibleConversations = blockListsLoaded
+  const visibleConversations = blockListsLoaded && !blockListsError
     ? conversations.filter((conversation) =>
       conversation.otherUid && !blockedUserIds.includes(conversation.otherUid)
     )
@@ -207,7 +212,7 @@ export default function MessagesPanel({ user, profile, onBack }) {
   const draft = selectedPerson ? (drafts[selectedPerson.uid] || '') : '';
 
   async function openPerson(person) {
-    if (!person || blockedUserIds.includes(person.uid)) return;
+    if (!person || blockListsError || !blockListsLoaded || blockedUserIds.includes(person.uid)) return;
     setSelectedPerson(person);
     setMessages([]);
     setError('');
@@ -345,7 +350,7 @@ export default function MessagesPanel({ user, profile, onBack }) {
       setError('Messages must be 4,000 characters or fewer.');
       return;
     }
-    if (blockedUserIds.includes(selectedPerson.uid)) {
+    if (blockListsError || blockedUserIds.includes(selectedPerson.uid)) {
       setError('You cannot message a member you have blocked.');
       return;
     }
