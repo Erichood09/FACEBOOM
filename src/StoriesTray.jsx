@@ -55,6 +55,7 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
   const [notice, setNotice] = useState('');
   const storyFileInput = useRef(null);
   const processedOpenStoryRequestRef = useRef('');
+  const selectedStoryIdRef = useRef('');
   const [previewUrl, setPreviewUrl] = useState('');
   const [storyReactions, setStoryReactions] = useState([]);
   const [storyViews, setStoryViews] = useState([]);
@@ -258,6 +259,7 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
   }, [selectedIndex, visibleStories.length]);
 
   const selectedStory = visibleStories[selectedIndex];
+  selectedStoryIdRef.current = selectedStory?.id || '';
 
   // A live Firestore listener does not emit an event merely because a Story's
   // expiresAt timestamp has passed. Schedule the next local expiry so an
@@ -373,14 +375,16 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
 
   async function loadMoreStoryViews() {
     if (!selectedStory?.id || !storyViewCursor || loadingMoreStoryViews) return;
+    const storyId = selectedStory.id;
     setLoadingMoreStoryViews(true);
     try {
       const nextPage = await getDocs(query(
-        collection(db, 'stories', selectedStory.id, 'views'),
+        collection(db, 'stories', storyId, 'views'),
         orderBy('viewedAt', 'desc'),
         startAfter(storyViewCursor),
         limit(STORY_VIEWER_PREVIEW_LIMIT)
       ));
+      if (selectedStoryIdRef.current !== storyId) return;
       const nextViewers = nextPage.docs.map((item) => ({ id: item.id, ...item.data() }));
       setStoryViews((current) => {
         const existingIds = new Set(current.map((item) => item.id));
@@ -390,7 +394,7 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
       setHasMoreStoryViews(nextPage.size === STORY_VIEWER_PREVIEW_LIMIT);
     } catch (loadError) {
       console.error('Load more story viewers:', loadError);
-      setError('More story viewers could not be loaded.');
+      if (selectedStoryIdRef.current === storyId) setError('More story viewers could not be loaded.');
     } finally {
       setLoadingMoreStoryViews(false);
     }
@@ -438,8 +442,10 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
         }
       }
       const summary = await loadStoryReactionSummary(selectedStory.id, user.uid);
-      setStoryReactions(summary.viewerReaction);
-      setReactionCounts(summary.counts);
+      if (selectedStoryIdRef.current === selectedStory.id) {
+        setStoryReactions(summary.viewerReaction);
+        setReactionCounts(summary.counts);
+      }
     } catch (reactionError) {
       console.error('Save story reaction:', reactionError);
       setError('Your reaction could not be saved. Please try again.');
