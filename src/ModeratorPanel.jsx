@@ -291,7 +291,7 @@ export default function ModeratorPanel({ user, onBack }) {
           : status === 'open' ? 'report_reopened'
           : status === 'resolved' ? 'report_resolved' : 'report_dismissed';
         const detail = String(report.reason || 'community report').replaceAll('_', ' ');
-        const actionRef = doc(db, 'moderationActions', `appeal_${appeal.id}_reviewing`);
+        const actionRef = doc(collection(db, 'moderationActions'));
         changes.auditId = actionRef.id;
         batch.set(actionRef, {
           targetUid: report.targetUid,
@@ -341,7 +341,7 @@ export default function ModeratorPanel({ user, onBack }) {
         uid, accountStatus: status, suspensionUntil: until, reason,
         warningCount, latestWarning, warningAt, updatedAt: serverTimestamp()
       });
-      batch.set(doc(db, 'moderationActions', `appeal_${appeal.id}_${status}`), {
+      batch.set(doc(collection(db, 'moderationActions')), {
         targetUid: uid, reportId: report.id, moderatorUid: user.uid, action, reason,
         durationHours, createdAt: serverTimestamp()
       });
@@ -372,7 +372,7 @@ export default function ModeratorPanel({ user, onBack }) {
         });
       }
       if (status === 'reviewing') {
-        batch.set(doc(collection(db, 'moderationActions')), {
+        batch.set(doc(db, 'moderationActions', `appeal_${appeal.id}_reviewing`), {
           targetUid: appeal.uid,
           appealId: appeal.id,
           moderatorUid: user.uid,
@@ -394,7 +394,7 @@ export default function ModeratorPanel({ user, onBack }) {
           latestWarning: current.latestWarning || '', warningAt: current.warningAt || null,
           updatedAt: serverTimestamp()
         });
-        batch.set(doc(collection(db, 'moderationActions')), {
+        batch.set(doc(db, 'moderationActions', `appeal_${appeal.id}_${status}`), {
           targetUid: appeal.uid, appealId: appeal.id, moderatorUid: user.uid, action: 'reinstate',
           reason: 'Appeal accepted; account reinstated after review.',
           durationHours: null, createdAt: serverTimestamp()
