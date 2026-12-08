@@ -165,9 +165,13 @@ export default function MessagesPanel({ user, profile, onBack }) {
     );
   }, [people, search, blockedUserIds]);
 
-  const visibleConversations = conversations.filter((conversation) =>
-    conversation.otherUid && !blockedUserIds.includes(conversation.otherUid)
-  );
+  // Do not render inbox previews until both block directions are known.
+  // Otherwise a stale summary can flash before the block listeners resolve.
+  const visibleConversations = blockListsLoaded
+    ? conversations.filter((conversation) =>
+      conversation.otherUid && !blockedUserIds.includes(conversation.otherUid)
+    )
+    : [];
 
   const selectedConversation = selectedPerson
     ? conversations.find((item) => item.id === conversationIdFor(user.uid, selectedPerson.uid))
@@ -472,7 +476,9 @@ export default function MessagesPanel({ user, profile, onBack }) {
           </div>
           {visibleConversations.length === 0 ? (
             <p style={{ color: '#65676b', textAlign: 'center', padding: '28px 18px' }}>
-              {'No conversations yet. Search for a member above, then select their name to open a chat.'}
+              {blockListsLoaded
+                ? 'No conversations yet. Search for a member above, then select their name to open a chat.'
+                : 'Checking your privacy settings before showing conversations…'}
             </p>
           ) : visibleConversations.map((conversation) => {
             const person = people.find((item) => item.uid === conversation.otherUid) || {
