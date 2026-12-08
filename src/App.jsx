@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import './App.css';
 import FriendsPanel from './FriendsPanel';
 import MessagesPanel from './MessagesPanel';
@@ -182,6 +182,7 @@ function App() {
   const [commentCursors, setCommentCursors] = useState({});
   const [commentHasMore, setCommentHasMore] = useState({});
   const [commentLoadingOlder, setCommentLoadingOlder] = useState({});
+  const commentHasLoadedOlderRef = useRef({});
   const [commentInputs, setCommentInputs] = useState({});
   const [replyInputs, setReplyInputs] = useState({});
   const [replyingToCommentId, setReplyingToCommentId] = useState('');
@@ -730,6 +731,13 @@ function App() {
     return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
   }, [observedPosts, user]);
 
+  useEffect(() => {
+    commentHasLoadedOlderRef.current = {};
+    setCommentsByPost({});
+    setCommentCursors({});
+    setCommentHasMore({});
+  }, [user?.uid]);
+
   // Keep a bounded live window for each expanded post. Older comments are
   // fetched separately with a stable cursor when the member asks for them.
   useEffect(() => {
@@ -737,7 +745,6 @@ function App() {
 
     const expandedPosts = posts.filter((item) => expandedComments[item.id]);
     const unsubscribers = expandedPosts.map((item) => {
-      let initialPageLoaded = false;
       const commentsQuery = query(
         collection(db, 'posts', item.id, 'comments'),
         orderBy('createdAt', 'desc'),
@@ -752,14 +759,15 @@ function App() {
             ...comment.data()
           }));
 
-          if (!initialPageLoaded) {
-            setCommentCursors((previous) => previous[item.id]
-              ? previous
-              : { ...previous, [item.id]: snapshot.docs[snapshot.docs.length - 1] || null });
-            setCommentHasMore((previous) => Object.prototype.hasOwnProperty.call(previous, item.id)
-              ? previous
-              : { ...previous, [item.id]: snapshot.docs.length === 50 });
-            initialPageLoaded = true;
+          if (!commentHasLoadedOlderRef.current[item.id]) {
+            setCommentCursors((previous) => ({
+              ...previous,
+              [item.id]: snapshot.docs[snapshot.docs.length - 1] || null
+            }));
+            setCommentHasMore((previous) => ({
+              ...previous,
+              [item.id]: snapshot.docs.length === 50
+            }));
           }
 
           setCommentsByPost((previous) => {
@@ -798,6 +806,7 @@ function App() {
         startAfter(cursor),
         limit(50)
       ));
+      commentHasLoadedOlderRef.current[postId] = true;
       const olderComments = olderSnapshot.docs.map((comment) => ({
         id: comment.id,
         ...comment.data()

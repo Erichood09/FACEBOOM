@@ -42,6 +42,7 @@ export default function MessagesPanel({ user, profile, onBack }) {
   const [messageHasMore, setMessageHasMore] = useState(false);
   const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
   const activeConversationIdRef = useRef('');
+  const hasLoadedOlderMessagesRef = useRef(false);
   const [search, setSearch] = useState('');
   const [drafts, setDrafts] = useState({});
   const [loadingPeople, setLoadingPeople] = useState(true);
@@ -190,17 +191,18 @@ export default function MessagesPanel({ user, profile, onBack }) {
   useEffect(() => {
     if (!selectedPerson || !selectedConversation) {
       activeConversationIdRef.current = '';
+      hasLoadedOlderMessagesRef.current = false;
       setMessages([]);
       setMessageCursor(null);
       setMessageHasMore(false);
       return undefined;
     }
     activeConversationIdRef.current = selectedConversation.id;
+    hasLoadedOlderMessagesRef.current = false;
     setMessages([]);
     setLoadingOlderMessages(false);
     setMessageCursor(null);
     setMessageHasMore(false);
-    let initialPageLoaded = false;
     const messagesQuery = query(
       collection(db, 'conversations', selectedConversation.id, 'messages'),
       orderBy('createdAt', 'desc'),
@@ -210,10 +212,9 @@ export default function MessagesPanel({ user, profile, onBack }) {
     const unsubscribe = onSnapshot(messagesQuery, (snap) => {
       if (!active) return;
       const latest = snap.docs.map((item) => ({ id: item.id, ...item.data() }));
-      if (!initialPageLoaded) {
+      if (!hasLoadedOlderMessagesRef.current) {
         setMessageCursor(snap.docs[snap.docs.length - 1] || null);
         setMessageHasMore(snap.docs.length === 50);
-        initialPageLoaded = true;
       }
       // Merge the bounded live window with any older pages already loaded.
       // Keep the full local history in chronological display order.
@@ -248,6 +249,7 @@ export default function MessagesPanel({ user, profile, onBack }) {
         limit(50)
       ));
       if (activeConversationIdRef.current !== conversationId) return;
+      hasLoadedOlderMessagesRef.current = true;
       const older = olderSnapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
       setMessages((current) => {
         const merged = new Map(current.map((item) => [item.id, item]));
