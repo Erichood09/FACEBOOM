@@ -381,7 +381,6 @@ export default function ModeratorPanel({ user, onBack }) {
           suspensionUntil: until,
           moderationReason: reason,
           moderationUpdatedAt: serverTimestamp(),
-          moderationActionId: actionRef.id
         });
         transaction.set(accountRef, {
           uid,
@@ -446,7 +445,6 @@ export default function ModeratorPanel({ user, onBack }) {
         batch.update(doc(db, 'users', appeal.uid), {
           accountStatus: 'active', suspensionUntil: null,
           moderationReason: 'Appeal accepted', moderationUpdatedAt: serverTimestamp(),
-          moderationActionId: `appeal_${appeal.id}_accepted`
         });
         batch.set(doc(db, 'moderationAccounts', appeal.uid), {
           uid: appeal.uid, accountStatus: 'active', suspensionUntil: null,
