@@ -1319,6 +1319,9 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.accountStatus
           in ['suspended', 'banned']
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.moderationActionId is string
+        && request.resource.data.challengedActionId
+          == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.moderationActionId
         && request.resource.data.reason is string
         && request.resource.data.reason.size() >= 10
         && request.resource.data.reason.size() <= 2000
@@ -1326,7 +1329,7 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && request.resource.data.moderatorNote == null
         && request.resource.data.keys().hasOnly([
-          'uid', 'reason', 'status', 'createdAt', 'moderatorNote'
+          'uid', 'reason', 'status', 'createdAt', 'moderatorNote', 'challengedActionId'
         ]);
       allow read: if isModerator()
         || (signedIn() && resource.data.uid == request.auth.uid
@@ -1359,6 +1362,11 @@ service cloud.firestore {
               || (
                 request.resource.data.status in ['accepted', 'rejected']
                 && resource.data.status in ['open', 'reviewing']
+                && (request.resource.data.status != 'accepted'
+                  || (resource.data.challengedActionId is string
+                    && exists(/databases/$(database)/documents/users/$(resource.data.uid))
+                    && get(/databases/$(database)/documents/users/$(resource.data.uid)).data.moderationActionId
+                      == resource.data.challengedActionId))
                 && existsAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_' + request.resource.data.status))
                 && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_' + request.resource.data.status)).data.targetUid == resource.data.uid
                  && getAfter(/databases/$(database)/documents/moderationActions/$( 'appeal_' + appealId + '_' + request.resource.data.status)).data.appealId == appealId
