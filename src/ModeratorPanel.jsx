@@ -376,7 +376,7 @@ export default function ModeratorPanel({ user, onBack }) {
       const note = (notes[appeal.id] || '').trim();
       const batch = writeBatch(db);
       if (note) {
-        batch.set(doc(collection(db, 'moderationAppealNotes')), {
+        batch.set(doc(db, 'moderationAppealNotes', `appeal_${appeal.id}_${status}`), {
           appealId: appeal.id,
           targetUid: appeal.uid,
           moderatorUid: user.uid,
@@ -386,7 +386,7 @@ export default function ModeratorPanel({ user, onBack }) {
         });
       }
       if (status === 'reviewing') {
-        batch.set(doc(collection(db, 'moderationActions')), {
+        batch.set(doc(db, 'moderationActions', `appeal_${appeal.id}_reviewing`), {
           targetUid: appeal.uid,
           appealId: appeal.id,
           moderatorUid: user.uid,
@@ -408,7 +408,7 @@ export default function ModeratorPanel({ user, onBack }) {
           latestWarning: current.latestWarning || '', warningAt: current.warningAt || null,
           updatedAt: serverTimestamp()
         });
-        batch.set(doc(collection(db, 'moderationActions')), {
+        batch.set(doc(db, 'moderationActions', `appeal_${appeal.id}_${status}`), {
           targetUid: appeal.uid, appealId: appeal.id, moderatorUid: user.uid, action: 'reinstate',
           reason: 'Appeal accepted; account reinstated after review.',
           durationHours: null, createdAt: serverTimestamp()
