@@ -1109,7 +1109,7 @@ function App() {
     setAppealBusy(true);
     setAppealMessage('');
     try {
-      const accountSnapshot = await getDoc(doc(db, 'users', user.uid));
+      const accountSnapshot = await getDoc(doc(db, 'moderationAccounts', user.uid));
       const challengedActionId = accountSnapshot.exists()
         ? accountSnapshot.data().moderationActionId
         : '';
