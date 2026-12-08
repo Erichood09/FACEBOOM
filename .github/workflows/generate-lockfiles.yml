@@ -1,0 +1,73 @@
+name: Generate dependency lockfile review artifact
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "package.json"
+      - "workers/livekit-token/package.json"
+      - "workers/flutterwave-payments/package.json"
+      - ".github/workflows/generate-lockfiles.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate-lockfiles:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+
+      - name: Set up Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 24
+
+      - name: Generate root lockfile without running package scripts
+        run: npm install --package-lock-only --ignore-scripts --legacy-peer-deps
+
+      - name: Generate LiveKit Worker lockfile
+        working-directory: workers/livekit-token
+        run: npm install --package-lock-only --ignore-scripts
+
+      - name: Generate Flutterwave Worker lockfile
+        working-directory: workers/flutterwave-payments
+        run: npm install --package-lock-only --ignore-scripts
+
+      - name: Verify clean root install from generated lockfile
+        run: npm ci --ignore-scripts --legacy-peer-deps
+
+      - name: Verify clean LiveKit Worker install from generated lockfile
+        working-directory: workers/livekit-token
+        run: npm ci --ignore-scripts
+
+      - name: Verify clean Flutterwave Worker install from generated lockfile
+        working-directory: workers/flutterwave-payments
+        run: npm ci --ignore-scripts
+
+      - name: Capture root npm audit report
+        run: npm audit --json > root-npm-audit.json || true
+
+      - name: Capture LiveKit Worker npm audit report
+        working-directory: workers/livekit-token
+        run: npm audit --json > ../../livekit-npm-audit.json || true
+
+      - name: Capture Flutterwave Worker npm audit report
+        working-directory: workers/flutterwave-payments
+        run: npm audit --json > ../../flutterwave-npm-audit.json || true
+
+      - name: Upload generated lockfiles for review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: faceboom-generated-lockfiles
+          path: |
+            package-lock.json
+            workers/livekit-token/package-lock.json
+            workers/flutterwave-payments/package-lock.json
+            root-npm-audit.json
+            livekit-npm-audit.json
+            flutterwave-npm-audit.json
+          if-no-files-found: error
+          retention-days: 7
