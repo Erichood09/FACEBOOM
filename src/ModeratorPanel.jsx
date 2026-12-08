@@ -36,6 +36,8 @@ export default function ModeratorPanel({ user, onBack }) {
   const [notes, setNotes] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [appealError, setAppealError] = useState('');
+  const [historyError, setHistoryError] = useState('');
   const [busy, setBusy] = useState('');
 
   useEffect(() => {
@@ -172,9 +174,10 @@ export default function ModeratorPanel({ user, onBack }) {
       });
       setAppealCursor(older.docs[older.docs.length - 1] || appealCursor);
       setAppealHasMore(older.docs.length === 30);
+      setAppealError('');
     } catch (err) {
       console.error('Unable to load older appeals:', err);
-      setError('Unable to load older appeals. Please try again.');
+      setAppealError('Unable to load older appeals. Refresh the page to retry.');
     } finally {
       setAppealLoading(false);
     }
@@ -197,9 +200,10 @@ export default function ModeratorPanel({ user, onBack }) {
       });
       setHistoryCursor(older.docs[older.docs.length - 1] || historyCursor);
       setHistoryHasMore(older.docs.length === 30);
+      setHistoryError('');
     } catch (err) {
       console.error('Unable to load older moderation history:', err);
-      setError('Unable to load older moderation history. Please try again.');
+      setHistoryError('Unable to load older moderation history. Refresh the page to retry.');
     } finally {
       setHistoryLoading(false);
     }
@@ -533,7 +537,8 @@ export default function ModeratorPanel({ user, onBack }) {
         </div>
         <small style={{ color: '#666' }}>Showing {filteredAppeals.length} matching appeal cases out of {appeals.length} loaded.</small>
       </div>
-      {appeals.length === 0 ? <div style={panel}>There are no appeal cases.</div>
+      {appealError && <div role="alert" style={{ ...panel, color: '#8a2d2d' }}>{appealError}</div>}
+      {appeals.length === 0 ? <div style={panel}>{appealError ? 'Appeal cases are unavailable.' : 'There are no appeal cases.'}</div>
         : filteredAppeals.length === 0 ? <div style={panel}>No appeals match this filter or search.</div>
         : filteredAppeals.map((appeal) => (
         <article key={appeal.id} style={panel}>
@@ -582,7 +587,8 @@ export default function ModeratorPanel({ user, onBack }) {
         </div>
         <small style={{ color: '#666' }}>Showing {filteredActions.length} matching entries from {actions.length} loaded audit actions. Load older entries to search further back.</small>
       </div>
-      {actions.length === 0 ? <div style={panel}>No moderation actions have been recorded yet.</div>
+      {historyError && <div role="alert" style={{ ...panel, color: '#8a2d2d' }}>{historyError}</div>}
+      {actions.length === 0 ? <div style={panel}>{historyError ? 'Moderation history is unavailable.' : 'No moderation actions have been recorded yet.'}</div>
         : filteredActions.length === 0 ? <div style={panel}>No history entries match these filters.</div>
         : filteredActions.map((item) => (
           <article key={item.id} style={{ ...panel, padding: 12 }}>
