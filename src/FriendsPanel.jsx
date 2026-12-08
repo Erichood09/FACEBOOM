@@ -37,6 +37,7 @@ export default function FriendsPanel({ user, profile, onBack }) {
   const [friends, setFriends] = useState([]);
   const [blockedUserIds, setBlockedUserIds] = useState([]);
   const [blockedByUserIds, setBlockedByUserIds] = useState([]);
+  const [blockListsLoaded, setBlockListsLoaded] = useState(false);
   const [blockedPeople, setBlockedPeople] = useState([]);
   const [loadingPeople, setLoadingPeople] = useState(true);
   const [busyId, setBusyId] = useState('');
@@ -45,11 +46,20 @@ export default function FriendsPanel({ user, profile, onBack }) {
 
   useEffect(() => {
     if (!user) return undefined;
+    let ownBlocksLoaded = false;
+    let incomingBlocksLoaded = false;
+    const markLoaded = () => {
+      if (ownBlocksLoaded && incomingBlocksLoaded) setBlockListsLoaded(true);
+    };
     const unsubscribeOwn = onSnapshot(collection(db, 'users', user.uid, 'blocked'), (snapshot) => {
       setBlockedUserIds(snapshot.docs.map((item) => item.id));
+      ownBlocksLoaded = true;
+      markLoaded();
     }, (err) => setError(err.message || 'Unable to load your block list.'));
     const unsubscribeIncoming = onSnapshot(collection(db, 'users', user.uid, 'blockedBy'), (snapshot) => {
       setBlockedByUserIds(snapshot.docs.map((item) => item.id));
+      incomingBlocksLoaded = true;
+      markLoaded();
     }, (err) => setError(err.message || 'Unable to load incoming block relationships.'));
     return () => {
       unsubscribeOwn();
@@ -89,32 +99,45 @@ export default function FriendsPanel({ user, profile, onBack }) {
     };
   }, [user]);
 
-  async function loadPeople() {
+  async function loadPeople(isCurrent = () => true) {
+    if (!blockListsLoaded) {
+      setLoadingPeople(true);
+      return;
+    }
     setLoadingPeople(true);
     setError('');
+    const hiddenIds = [...new Set([...blockedUserIds, ...blockedByUserIds])];
+    if (hiddenIds.length > 10) {
+      setPeople([]);
+      setError('Member discovery is temporarily unavailable because your block list exceeds the directory filter limit.');
+      setLoadingPeople(false);
+      return;
+    }
     try {
       const directory = collection(db, 'publicProfiles');
-      const hiddenIds = [...new Set([...blockedUserIds, ...blockedByUserIds])];
-      const directoryQuery = hiddenIds.length > 0 && hiddenIds.length <= 10
+      const directoryQuery = hiddenIds.length > 0
         ? query(directory, where(documentId(), 'not-in', hiddenIds))
         : directory;
       const snapshot = await getDocs(directoryQuery);
+      if (!isCurrent()) return;
       setPeople(snapshot.docs
         .filter((item) => item.id !== user.uid)
         .map((item) => publicProfile(item.data(), item.id)));
     } catch (err) {
       console.error('Find friends error:', err);
-      setError('Unable to search for people. Your Firestore access rules may need updating.');
+      if (isCurrent()) setError('Unable to search for people. Your Firestore access rules may need updating.');
     } finally {
-      setLoadingPeople(false);
+      if (isCurrent()) setLoadingPeople(false);
     }
   }
 
   useEffect(() => {
-    loadPeople();
+    let active = true;
+    loadPeople(() => active);
     // Refresh directory results when either side of a block relationship changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user.uid, blockedUserIds, blockedByUserIds]);
+    return () => { active = false; };
+  }, [user.uid, blockedUserIds, blockedByUserIds, blockListsLoaded]);
 
   const filteredPeople = useMemo(() => {
     const term = searchText.trim().toLowerCase();

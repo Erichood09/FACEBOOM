@@ -35,6 +35,7 @@ function inboxSummary(userUid, otherUid, conversationId, conversation) {
 export default function MessagesPanel({ user, profile, onBack }) {
   const [people, setPeople] = useState([]);
   const [blockedUserIds, setBlockedUserIds] = useState([]);
+  const [blockListsLoaded, setBlockListsLoaded] = useState(false);
   const [conversations, setConversations] = useState([]);
   const [selectedPerson, setSelectedPerson] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -69,15 +70,20 @@ export default function MessagesPanel({ user, profile, onBack }) {
   useEffect(() => {
     let ownBlocks = [];
     let incomingBlocks = [];
+    let ownBlocksLoaded = false;
+    let incomingBlocksLoaded = false;
     const updateHiddenMembers = () => {
       setBlockedUserIds([...new Set([...ownBlocks, ...incomingBlocks])]);
+      if (ownBlocksLoaded && incomingBlocksLoaded) setBlockListsLoaded(true);
     };
     const unsubscribeOwn = onSnapshot(collection(db, 'users', user.uid, 'blocked'), (snap) => {
       ownBlocks = snap.docs.map((item) => item.id);
+      ownBlocksLoaded = true;
       updateHiddenMembers();
     }, (err) => console.error('Load block list:', err));
     const unsubscribeIncoming = onSnapshot(collection(db, 'users', user.uid, 'blockedBy'), (snap) => {
       incomingBlocks = snap.docs.map((item) => item.id);
+      incomingBlocksLoaded = true;
       updateHiddenMembers();
     }, (err) => console.error('Load incoming block list:', err));
     return () => {
@@ -89,10 +95,21 @@ export default function MessagesPanel({ user, profile, onBack }) {
   useEffect(() => {
     let active = true;
     async function loadPeople() {
+      if (!blockListsLoaded) {
+        setLoadingPeople(true);
+        return;
+      }
+      const hiddenIds = [...new Set(blockedUserIds)];
+      if (hiddenIds.length > 10) {
+        setPeople([]);
+        setError('Member search is temporarily unavailable because your block list exceeds the directory filter limit.');
+        setLoadingPeople(false);
+        return;
+      }
       try {
         const directory = collection(db, 'publicProfiles');
-        const directoryQuery = blockedUserIds.length > 0 && blockedUserIds.length <= 10
-          ? query(directory, where(documentId(), 'not-in', blockedUserIds))
+        const directoryQuery = hiddenIds.length > 0
+          ? query(directory, where(documentId(), 'not-in', hiddenIds))
           : directory;
         const snap = await getDocs(directoryQuery);
         if (!active) return;
@@ -108,7 +125,7 @@ export default function MessagesPanel({ user, profile, onBack }) {
     }
     loadPeople();
     return () => { active = false; };
-  }, [user.uid, blockedUserIds]);
+  }, [user.uid, blockedUserIds, blockListsLoaded]);
 
   useEffect(() => {
     if (selectedPerson && blockedUserIds.includes(selectedPerson.uid)) {
