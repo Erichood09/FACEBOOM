@@ -37,7 +37,6 @@ export default function MessagesPanel({ user, profile, onBack }) {
   const [selectedPerson, setSelectedPerson] = useState(null);
   const [messages, setMessages] = useState([]);
   const [search, setSearch] = useState('');
-  const [inboxSearch, setInboxSearch] = useState('');
   const [drafts, setDrafts] = useState({});
   const [loadingPeople, setLoadingPeople] = useState(true);
   const [sending, setSending] = useState(false);
@@ -142,14 +141,9 @@ export default function MessagesPanel({ user, profile, onBack }) {
     );
   }, [people, search, blockedUserIds]);
 
-  const visibleConversations = conversations.filter((conversation) => {
-    if (!conversation.otherUid || blockedUserIds.includes(conversation.otherUid)) return false;
-    const person = people.find((item) => item.uid === conversation.otherUid);
-    const term = inboxSearch.trim().toLowerCase();
-    if (!term) return true;
-    return `${person?.fullName || ''} ${person?.username || ''} ${conversation.lastMessage || ''}`
-      .toLowerCase().includes(term);
-  });
+  const visibleConversations = conversations.filter((conversation) =>
+    conversation.otherUid && !blockedUserIds.includes(conversation.otherUid)
+  );
 
   const selectedConversation = selectedPerson
     ? conversations.find((item) => item.id === conversationIdFor(user.uid, selectedPerson.uid))
@@ -389,7 +383,7 @@ export default function MessagesPanel({ user, profile, onBack }) {
           </div>
           {visibleConversations.length === 0 ? (
             <p style={{ color: '#65676b', textAlign: 'center', padding: '28px 18px' }}>
-              {inboxSearch.trim() ? 'No conversations match your search.' : 'No conversations yet. Search for a member above, then select their name to open a chat.'}
+              {'No conversations yet. Search for a member above, then select their name to open a chat.'}
             </p>
           ) : visibleConversations.map((conversation) => {
             const person = people.find((item) => item.uid === conversation.otherUid) || {
