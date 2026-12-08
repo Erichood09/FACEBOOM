@@ -35,6 +35,25 @@ jobs:
       - name: Install dependencies
         run: npm install --legacy-peer-deps
 
+      - name: Report npm dependency audit findings
+        continue-on-error: true
+        run: |
+          audit_file="$RUNNER_TEMP/faceboom-npm-audit.json"
+          npm audit --json > "$audit_file" || audit_status=$?
+          node - "$audit_file" <<'NODE'
+          const fs = require("node:fs");
+          const audit = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          const vulnerabilities = audit.vulnerabilities || {};
+          console.log(`npm audit summary: ${audit.metadata?.vulnerabilities?.total ?? 0} total vulnerabilities`);
+          for (const [name, item] of Object.entries(vulnerabilities)) {
+            console.log(`- ${name}: ${item.severity}; direct=${item.isDirect}; range=${item.range}; fixAvailable=${JSON.stringify(item.fixAvailable)}`);
+            for (const advisory of item.via || []) {
+              if (typeof advisory === "object") console.log(`  advisory: ${advisory.title} (${advisory.url || "no URL"})`);
+            }
+          }
+          NODE
+          echo "npm audit exit status: ${audit_status:-0}"
+
       - name: Run ESLint
         run: npm run lint
 
