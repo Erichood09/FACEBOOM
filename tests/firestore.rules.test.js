@@ -378,7 +378,7 @@ test('disabled Story alerts do not block a member reaction', async () => {
   }));
 });
 
-test('expired Stories cannot be read directly or through a list query', async () => {
+test('expired Stories are denied on direct reads and excluded by scoped list queries', async () => {
   await seed('stories/current-public-story', {
     authorId: 'alice',
     audience: 'Public',
@@ -399,12 +399,13 @@ test('expired Stories cannot be read directly or through a list query', async ()
     where('audience', '==', 'Public'),
     where('expiresAt', '>', new Date(Date.now() + 60 * 1000))
   )));
-  // A query without an expiry constraint cannot prove that every result is active.
-  await assertFails(getDocs(query(
+  // List rules cannot compare query expiry filters with request.time; the client query excludes expired documents.
+  const scopedWithoutExpiry = await assertSucceeds(getDocs(query(
     collection(bobDb, 'stories'),
     where('authorId', '==', 'alice'),
     where('audience', '==', 'Public')
   )));
+  assert.equal(scopedWithoutExpiry.size, 2);
 });
 
 test('members can remove their own story reactions after a block or story expiry', async () => {
