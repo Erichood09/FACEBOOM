@@ -1244,7 +1244,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
                 <p>Let viewers send questions for you to answer during the broadcast.</p>
                 {activeStream.hostUid === user.uid && (
                   <p className="fb-live-qna-count" role="status">
-                    {liveQuestions.filter((question) => question.status === 'open').length} awaiting · {liveQuestions.length} total
+                    {liveQuestions.filter((question) => question.status === 'open').length} awaiting · {liveQuestions.length} recent
                   </p>
                 )}
               </div>
@@ -1265,7 +1265,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
             <div className="fb-live-qna-list" aria-live="polite" aria-relevant="additions text">
               {orderedLiveQuestions.length === 0 && liveQuestions.length > 0 && (
                 <p className="fb-live-qna-empty">
-                  {qnaShowClosed ? 'No questions are currently open.' : 'No open questions. Switch to all questions to review answered or closed questions.'}
+                  No open questions. Switch to all questions to review answered or closed questions.
                 </p>
               )}
               {orderedLiveQuestions.slice(0, 12).map((question) => (
