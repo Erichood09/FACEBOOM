@@ -17,6 +17,14 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   const [coverFile, setCoverFile] = useState(null);
   const [coverPreview, setCoverPreview] = useState('');
   const [liveCategory, setLiveCategory] = useState('Talk');
+  const [previewStream, setPreviewStream] = useState(null);
+  const [previewReady, setPreviewReady] = useState(false);
+  const [previewBusy, setPreviewBusy] = useState(false);
+  const [cameraInputs, setCameraInputs] = useState([]);
+  const [microphoneInputs, setMicrophoneInputs] = useState([]);
+  const [selectedCameraId, setSelectedCameraId] = useState('');
+  const [selectedMicrophoneId, setSelectedMicrophoneId] = useState('');
+  const previewVideoRef = useRef(null);
   const [comments, setComments] = useState([]);
   const [giftEvents, setGiftEvents] = useState([]);
   const [giftBusy, setGiftBusy] = useState(false);
@@ -50,6 +58,19 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   const liveReady = Boolean(tokenEndpoint && livekitUrl);
 
   useEffect(() => {
+    if (!previewVideoRef.current) return undefined;
+    previewVideoRef.current.srcObject = previewStream;
+    if (previewStream) previewVideoRef.current.play().catch(() => {});
+    return () => {
+      if (previewVideoRef.current) previewVideoRef.current.srcObject = null;
+    };
+  }, [previewStream]);
+
+  useEffect(() => () => {
+    previewStream?.getTracks().forEach((track) => track.stop());
+  }, [previewStream]);
+
+  useEffect(() => {
     if (!coverFile) { setCoverPreview(''); return undefined; }
     const previewUrl = URL.createObjectURL(coverFile);
     setCoverPreview(previewUrl);
@@ -61,6 +82,56 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
     document.addEventListener('fullscreenchange', syncFullscreen);
     return () => document.removeEventListener('fullscreenchange', syncFullscreen);
   }, []);
+
+  async function startPreLivePreview(cameraId = selectedCameraId, microphoneId = selectedMicrophoneId) {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setError('Camera and microphone access is not supported in this browser. Use an updated browser with camera permissions enabled.');
+      return;
+    }
+    setPreviewBusy(true);
+    setError('');
+    setStatus('');
+    try {
+      const constraints = {
+        video: cameraId ? { deviceId: { exact: cameraId } } : { facingMode: 'user' },
+        audio: microphoneId ? { deviceId: { exact: microphoneId } } : true
+      };
+      const nextPreview = await navigator.mediaDevices.getUserMedia(constraints);
+      const devices = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+      const cameras = devices.filter((device) => device.kind === 'videoinput');
+      const microphones = devices.filter((device) => device.kind === 'audioinput');
+      setCameraInputs(cameras);
+      setMicrophoneInputs(microphones);
+      const actualCameraId = nextPreview.getVideoTracks()[0]?.getSettings?.().deviceId || cameraId || '';
+      const actualMicrophoneId = nextPreview.getAudioTracks()[0]?.getSettings?.().deviceId || microphoneId || '';
+      setSelectedCameraId(actualCameraId);
+      setSelectedMicrophoneId(actualMicrophoneId);
+      setPreviewStream((previous) => {
+        previous?.getTracks().forEach((track) => track.stop());
+        return nextPreview;
+      });
+      setPreviewReady(true);
+      setStatus('Camera and microphone are ready. Check your framing and sound before going live.');
+    } catch (err) {
+      console.error('Pre-live camera setup:', err);
+      setPreviewReady(false);
+      const messages = {
+        NotAllowedError: 'Camera or microphone permission was denied. Allow access in your browser settings and try again.',
+        NotFoundError: 'No camera or microphone was found. Connect a device and try again.',
+        NotReadableError: 'Your camera or microphone is already being used by another app. Close that app and retry.',
+        OverconstrainedError: 'The selected camera or microphone is unavailable. Choose another device.'
+      };
+      setError(messages[err?.name] || 'Could not start your camera and microphone preview.');
+    } finally {
+      setPreviewBusy(false);
+    }
+  }
+
+  function stopPreLivePreview() {
+    previewStream?.getTracks().forEach((track) => track.stop());
+    setPreviewStream(null);
+    setPreviewReady(false);
+  }
 
   async function toggleLiveFullscreen() {
     try {
@@ -277,7 +348,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   }
 
 
-  async function connectToStream(stream, mode) {
+  async function connectToStream(stream, mode, deviceOptions = {}) {
     if (!tokenEndpoint || !livekitUrl) {
       throw new Error('FACEBOOM Live is not connected yet. The LiveKit and secure token service settings must be added first.');
     }
@@ -308,7 +379,10 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
     try {
       await nextRoom.connect(livekitUrl, payload.token);
       if (mode === 'host' || mode === 'guest') {
-        await nextRoom.localParticipant.enableCameraAndMicrophone();
+        await Promise.all([
+          nextRoom.localParticipant.setCameraEnabled(true, deviceOptions.cameraDeviceId ? { deviceId: deviceOptions.cameraDeviceId } : undefined),
+          nextRoom.localParticipant.setMicrophoneEnabled(true, deviceOptions.microphoneDeviceId ? { deviceId: deviceOptions.microphoneDeviceId } : undefined)
+        ]);
         setCameraEnabled(true);
         setMicrophoneEnabled(true);
         nextRoom.localParticipant.videoTrackPublications.forEach((publication) => {
@@ -326,12 +400,17 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   async function startBroadcast(event) {
     event.preventDefault();
     if (!title.trim() || busy) return;
+    if (!previewReady || !previewStream?.getVideoTracks().some((track) => track.readyState === 'live') || !previewStream?.getAudioTracks().some((track) => track.readyState === 'live')) {
+      setError('Start and check your camera and microphone preview before going live.');
+      return;
+    }
     if (coverFile && (!coverFile.type.startsWith('image/') || coverFile.size > 5 * 1024 * 1024)) {
       setError('Choose an image no larger than 5 MB for your live cover.');
       return;
     }
     setBusy(true); setError(''); setStatus('');
     let streamRef = null;
+    stopPreLivePreview();
     try {
       const uploadedCover = coverFile ? await uploadToCloudinary(coverFile) : null;
       streamRef = doc(collection(db, 'liveStreams'));
@@ -349,7 +428,10 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
         category: stream.category, coverImageURL: stream.coverImageURL,
         status: 'live', createdAt: serverTimestamp(), lastHeartbeat: serverTimestamp()
       });
-      await connectToStream(stream, 'host');
+      await connectToStream(stream, 'host', {
+        cameraDeviceId: selectedCameraId,
+        microphoneDeviceId: selectedMicrophoneId
+      });
       setActiveStream(stream);
       setStatus('You are live. Keep this page open while broadcasting.');
     } catch (err) {
@@ -804,7 +886,38 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       ) : (
         <>
           <form className="fb-live-create-card" onSubmit={startBroadcast} style={card}>
-            <h3>Start your live video</h3>
+            <h3>FACEBOOM Live Studio</h3>
+            <p style={{ color: '#687684', fontSize: 13, marginTop: 0 }}>Set up your camera, microphone and cover before your broadcast becomes visible to other members.</p>
+            <div className="fb-live-preflight">
+              <div className="fb-live-preview-frame">
+                {previewStream
+                  ? <video ref={previewVideoRef} autoPlay muted playsInline aria-label="Your private camera preview" />
+                  : <div className="fb-live-preview-placeholder"><span aria-hidden="true">📷</span><strong>Camera preview</strong><small>Your preview is private until you go live.</small></div>}
+                {previewStream && <span className="fb-live-preview-private">PRIVATE PREVIEW</span>}
+              </div>
+              <div className="fb-live-device-controls">
+                <div>
+                  <label htmlFor="fb-live-camera-device">Camera</label>
+                  <select id="fb-live-camera-device" value={selectedCameraId} onChange={(event) => setSelectedCameraId(event.target.value)} disabled={!previewReady || previewBusy}>
+                    {cameraInputs.length === 0 && <option value="">Default camera</option>}
+                    {cameraInputs.map((device, index) => <option key={device.deviceId || index} value={device.deviceId}>{device.label || `Camera ${index + 1}`}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="fb-live-mic-device">Microphone</label>
+                  <select id="fb-live-mic-device" value={selectedMicrophoneId} onChange={(event) => setSelectedMicrophoneId(event.target.value)} disabled={!previewReady || previewBusy}>
+                    {microphoneInputs.length === 0 && <option value="">Default microphone</option>}
+                    {microphoneInputs.map((device, index) => <option key={device.deviceId || index} value={device.deviceId}>{device.label || `Microphone ${index + 1}`}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div className="fb-live-preflight-actions">
+                <button type="button" style={muted} onClick={() => startPreLivePreview()} disabled={previewBusy}>{previewBusy ? 'Checking devices…' : previewReady ? 'Refresh preview' : 'Start camera & microphone preview'}</button>
+                {previewReady && <button type="button" style={muted} onClick={() => startPreLivePreview(selectedCameraId, selectedMicrophoneId)} disabled={previewBusy}>Apply selected devices</button>}
+                {previewReady && <button type="button" style={muted} onClick={stopPreLivePreview}>Turn preview off</button>}
+              </div>
+              <p className="fb-live-device-status" role="status">{previewReady ? '✓ Camera ready · ✓ Microphone ready · Preview is private' : 'Camera and microphone have not been checked yet.'}</p>
+            </div>
             <input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} placeholder="Give your live broadcast a title" required style={{ width: '100%', padding: 12, margin: '12px 0', border: '1px solid #ccd2d8', borderRadius: 8 }} />
             <label style={{ display: 'block', margin: '4px 0 8px', fontWeight: 600 }}>Live category</label>
             <select value={liveCategory} onChange={(event) => setLiveCategory(event.target.value)} style={{ width: '100%', padding: 12, marginBottom: 12, border: '1px solid #ccd2d8', borderRadius: 8 }}>
@@ -826,8 +939,8 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
               <img src={coverPreview} alt="Live cover preview" style={{ display: 'block', width: '100%', maxHeight: 220, objectFit: 'cover', borderRadius: 10 }} />
               <button type="button" style={muted} onClick={() => setCoverFile(null)}>Remove cover</button>
             </div>}
-            <button type="submit" style={button} disabled={busy || !liveReady}>{busy ? 'Uploading cover and connecting...' : '🔴 Go Live'}</button>
-            <p style={{ color: '#687684', fontSize: 13, marginTop: 10 }}>Your browser will ask for camera and microphone permission.</p>
+            <button type="submit" style={button} disabled={busy || !liveReady || !previewReady}>{busy ? 'Uploading cover and connecting...' : '🔴 Go Live'}</button>
+            <p style={{ color: '#687684', fontSize: 13, marginTop: 10 }}>Your camera preview stays private. FACEBOOM creates the public live broadcast only after you press Go Live.</p>
           </form>
           <div className="fb-live-discovery-card" style={card}>
             <h3>Live now</h3>
