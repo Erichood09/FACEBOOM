@@ -1773,7 +1773,7 @@ service cloud.firestore {
           && request.auth.uid == userId
           && resource.data.uid == userId
           && request.resource.data.uid == userId
-          && request.resource.data.eventType in ['comment', 'heart', 'gift', 'question']
+          && request.resource.data.eventType in ['comment', 'heart', 'gift']
           && request.resource.data.lastActionAt == request.time
           && request.time >= resource.data.lastActionAt + duration.value(700, 'ms')
           && request.resource.data.keys().hasOnly(['uid', 'eventType', 'eventId', 'lastActionAt'])
