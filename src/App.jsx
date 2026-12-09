@@ -87,7 +87,7 @@ function SharedPostPreview({ postId }) {
 
 // Crop an uploaded image to the display shape before it reaches Cloudinary.
 // x/y are focal positions from 0 (left/top) to 100 (right/bottom).
-async function cropProfileImage(file, aspectRatio, x = 50, y = 50) {
+async function cropProfileImage(file, aspectRatio, x = 50, y = 50, zoom = 1) {
   const objectUrl = URL.createObjectURL(file);
   try {
     const image = await new Promise((resolve, reject) => {
@@ -108,6 +108,9 @@ async function cropProfileImage(file, aspectRatio, x = 50, y = 50) {
     } else {
       cropHeight = sourceWidth / aspectRatio;
     }
+    const safeZoom = Math.min(3, Math.max(1, Number(zoom) || 1));
+    cropWidth /= safeZoom;
+    cropHeight /= safeZoom;
 
     const maxX = Math.max(0, sourceWidth - cropWidth);
     const maxY = Math.max(0, sourceHeight - cropHeight);
@@ -165,8 +168,10 @@ function App() {
   const [coverPhotoPreview, setCoverPhotoPreview] = useState('');
   const [profileCropX, setProfileCropX] = useState(50);
   const [profileCropY, setProfileCropY] = useState(50);
+  const [profileCropZoom, setProfileCropZoom] = useState(1);
   const [coverCropX, setCoverCropX] = useState(50);
   const [coverCropY, setCoverCropY] = useState(50);
+  const [coverCropZoom, setCoverCropZoom] = useState(1);
   const [savingProfile, setSavingProfile] = useState(false);
 
   const [profileLoading, setProfileLoading] = useState(false);
@@ -1683,12 +1688,14 @@ function App() {
       setProfilePhotoPreview(preview);
       setProfileCropX(50);
       setProfileCropY(50);
+      setProfileCropZoom(1);
     } else {
       if (coverPhotoPreview) URL.revokeObjectURL(coverPhotoPreview);
       setCoverPhotoFile(file);
       setCoverPhotoPreview(preview);
       setCoverCropX(50);
       setCoverCropY(50);
+      setCoverCropZoom(1);
     }
   }
 
@@ -1744,13 +1751,13 @@ function App() {
 
       if (profilePhotoFile) {
         profileSaveStage = 'uploading profile picture';
-        const croppedPhoto = await cropProfileImage(profilePhotoFile, 1, profileCropX, profileCropY);
+        const croppedPhoto = await cropProfileImage(profilePhotoFile, 1, profileCropX, profileCropY, profileCropZoom);
         uploadedPhoto = await uploadToCloudinary(croppedPhoto);
       }
 
       if (coverPhotoFile) {
         profileSaveStage = 'uploading cover photo';
-        const croppedCover = await cropProfileImage(coverPhotoFile, 2.63, coverCropX, coverCropY);
+        const croppedCover = await cropProfileImage(coverPhotoFile, 2.63, coverCropX, coverCropY, coverCropZoom);
         uploadedCover = await uploadToCloudinary(croppedCover);
       }
 
@@ -2628,11 +2635,12 @@ function App() {
                     {profilePhotoPreview && (
                       <div className="fb-image-crop-editor">
                         <div className="fb-profile-crop-preview">
-                          <img src={profilePhotoPreview} alt="Profile picture crop preview" style={{ objectPosition: `${profileCropX}% ${profileCropY}%` }} />
+                          <img src={profilePhotoPreview} alt="Profile picture crop preview" style={{ objectPosition: `${profileCropX}% ${profileCropY}%`, transform: `scale(${profileCropZoom})`, transformOrigin: `${profileCropX}% ${profileCropY}%` }} />
                         </div>
                         <div className="fb-image-crop-controls">
                           <label>Move image left or right <input type="range" min="0" max="100" value={profileCropX} onChange={(e) => setProfileCropX(Number(e.target.value))} /></label>
                           <label>Move image up or down <input type="range" min="0" max="100" value={profileCropY} onChange={(e) => setProfileCropY(Number(e.target.value))} /></label>
+                          <label>Zoom image <input type="range" min="1" max="3" step="0.05" value={profileCropZoom} onChange={(e) => setProfileCropZoom(Number(e.target.value))} /></label>
                         </div>
                       </div>
                     )}
@@ -2648,11 +2656,12 @@ function App() {
                     {coverPhotoPreview && (
                       <div className="fb-image-crop-editor">
                         <div className="fb-cover-crop-preview">
-                          <img src={coverPhotoPreview} alt="Cover photo crop preview" style={{ objectPosition: `${coverCropX}% ${coverCropY}%` }} />
+                          <img src={coverPhotoPreview} alt="Cover photo crop preview" style={{ objectPosition: `${coverCropX}% ${coverCropY}%`, transform: `scale(${coverCropZoom})`, transformOrigin: `${coverCropX}% ${coverCropY}%` }} />
                         </div>
                         <div className="fb-image-crop-controls">
                           <label>Move image left or right <input type="range" min="0" max="100" value={coverCropX} onChange={(e) => setCoverCropX(Number(e.target.value))} /></label>
                           <label>Move image up or down <input type="range" min="0" max="100" value={coverCropY} onChange={(e) => setCoverCropY(Number(e.target.value))} /></label>
+                          <label>Zoom image <input type="range" min="1" max="3" step="0.05" value={coverCropZoom} onChange={(e) => setCoverCropZoom(Number(e.target.value))} /></label>
                         </div>
                       </div>
                     )}
