@@ -75,7 +75,7 @@ test('a member can read their friends in bounded cursor pages but other members 
   const secondPage = await assertSucceeds(getDocs(query(
     collection(aliceDb, 'users', 'alice', 'friends'),
     orderBy('friendSince', 'desc'),
-    orderBy('__name__', 'asc'),
+    orderBy(documentId(), 'asc'),
     startAfter(firstPage.docs[0]),
     limit(1)
   )));
