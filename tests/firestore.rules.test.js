@@ -3711,3 +3711,55 @@ test('comment authors cannot edit comments after losing access to the parent pos
     text: 'Edited after friendship ended', editedAt: serverTimestamp(),
   }));
 });
+
+
+test('live hosts can publish and close polls while each viewer can cast only one valid vote', async () => {
+  await seed('liveStreams/poll-live-room', {
+    hostUid: 'alice', hostName: 'Alice', title: 'Community chat',
+    category: 'Talk', coverImageURL: '', status: 'live',
+    createdAt: new Date(), lastHeartbeat: new Date(),
+  });
+
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const malloryDb = testEnv.authenticatedContext('mallory').firestore();
+  const pollRef = doc(aliceDb, 'liveStreams/poll-live-room/polls/community-question');
+
+  await assertSucceeds(setDoc(pollRef, {
+    hostUid: 'alice',
+    question: 'Which topic should we discuss?',
+    options: ['Technology', 'Business', 'Education'],
+    status: 'open',
+    createdAt: serverTimestamp(),
+  }));
+
+  await assertFails(setDoc(doc(bobDb, 'liveStreams/poll-live-room/polls/forged-poll'), {
+    hostUid: 'bob',
+    question: 'A viewer cannot create a host poll.',
+    options: ['Yes', 'No'],
+    status: 'open',
+    createdAt: serverTimestamp(),
+  }));
+
+  const bobVote = doc(bobDb, 'liveStreams/poll-live-room/polls/community-question/votes/bob');
+  await assertSucceeds(setDoc(bobVote, {
+    uid: 'bob', option: 'Technology', createdAt: serverTimestamp(),
+  }));
+
+  await assertFails(setDoc(doc(malloryDb, 'liveStreams/poll-live-room/polls/community-question/votes/mallory'), {
+    uid: 'mallory', option: 'An option not in this poll', createdAt: serverTimestamp(),
+  }));
+
+  await assertFails(updateDoc(bobVote, { option: 'Business' }));
+  await assertFails(setDoc(doc(bobDb, 'liveStreams/poll-live-room/polls/community-question/votes/bob'), {
+    uid: 'bob', option: 'Business', createdAt: serverTimestamp(),
+  }));
+
+  await assertSucceeds(updateDoc(pollRef, {
+    status: 'closed', closedAt: serverTimestamp(),
+  }));
+
+  await assertFails(setDoc(doc(malloryDb, 'liveStreams/poll-live-room/polls/community-question/votes/mallory'), {
+    uid: 'mallory', option: 'Education', createdAt: serverTimestamp(),
+  }));
+});
