@@ -3129,6 +3129,7 @@ body { background: var(--fb-page); color: var(--fb-text); }
 .fb-live-qna-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
 .fb-live-qna-heading h3 { margin:0; color:#1e2b3d; font-size:16px; }
 .fb-live-qna-heading p { margin:4px 0 0; color:#687684; font-size:12px; }
+.fb-live-qna-heading .fb-live-qna-count { margin-top:6px; color:#1769d2; font-size:11px; font-weight:800; }
 .fb-live-qna-heading button,.fb-live-qna-form button,.fb-live-qna-actions button { border:0; border-radius:8px; padding:8px 11px; background:#1769d2; color:#fff; font-size:12px; font-weight:800; cursor:pointer; }
 .fb-live-qna-heading button:disabled,.fb-live-qna-form button:disabled { opacity:.55; cursor:not-allowed; }
 .fb-live-qna-heading span { padding:5px 8px; border-radius:99px; font-size:9px; font-weight:900; letter-spacing:.1em; }
