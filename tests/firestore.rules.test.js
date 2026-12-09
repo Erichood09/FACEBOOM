@@ -3745,6 +3745,9 @@ test('live hosts can publish and close polls while each viewer can cast only one
   await assertSucceeds(setDoc(bobVote, {
     uid: 'bob', option: 'Technology', createdAt: serverTimestamp(),
   }));
+  await assertFails(setDoc(doc(aliceDb, 'liveStreams/poll-live-room/polls/community-question/votes/alice'), {
+    uid: 'alice', option: 'Technology', createdAt: serverTimestamp(),
+  }));
 
   await assertFails(setDoc(doc(malloryDb, 'liveStreams/poll-live-room/polls/community-question/votes/mallory'), {
     uid: 'mallory', option: 'An option not in this poll', createdAt: serverTimestamp(),
