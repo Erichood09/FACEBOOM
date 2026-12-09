@@ -46,7 +46,7 @@ This file is the durable handoff record for ongoing FACEBOOM work. Update it whe
 - Build run `48384552841`: success.
 - Lockfile run `48384552787`: success.
 - Adds a host-only filter between open questions and all recent questions; defaults to open questions; pinned questions retain priority. Viewer behavior is unchanged. Client-side presentation filter only; no Firestore schema/rules or privileged backend change.
-- Production deployment after merge: verify latest main workflow before marking deployed.
+- Production deployment run `48385364220`: **success**. Build, Firebase rules/indexes and Hosting, and Cloudflare LiveKit Worker completed successfully.
 
 ### PR #336 — Live discovery search and category filters
 - PR: https://github.com/Erichood09/FACEBOOM/pull/336
