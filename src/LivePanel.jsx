@@ -6,6 +6,7 @@ import { isTouchDoubleTap } from './liveGestures';
 import { formatLiveDuration } from './liveDuration';
 import { getLiveConnectionQualityLabel } from './liveConnectionQuality';
 import { filterLiveStreams } from './liveDiscovery';
+import { filterLiveQuestions } from './liveQuestions';
 import { uploadToCloudinary } from './cloudinary';
 
 const tokenEndpoint = import.meta.env.VITE_LIVEKIT_TOKEN_URL || '';
@@ -49,6 +50,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   const [questionDraft, setQuestionDraft] = useState('');
   const [questionBusy, setQuestionBusy] = useState(false);
   const [qnaBusy, setQnaBusy] = useState(false);
+  const [qnaShowClosed, setQnaShowClosed] = useState(false);
   const lastQuestionAt = useRef(0);
   const [giftEvents, setGiftEvents] = useState([]);
   const [giftBusy, setGiftBusy] = useState(false);
@@ -1102,7 +1104,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   const button = { border: 0, borderRadius: 8, padding: '10px 14px', background: '#1877f2', color: '#fff', fontWeight: 700, cursor: 'pointer' };
   const muted = { ...button, background: '#eef2f7', color: '#263445' };
   const card = { background: '#fff', borderRadius: 12, padding: 18, marginBottom: 14, boxShadow: '0 1px 5px rgba(0,0,0,.07)' };
-  const orderedLiveQuestions = [...liveQuestions].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
+  const orderedLiveQuestions = filterLiveQuestions(liveQuestions, { includeClosed: activeStream?.hostUid !== user.uid || qnaShowClosed });
   const discoverableStreams = filterLiveStreams(streams, { search: liveSearch, category: liveCategoryFilter, now, excludeHostUid: user.uid });
 
   const obsOverlayUrl = (() => {
@@ -1239,7 +1241,10 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
             <div className="fb-live-qna-heading">
               <div><h3>🙋 Live Q&A</h3><p>Let viewers send questions for you to answer during the broadcast.</p></div>
               {activeStream.hostUid === user.uid
-                ? <button type="button" disabled={qnaBusy} onClick={toggleLiveQna}>{qnaBusy ? 'Updating…' : activeStream.qnaEnabled ? 'Pause Q&A' : 'Open Q&A'}</button>
+                ? <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button type="button" disabled={qnaBusy} onClick={toggleLiveQna}>{qnaBusy ? 'Updating…' : activeStream.qnaEnabled ? 'Pause Q&A' : 'Open Q&A'}</button>
+                    <button type="button" style={muted} onClick={() => setQnaShowClosed((value) => !value)}>{qnaShowClosed ? 'Show open only' : 'Show all questions'}</button>
+                  </div>
                 : <span className={activeStream.qnaEnabled ? 'is-open' : 'is-paused'}>{activeStream.qnaEnabled ? 'QUESTIONS OPEN' : 'Q&A PAUSED'}</span>}
             </div>
             {activeStream.hostUid !== user.uid && activeStream.qnaEnabled && (
