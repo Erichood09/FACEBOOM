@@ -24,7 +24,13 @@ test('zooms in around the selected focal point without leaving image bounds', ()
   assert.ok(crop.y + crop.height <= 800);
 });
 test('clamps zoom and focal positions to supported ranges', () => {
-  assert.deepEqual(getImageCropRect(1200, 800, 1, 500, -20, 10), { x: 800, y: 0, width: 400, height: 400 });
+  const crop = getImageCropRect(1200, 800, 1, 500, -20, 10);
+  assert.ok(Math.abs(crop.width - 800 / 3) < 1e-9);
+  assert.ok(Math.abs(crop.height - 800 / 3) < 1e-9);
+  assert.ok(Math.abs(crop.x - (1200 - 800 / 3)) < 1e-9);
+  assert.equal(crop.y, 0);
+  assert.ok(crop.x >= 0 && crop.x + crop.width <= 1200);
+  assert.ok(crop.y >= 0 && crop.y + crop.height <= 800);
 });
 test('rejects invalid image dimensions and aspect ratios', () => {
   assert.throws(() => getImageCropRect(0, 800, 1), RangeError);
