@@ -3048,3 +3048,47 @@ body { background: var(--fb-page); color: var(--fb-text); }
   .fb-live-tiktok .fb-live-device-controls { grid-template-columns: 1fr; }
   .fb-live-tiktok .fb-live-preflight-actions { display: grid; grid-template-columns: 1fr; }
 }
+
+
+/* FACEBOOM Live audience polls */
+.fb-live-tiktok .fb-live-poll-panel {
+  display: grid; gap: 12px; margin: 16px 0; padding: 14px;
+  border: 1px solid #343846; border-radius: 13px; background: #171b25; color: #f5f6fa;
+}
+.fb-live-tiktok .fb-live-poll-create { display: grid; gap: 9px; }
+.fb-live-tiktok .fb-live-poll-create h3 { margin: 0; font-size: 15px; }
+.fb-live-tiktok .fb-live-poll-create input {
+  width: 100%; min-width: 0; box-sizing: border-box; padding: 10px 11px;
+  border: 1px solid #3a3e4b; border-radius: 8px; background: #10131b; color: #fff;
+}
+.fb-live-tiktok .fb-live-poll-create small,
+.fb-live-tiktok .fb-live-poll-results > p,
+.fb-live-tiktok .fb-live-poll-results > small { color: #aeb4c2; font-size: 12px; }
+.fb-live-tiktok .fb-live-poll-create button,
+.fb-live-tiktok .fb-live-poll-option button,
+.fb-live-tiktok .fb-live-poll-close {
+  justify-self: start; min-height: 36px; padding: 8px 13px; border: 0; border-radius: 8px;
+  background: #2878e5; color: #fff; font-weight: 750; cursor: pointer;
+}
+.fb-live-tiktok .fb-live-poll-create button:disabled,
+.fb-live-tiktok .fb-live-poll-option button:disabled,
+.fb-live-tiktok .fb-live-poll-close:disabled { opacity: .55; cursor: not-allowed; }
+.fb-live-tiktok .fb-live-poll-heading {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px;
+}
+.fb-live-tiktok .fb-live-poll-heading strong { font-size: 15px; }
+.fb-live-tiktok .fb-live-poll-heading span {
+  flex: 0 0 auto; padding: 4px 7px; border-radius: 5px;
+  background: #263b32; color: #9ce6bd; font-size: 9px; font-weight: 850; letter-spacing: .06em;
+}
+.fb-live-tiktok .fb-live-poll-option { display: grid; gap: 7px; margin: 10px 0; }
+.fb-live-tiktok .fb-live-poll-option-label { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+.fb-live-tiktok .fb-live-poll-option-label strong { color: #c9d8ff; white-space: nowrap; }
+.fb-live-tiktok .fb-live-poll-bar { height: 7px; overflow: hidden; border-radius: 99px; background: #303544; }
+.fb-live-tiktok .fb-live-poll-bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #397cf0, #7c65ed); transition: width .25s ease; }
+.fb-live-tiktok .fb-live-poll-option button { min-height: 30px; padding: 5px 11px; font-size: 12px; }
+.fb-live-tiktok .fb-live-poll-close { background: #454b5b; }
+@media (max-width: 600px) {
+  .fb-live-tiktok .fb-live-poll-panel { margin: 12px 8px; padding: 12px; }
+  .fb-live-tiktok .fb-live-poll-heading { align-items: flex-start; }
+}
