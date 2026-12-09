@@ -2759,3 +2759,17 @@ body { background: var(--fb-page); color: var(--fb-text); }
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* Facebook Lite-style image positioning before saving profile media */
+.fb-image-crop-editor { display:grid; grid-template-columns:minmax(120px, 180px) minmax(0,1fr); gap:14px; align-items:center; margin:10px 0 16px; padding:12px; border:1px solid var(--fb-line); border-radius:10px; background:var(--fb-surface, #fff); }
+.fb-profile-crop-preview { width:clamp(112px, 30vw, 160px); aspect-ratio:1; overflow:hidden; border-radius:50%; background:#e4e6eb; border:3px solid var(--fb-line); }
+.fb-cover-crop-preview { width:100%; aspect-ratio:2.63 / 1; overflow:hidden; border-radius:9px; background:#e4e6eb; }
+.fb-profile-crop-preview img, .fb-cover-crop-preview img { display:block; width:100%; height:100%; object-fit:cover; }
+.fb-image-crop-controls { display:grid; gap:12px; min-width:0; }
+.fb-image-crop-controls label { display:grid; gap:5px; color:var(--fb-text, #1c1e21); font-size:13px; font-weight:600; }
+.fb-image-crop-controls input[type="range"] { width:100%; min-width:0; accent-color:var(--fb-blue, #1877f2); cursor:pointer; }
+@media (max-width:520px) {
+  .fb-image-crop-editor { grid-template-columns:1fr; }
+  .fb-profile-crop-preview { margin-inline:auto; }
+}
