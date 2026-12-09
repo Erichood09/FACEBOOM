@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { collection, doc, writeBatch, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, limit, runTransaction } from 'firebase/firestore';
+import { collection, deleteDoc, doc, writeBatch, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, limit, runTransaction } from 'firebase/firestore';
 import { Room, RoomEvent } from 'livekit-client';
 import { db } from './firebase';
 import { isTouchDoubleTap } from './liveGestures';
@@ -22,6 +22,8 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   const [overlayName, setOverlayName] = useState(profile?.displayName || profile?.fullName || user?.displayName || 'FACEBOOM Creator');
   const [overlayTitle, setOverlayTitle] = useState('Live on FACEBOOM');
   const [overlayAccessKey, setOverlayAccessKey] = useState('');
+  const [overlaySound, setOverlaySound] = useState(false);
+  const overlayEventRefs = useRef([]);
   const [previewStream, setPreviewStream] = useState(null);
   const [previewReady, setPreviewReady] = useState(false);
   const [previewBusy, setPreviewBusy] = useState(false);
@@ -422,7 +424,8 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   async function publishOverlayAlert(streamId, overlayKey, eventId, eventType, details = {}) {
     if (!streamId || !overlayKey || !eventId) return;
     try {
-      await setDoc(doc(db, 'liveStreams', streamId, 'overlayFeeds', overlayKey, 'events', eventId), {
+      const eventRef = doc(db, 'liveStreams', streamId, 'overlayFeeds', overlayKey, 'events', eventId);
+      await setDoc(eventRef, {
         eventType,
         displayName: String(details.displayName || '').slice(0, 80),
         message: String(details.message || '').slice(0, 180),
@@ -430,6 +433,11 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
         viewerCount: Number.isInteger(details.viewerCount) ? Math.max(0, Math.min(details.viewerCount, 100000)) : 0,
         createdAt: serverTimestamp()
       });
+      overlayEventRefs.current.push(eventRef);
+      while (overlayEventRefs.current.length > 12) {
+        const expiredRef = overlayEventRefs.current.shift();
+        await deleteDoc(expiredRef).catch((cleanupError) => console.warn('OBS overlay alert cleanup:', cleanupError));
+      }
     } catch (err) {
       console.warn('OBS overlay alert could not be published:', err);
     }
@@ -536,6 +544,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
         status: 'live', createdAt: serverTimestamp(), lastHeartbeat: serverTimestamp()
       });
       const overlayKey = window.crypto.randomUUID();
+      overlayEventRefs.current = [];
       await setDoc(doc(db, 'liveStreams', stream.id, 'overlayFeeds', overlayKey), {
         hostUid: user.uid,
         createdAt: serverTimestamp()
@@ -919,6 +928,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
     url.searchParams.set('layout', overlayLayout);
     url.searchParams.set('name', overlayName.trim() || 'FACEBOOM Creator');
     url.searchParams.set('title', overlayTitle.trim() || title.trim() || 'Live on FACEBOOM');
+    if (overlaySound) url.searchParams.set('sound', '1');
     if (activeStream?.hostUid === user.uid && overlayAccessKey) {
       url.searchParams.set('stream', activeStream.id);
       url.searchParams.set('key', overlayAccessKey);
@@ -1032,7 +1042,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
           {activeStream.hostUid === user.uid
             ? <div className="fb-live-obs-live-actions">
                 <button type="button" onClick={copyObsOverlayUrl}>Copy OBS URL with live alerts</button>
-                <small>Includes automatic comment, free gift and new viewer alerts. Replace the pre-live Browser Source URL with this one while live.</small>
+                <small>Includes automatic comment, free gift and new viewer alerts{overlaySound ? ' with sound effects' : ''}. Replace the pre-live Browser Source URL with this one while live.</small>
                 <button type="button" style={{ ...button, background: '#c62828', marginTop: 4 }} disabled={busy} onClick={endBroadcast}>End Live</button>
               </div>
             : <button type="button" style={{ ...muted, marginTop: 12 }} onClick={leaveBroadcast}>Leave Live</button>}
@@ -1156,6 +1166,10 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
                 </label>
                 <label>Live title
                   <input value={overlayTitle} onChange={(event) => setOverlayTitle(event.target.value.slice(0, 72))} maxLength={72} placeholder="Your live title" />
+                </label>
+                <label className="fb-live-obs-sound-toggle">
+                  <input type="checkbox" checked={overlaySound} onChange={(event) => setOverlaySound(event.target.checked)} />
+                  Play a free sound effect for each OBS alert
                 </label>
               </div>
               <div className="fb-live-obs-preview-wrap">
