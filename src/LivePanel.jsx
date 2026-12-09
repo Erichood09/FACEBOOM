@@ -562,7 +562,7 @@ export default function LivePanel({ user, profile, onBack }) {
             </div>
           </div>
           {activeStream.hostUid === user.uid ? (
-            <div style={{ marginTop: 14, padding: 12, border: '1px solid #d7e3f5', borderRadius: 9, background: '#f5f9ff' }}>
+            <div className="fb-live-guest-requests" style={{ marginTop: 14, padding: 12, border: '1px solid #d7e3f5', borderRadius: 9, background: '#f5f9ff' }}>
               <strong>Guest requests</strong>
               {guestRequests.filter((request) => ['pending', 'approved', 'revoked'].includes(request.status)).length === 0
                 ? <p style={{ margin: '6px 0 0', color: '#687684', fontSize: 13 }}>No guest requests.</p>
@@ -582,7 +582,7 @@ export default function LivePanel({ user, profile, onBack }) {
             </div>
           )}
           {activeStream.hostUid === user.uid ? (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+            <div className="fb-live-host-controls" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
               <button type="button" style={muted} onClick={toggleMicrophone}>{microphoneEnabled ? '🎙️ Mute microphone' : '🔇 Turn microphone on'}</button>
               <button type="button" style={muted} onClick={toggleCamera}>{cameraEnabled ? '📷 Turn camera off' : '📷 Turn camera on'}</button>
               <button type="button" style={{ ...button, background: '#c62828' }} disabled={busy} onClick={endBroadcast}>End Live</button>
@@ -608,7 +608,7 @@ export default function LivePanel({ user, profile, onBack }) {
             </div>
           </div>
           {activeStream.pinnedCommentText && (
-            <div style={{ marginTop: 16, padding: 12, borderRadius: 9, background: '#eef5ff', border: '1px solid #c9dcfa' }}>
+            <div className="fb-live-pinned-comment" style={{ marginTop: 16, padding: 12, borderRadius: 9, background: '#eef5ff', border: '1px solid #c9dcfa' }}>
               <strong>📌 Pinned comment</strong>
               <p style={{ margin: '5px 0 0', overflowWrap: 'anywhere' }}>{activeStream.pinnedCommentText}</p>
               <small style={{ color: '#536579' }}>— {activeStream.pinnedCommentSenderName || 'FACEBOOM member'}</small>
@@ -616,7 +616,7 @@ export default function LivePanel({ user, profile, onBack }) {
             </div>
           )}
           {activeStream.hostUid !== user.uid && (
-            <form onSubmit={reportLiveBroadcast} style={{ marginTop: 16, padding: 12, border: '1px solid #f0c9c9', borderRadius: 9, background: '#fffafa' }}>
+            <form className="fb-live-report-form" onSubmit={reportLiveBroadcast} style={{ marginTop: 16, padding: 12, border: '1px solid #f0c9c9', borderRadius: 9, background: '#fffafa' }}>
               <strong style={{ color: '#9b2525' }}>Report this live broadcast</strong>
               <p style={{ margin: '5px 0 9px', color: '#687684', fontSize: 13 }}>Use this if the broadcast appears to violate FACEBOOM rules. Reports are private.</p>
               <select value={reportReason} onChange={(event) => setReportReason(event.target.value)} style={{ padding: 9, border: '1px solid #ccd2d8', borderRadius: 7, marginRight: 8 }}>
