@@ -1526,8 +1526,9 @@ service cloud.firestore {
         && (!('coverImageURL' in request.resource.data) || (request.resource.data.coverImageURL is string && request.resource.data.coverImageURL.size() <= 2048 && request.resource.data.coverImageURL.matches('^https://res\\.cloudinary\\.com/.*')))
         && request.resource.data.createdAt == request.time
         && request.resource.data.lastHeartbeat == request.time
+        && (!('qnaEnabled' in request.resource.data) || request.resource.data.qnaEnabled is bool)
         && request.resource.data.keys().hasOnly([
-          'hostUid', 'hostName', 'title', 'category', 'coverImageURL', 'status', 'createdAt', 'lastHeartbeat'
+          'hostUid', 'hostName', 'title', 'category', 'coverImageURL', 'qnaEnabled', 'status', 'createdAt', 'lastHeartbeat'
         ]);
       allow update: if activeMember()
         && resource.data.hostUid == request.auth.uid
@@ -1741,7 +1742,7 @@ service cloud.firestore {
           && request.auth.uid == userId
           && resource.data.uid == userId
           && request.resource.data.uid == userId
-          && request.resource.data.eventType in ['comment', 'heart', 'gift']
+          && request.resource.data.eventType in ['comment', 'heart', 'gift', 'question']
           && request.resource.data.lastActionAt == request.time
           && (
             (request.resource.data.eventType == 'question' && request.time >= resource.data.lastActionAt + duration.value(10, 's'))
