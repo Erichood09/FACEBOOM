@@ -6,8 +6,10 @@ import { db } from './firebase';
 const tokenEndpoint = import.meta.env.VITE_LIVEKIT_TOKEN_URL || '';
 const livekitUrl = import.meta.env.VITE_LIVEKIT_WS_URL || '';
 
-export default function LivePanel({ user, profile, onBack }) {
+export default function LivePanel({ user, profile, onBack, initialStreamId = '' }) {
   const [streams, setStreams] = useState([]);
+  const [streamsLoaded, setStreamsLoaded] = useState(false);
+  const initialJoinAttempted = useRef(false);
   const [activeStream, setActiveStream] = useState(null);
   const [title, setTitle] = useState('');
   const [comments, setComments] = useState([]);
@@ -57,11 +59,51 @@ export default function LivePanel({ user, profile, onBack }) {
     const liveQuery = query(collection(db, 'liveStreams'), where('status', '==', 'live'));
     return onSnapshot(liveQuery, (snapshot) => {
       setStreams(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
+      setStreamsLoaded(true);
     }, (err) => {
       console.error('Live streams:', err);
+      setStreamsLoaded(true);
       setError('Unable to load live broadcasts.');
     });
   }, []);
+
+
+  useEffect(() => {
+    if (!initialStreamId || initialJoinAttempted.current || !streamsLoaded || busy || activeStream) return;
+    initialJoinAttempted.current = true;
+    const sharedStream = streams.find((stream) => stream.id === initialStreamId && stream.status === 'live');
+    if (!sharedStream) {
+      setError('This shared live broadcast has ended or is no longer available.');
+      return;
+    }
+    joinBroadcast(sharedStream);
+  }, [initialStreamId, streamsLoaded, streams, busy, activeStream]);
+
+  async function shareLiveBroadcast() {
+    if (!activeStream) return;
+    const shareUrl = `${window.location.origin}${window.location.pathname}?live=${encodeURIComponent(activeStream.id)}`;
+    const shareData = {
+      title: `${activeStream.hostName} is live on FACEBOOM`,
+      text: activeStream.title || 'Join this live broadcast on FACEBOOM.',
+      url: shareUrl
+    };
+    try {
+      if (navigator.share) {
+        await navigator.share(shareData);
+        setStatus('Live broadcast shared.');
+      } else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+        setStatus('Live link copied. Share it with your friends.');
+      } else {
+        window.prompt('Copy this FACEBOOM Live link:', shareUrl);
+      }
+    } catch (err) {
+      if (err?.name !== 'AbortError') {
+        console.error('Share live broadcast:', err);
+        setError('Could not share this live broadcast. Please try again.');
+      }
+    }
+  }
 
   useEffect(() => {
     const clock = setInterval(() => setNow(Date.now()), 15000);
@@ -549,6 +591,7 @@ export default function LivePanel({ user, profile, onBack }) {
             <div><strong style={{ color: '#ff6682' }}>● LIVE</strong><h3 style={{ margin: '5px 0' }}>{activeStream.title}</h3><p style={{ margin: 0 }}>Hosted by {activeStream.hostName} · 👥 {participantCount} watching</p></div>
             <div className="fb-live-stage-actions">
               <button type="button" aria-label="Toggle full screen" title={isFullscreen ? 'Exit full screen' : 'Enter full screen'} onClick={toggleLiveFullscreen}>{isFullscreen ? '⤢ Exit' : '⛶ Full screen'}</button>
+              <button type="button" aria-label="Share live broadcast" onClick={shareLiveBroadcast}>↗ Share</button>
               <button type="button" aria-label="Back to Live" title="Back to Live" onClick={onBack}>✕</button>
             </div>
           </div>
