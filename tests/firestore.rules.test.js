@@ -3830,10 +3830,15 @@ test('Live Q&A requires host enablement, limits viewer questions and lets only t
   }));
 
   await assertSucceeds(updateDoc(streamRef, { qnaEnabled: false }));
-  await assertFails(setDoc(doc(malloryDb, 'liveStreams/qna-live-room/questions/after-pause'), {
+  const pausedQuestionBatch = writeBatch(malloryDb);
+  pausedQuestionBatch.set(doc(malloryDb, 'liveStreams/qna-live-room/questions/after-pause'), {
     senderUid: 'mallory', senderName: 'Mallory', text: 'Q&A is paused',
     status: 'open', pinned: false, createdAt: serverTimestamp(),
-  }));
+  });
+  pausedQuestionBatch.set(doc(malloryDb, 'liveStreams/qna-live-room/liveRateLimits/mallory'), {
+    uid: 'mallory', eventType: 'question', eventId: 'after-pause', lastActionAt: serverTimestamp(),
+  });
+  await assertFails(pausedQuestionBatch.commit());
 });
 
 test('live hosts can publish and close polls while each viewer can cast only one valid vote', async () => {
