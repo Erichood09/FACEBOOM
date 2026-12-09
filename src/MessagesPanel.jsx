@@ -137,16 +137,12 @@ export default function MessagesPanel({ user, profile, onBack, initialConversati
         return;
       }
       const hiddenIds = [...new Set(blockedUserIds)];
-      if (hiddenIds.length > 10) {
-        setPeople([]);
-        setError('Member search is temporarily unavailable because your block list exceeds the directory filter limit.');
-        setLoadingPeople(false);
-        return;
-      }
       try {
         const directory = collection(db, 'publicProfiles');
+        // Firestore's not-in operator accepts at most 10 values. Exclude the
+        // first 10 server-side, then filter every blocked ID in filteredPeople.
         const directoryQuery = hiddenIds.length > 0
-          ? query(directory, where(documentId(), 'not-in', hiddenIds))
+          ? query(directory, where(documentId(), 'not-in', hiddenIds.slice(0, 10)))
           : directory;
         const snap = await getDocs(directoryQuery);
         if (!active) return;

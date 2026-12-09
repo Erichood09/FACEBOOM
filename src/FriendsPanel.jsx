@@ -124,16 +124,12 @@ export default function FriendsPanel({ user, profile, onBack }) {
     setLoadingPeople(true);
     setError('');
     const hiddenIds = [...new Set([...blockedUserIds, ...blockedByUserIds])];
-    if (hiddenIds.length > 10) {
-      setPeople([]);
-      setError('Member discovery is temporarily unavailable because your block list exceeds the directory filter limit.');
-      setLoadingPeople(false);
-      return;
-    }
     try {
       const directory = collection(db, 'publicProfiles');
+      // Firestore's not-in operator accepts at most 10 values. Exclude the
+      // first 10 server-side, then filter every blocked ID in filteredPeople.
       const directoryQuery = hiddenIds.length > 0
-        ? query(directory, where(documentId(), 'not-in', hiddenIds))
+        ? query(directory, where(documentId(), 'not-in', hiddenIds.slice(0, 10)))
         : directory;
       const snapshot = await getDocs(directoryQuery);
       if (!isCurrent()) return;
