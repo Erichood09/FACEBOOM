@@ -43,6 +43,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   const stageCardRef = useRef(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [viewerMuted, setViewerMuted] = useState(true);
+  const [viewerVolume, setViewerVolume] = useState(0.8);
   const viewerMutedRef = useRef(true);
   const [mediaTracks, setMediaTracks] = useState([]);
   const [now, setNow] = useState(Date.now());
@@ -223,6 +224,12 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       setError('Unable to load live reactions.');
     });
   }, [activeStream?.id]);
+
+  useEffect(() => {
+    videoHostRef.current?.querySelectorAll('audio, video').forEach((element) => {
+      element.volume = viewerVolume;
+    });
+  }, [viewerVolume, mediaTracks]);
 
   useEffect(() => {
     if (!videoHostRef.current) return undefined;
@@ -668,7 +675,12 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
             <div><strong style={{ color: '#ff6682' }}>● LIVE</strong><h3 style={{ margin: '5px 0' }}>{activeStream.title}</h3><p style={{ margin: 0 }}>Hosted by {activeStream.hostName} · 👥 {participantCount} watching</p></div>
             <div className="fb-live-stage-actions">
               <button type="button" aria-label="Toggle full screen" title={isFullscreen ? 'Exit full screen' : 'Enter full screen'} onClick={toggleLiveFullscreen}>{isFullscreen ? '⤢ Exit' : '⛶ Full screen'}</button>
-              {activeStream.hostUid !== user.uid && <button type="button" aria-label={viewerMuted ? 'Turn live sound on' : 'Mute live sound'} onClick={toggleViewerSound}>{viewerMuted ? '🔇 Sound on' : '🔊 Mute'}</button>}
+              {activeStream.hostUid !== user.uid && <>
+                <button type="button" aria-label={viewerMuted ? 'Turn live sound on' : 'Mute live sound'} onClick={toggleViewerSound}>{viewerMuted ? '🔇 Sound on' : '🔊 Mute'}</button>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#fff', fontSize: 12 }} title="Live volume">🔊
+                  <input type="range" aria-label="Live volume" min="0" max="1" step="0.05" value={viewerVolume} onChange={(event) => setViewerVolume(Number(event.target.value))} style={{ width: 88 }} />
+                </label>
+              </>}
               <button type="button" aria-label="Share live broadcast" onClick={shareLiveBroadcast}>↗ Share</button>
               <button type="button" aria-label="Back to Live" title="Back to Live" onClick={onBack}>✕</button>
             </div>
