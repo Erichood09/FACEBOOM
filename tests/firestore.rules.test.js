@@ -3739,6 +3739,10 @@ test('OBS overlay feeds expose only bounded sanitized alerts through the random 
     eventType: 'comment', displayName: 'Bob', message: 'Hello everyone',
     emoji: '', viewerCount: 0, createdAt: serverTimestamp(),
   }));
+  await assertSucceeds(setDoc(doc(aliceDb, `${feedPath}/events/heart_1`), {
+    eventType: 'heart', displayName: 'Bob', message: 'sent a heart',
+    emoji: '', viewerCount: 0, createdAt: serverTimestamp(),
+  }));
   await assertFails(setDoc(doc(bobDb, `${feedPath}/events/forged`), {
     eventType: 'gift', displayName: 'Mallory', message: 'sent a gift',
     emoji: '🎁', viewerCount: 0, createdAt: serverTimestamp(),
@@ -3751,7 +3755,7 @@ test('OBS overlay feeds expose only bounded sanitized alerts through the random 
     limit(10)
   );
   const publicEvents = await assertSucceeds(getDocs(eventQuery));
-  assert.equal(publicEvents.size, 1);
+  assert.equal(publicEvents.size, 2);
   assert.equal(publicEvents.docs[0].data().message, 'Hello everyone');
   await assertFails(getDocs(query(
     collection(publicDb, `${feedPath}/events`),
