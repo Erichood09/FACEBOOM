@@ -2874,3 +2874,40 @@ body { background: var(--fb-page); color: var(--fb-text); }
 @media (prefers-reduced-motion: reduce) {
   .fb-live-tiktok * { animation: none !important; transition: none !important; }
 }
+
+/* Live-room overlays: host identity, chat and quick reactions stay on the portrait canvas. */
+.fb-live-tiktok .fb-live-video-stage { position: relative; }
+.fb-live-tiktok .fb-live-overlay {
+  position: absolute;
+  inset: 12px max(12px, calc((100% - 440px)/2 + 12px));
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 3;
+}
+.fb-live-tiktok .fb-live-overlay-host { display: flex; align-items: center; gap: 9px; width: fit-content; max-width: calc(100% - 64px); padding: 8px 11px; border-radius: 999px; color: #fff; background: rgba(8,9,14,.68); backdrop-filter: blur(10px); }
+.fb-live-tiktok .fb-live-overlay-host strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.fb-live-tiktok .fb-live-overlay-host small { color: #e4e5ea; white-space: nowrap; font-size: 11px; }
+.fb-live-tiktok .fb-live-badge { color: #fff; background: #fe2c55; border-radius: 5px; padding: 4px 6px; font-size: 10px; font-weight: 800; }
+.fb-live-tiktok .fb-live-overlay-actions { position: absolute; right: 0; bottom: 112px; display: grid; justify-items: center; gap: 5px; pointer-events: auto; }
+.fb-live-tiktok .fb-live-overlay-actions button { display: grid; width: 46px; height: 46px; min-height: 46px; place-items: center; padding: 0; border: 1px solid rgba(255,255,255,.22); border-radius: 50%; background: rgba(10,12,18,.7); color: #fff; font-size: 23px; backdrop-filter: blur(8px); }
+.fb-live-tiktok .fb-live-overlay-actions span { min-height: 12px; color: #fff; font-size: 11px; text-shadow: 0 1px 4px #000; }
+.fb-live-tiktok .fb-live-overlay-chat { display: grid; gap: 5px; width: min(78%, 310px); max-height: 160px; overflow: hidden; margin-top: auto; padding-bottom: 8px; color: #fff; text-shadow: 0 1px 3px #000; }
+.fb-live-tiktok .fb-live-overlay-chat p { width: fit-content; max-width: 100%; margin: 0; padding: 5px 8px; border-radius: 9px; background: rgba(8,9,14,.58); font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
+.fb-live-tiktok .fb-live-overlay-chat strong { color: #ff9caf; margin-right: 4px; }
+.fb-live-tiktok .fb-live-overlay-chat .fb-live-chat-hint { color: #fff; }
+.fb-live-tiktok .fb-live-overlay-form { display: flex; gap: 7px; width: min(80%, 330px); pointer-events: auto; }
+.fb-live-tiktok .fb-live-overlay-form input { flex: 1; min-width: 0; height: 40px; padding: 0 13px; border: 1px solid rgba(255,255,255,.25); border-radius: 999px; background: rgba(8,9,14,.76); color: #fff; backdrop-filter: blur(10px); }
+.fb-live-tiktok .fb-live-overlay-form input::placeholder { color: #d0d1d8; }
+.fb-live-tiktok .fb-live-overlay-form button { min-width: 52px; min-height: 40px; border: 0; border-radius: 999px; background: #fe2c55; color: #fff; font-size: 12px; font-weight: 750; }
+.fb-live-tiktok .fb-live-moderation-tools { margin-top: 12px; padding: 12px; border: 1px solid #343846; border-radius: 12px; background: #1c202b; color: #fff; }
+.fb-live-tiktok .fb-live-moderation-tools p { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 7px 0; color: #e3e5eb; font-size: 13px; }
+.fb-live-tiktok .fb-live-moderation-tools button { flex: 0 0 auto; min-height: 30px; padding: 5px 9px; border: 1px solid #444a59; border-radius: 7px; background: #2b3040; color: #fff; }
+@media (max-width: 600px) {
+  .fb-live-tiktok .fb-live-overlay { inset: 10px 10px; }
+  .fb-live-tiktok .fb-live-overlay-actions { bottom: 108px; }
+  .fb-live-tiktok .fb-live-overlay-chat { width: min(78%, 280px); max-height: 132px; }
+  .fb-live-tiktok .fb-live-overlay-form { width: min(82%, 320px); }
+}
