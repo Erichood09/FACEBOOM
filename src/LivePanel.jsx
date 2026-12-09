@@ -537,8 +537,30 @@ export default function LivePanel({ user, profile, onBack }) {
                 <span key={heart.id} style={{ fontSize: 27, animation: 'faceboomHeartFloat 1800ms ease-out both' }} title={heart.senderName || 'Live reaction'}>❤️</span>
               ))}
             </div>
+            <div className="fb-live-overlay">
+              <div className="fb-live-overlay-host">
+                <span className="fb-live-badge">● LIVE</span>
+                <strong>{activeStream.hostName}</strong>
+                <small>{participantCount} watching</small>
+              </div>
+              <div className="fb-live-overlay-actions">
+                <button type="button" aria-label="Send a heart" onClick={sendHeart}>❤️</button>
+                <span>{heartEvents.length ? heartEvents.length : ''}</span>
+                <button type="button" aria-label="Send a free rose" disabled={giftBusy} onClick={() => sendFreeGift(freeGifts[1])}>🌹</button>
+                <button type="button" aria-label="Send a free star" disabled={giftBusy} onClick={() => sendFreeGift(freeGifts[3])}>⭐</button>
+              </div>
+              <div className="fb-live-overlay-chat" aria-live="polite">
+                {comments.slice(-5).map((comment) => (
+                  <p key={comment.id}><strong>{comment.senderName || 'Member'}</strong> {comment.text}</p>
+                ))}
+                {comments.length === 0 && <p className="fb-live-chat-hint">Say hello to the host.</p>}
+              </div>
+              <form className="fb-live-overlay-form" onSubmit={sendComment}>
+                <input value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={500} placeholder="Add a comment..." aria-label="Add a live comment" />
+                <button type="submit" disabled={!draft.trim()}>Send</button>
+              </form>
+            </div>
           </div>
-          <button type="button" className="fb-live-heart-action" style={{ ...button, borderRadius: 24, marginTop: 10, background: '#e83e68' }} onClick={sendHeart}>❤️ Send heart</button>
           {activeStream.hostUid === user.uid ? (
             <div style={{ marginTop: 14, padding: 12, border: '1px solid #d7e3f5', borderRadius: 9, background: '#f5f9ff' }}>
               <strong>Guest requests</strong>
@@ -610,24 +632,18 @@ export default function LivePanel({ user, profile, onBack }) {
               <button type="submit" disabled={reportBusy} style={{ ...button, background: '#a52a2a', marginTop: 9 }}>{reportBusy ? 'Sending report...' : 'Submit private report'}</button>
             </form>
           )}
-          <div className="fb-live-chat-panel"><h3 style={{ marginTop: 18 }}>Live chat</h3>
-          <div className="fb-live-chat-messages" style={{ maxHeight: 240, overflowY: 'auto', padding: 10, background: '#f7f8fa', borderRadius: 8 }}>
-            {comments.map((comment) => (
-              <div key={comment.id} style={{ margin: '7px 0', padding: '7px 8px', borderRadius: 7, background: activeStream.pinnedCommentText === comment.text && activeStream.pinnedCommentSenderName === comment.senderName ? '#eaf2ff' : 'transparent' }}>
-                <strong>{comment.senderName}: </strong>{comment.text}
-                {activeStream.hostUid === user.uid && (
-                  <button type="button" style={{ ...muted, padding: '4px 8px', marginLeft: 8, fontSize: 11 }} onClick={() => togglePinnedComment(comment)}>
+          {activeStream.hostUid === user.uid && comments.length > 0 && (
+            <div className="fb-live-moderation-tools">
+              <strong>Comment moderation</strong>
+              <div>{comments.slice(-5).map((comment) => (
+                <p key={comment.id}><span>{comment.senderName}: {comment.text}</span>
+                  <button type="button" onClick={() => togglePinnedComment(comment)}>
                     {activeStream.pinnedCommentText === comment.text && activeStream.pinnedCommentSenderName === comment.senderName ? 'Unpin' : 'Pin'}
                   </button>
-                )}
-              </div>
-            ))}
-            {comments.length === 0 && <p style={{ color: '#687684' }}>No comments yet. Say hello!</p>}
-          </div>
-          <form className="fb-live-chat-form" onSubmit={sendComment} style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-            <input value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={500} placeholder="Write a live comment..." style={{ flex: 1, minWidth: 0, padding: 11, border: '1px solid #ccd2d8', borderRadius: 8 }} />
-            <button type="submit" style={button} disabled={!draft.trim()}>Send</button>
-          </form></div>
+                </p>
+              ))}</div>
+            </div>
+          )}
         </div>
       ) : (
         <>
