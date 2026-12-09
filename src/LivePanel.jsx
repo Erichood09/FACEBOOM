@@ -26,6 +26,11 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   const [selectedMicrophoneId, setSelectedMicrophoneId] = useState('');
   const previewVideoRef = useRef(null);
   const [comments, setComments] = useState([]);
+  const [livePoll, setLivePoll] = useState(null);
+  const [pollVotes, setPollVotes] = useState([]);
+  const [pollQuestion, setPollQuestion] = useState('');
+  const [pollOptionDraft, setPollOptionDraft] = useState('Yes, No');
+  const [pollBusy, setPollBusy] = useState(false);
   const [giftEvents, setGiftEvents] = useState([]);
   const [giftBusy, setGiftBusy] = useState(false);
   const [reportReason, setReportReason] = useState('spam');
@@ -264,6 +269,46 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       console.error('Live comments:', err);
       setError('Unable to load live comments.');
     });
+  }, [activeStream?.id]);
+
+  useEffect(() => {
+    if (!activeStream) {
+      setLivePoll(null);
+      setPollVotes([]);
+      return undefined;
+    }
+    let unsubscribeVotes = () => {};
+    const pollsQuery = query(
+      collection(db, 'liveStreams', activeStream.id, 'polls'),
+      orderBy('createdAt', 'desc'),
+      limit(1)
+    );
+    const unsubscribePoll = onSnapshot(pollsQuery, (snapshot) => {
+      unsubscribeVotes();
+      const pollDoc = snapshot.docs[0];
+      if (!pollDoc) {
+        setLivePoll(null);
+        setPollVotes([]);
+        return;
+      }
+      const nextPoll = { id: pollDoc.id, ...pollDoc.data() };
+      setLivePoll(nextPoll);
+      unsubscribeVotes = onSnapshot(
+        collection(db, 'liveStreams', activeStream.id, 'polls', pollDoc.id, 'votes'),
+        (voteSnapshot) => setPollVotes(voteSnapshot.docs.map((item) => ({ id: item.id, ...item.data() }))),
+        (err) => {
+          console.error('Live poll votes:', err);
+          setError('Unable to load live poll results.');
+        }
+      );
+    }, (err) => {
+      console.error('Live polls:', err);
+      setError('Unable to load the live poll.');
+    });
+    return () => {
+      unsubscribePoll();
+      unsubscribeVotes();
+    };
   }, [activeStream?.id]);
 
   useEffect(() => {
@@ -619,6 +664,75 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
     });
   }
 
+  async function createLivePoll(event) {
+    event.preventDefault();
+    if (!activeStream || activeStream.hostUid !== user.uid || pollBusy || livePoll?.status === 'open') return;
+    const question = pollQuestion.trim();
+    const options = pollOptionDraft.split(',').map((option) => option.trim()).filter(Boolean);
+    if (!question || question.length > 120 || options.length < 2 || options.length > 4
+      || options.some((option) => option.length > 40)
+      || new Set(options.map((option) => option.toLowerCase())).size !== options.length) {
+      setError('Enter a question and 2–4 different options (each up to 40 characters).');
+      return;
+    }
+    setPollBusy(true);
+    setError('');
+    try {
+      const pollRef = doc(collection(db, 'liveStreams', activeStream.id, 'polls'));
+      await setDoc(pollRef, {
+        hostUid: user.uid,
+        question,
+        options,
+        status: 'open',
+        createdAt: serverTimestamp()
+      });
+      setPollQuestion('');
+      setPollOptionDraft('Yes, No');
+      setStatus('Your live poll is now open for viewers.');
+    } catch (err) {
+      console.error('Create live poll:', err);
+      setError('Could not create the live poll.');
+    } finally {
+      setPollBusy(false);
+    }
+  }
+
+  async function closeLivePoll() {
+    if (!activeStream || activeStream.hostUid !== user.uid || !livePoll || livePoll.status !== 'open' || pollBusy) return;
+    setPollBusy(true);
+    try {
+      await updateDoc(doc(db, 'liveStreams', activeStream.id, 'polls', livePoll.id), {
+        status: 'closed',
+        closedAt: serverTimestamp()
+      });
+      setStatus('The live poll is closed.');
+    } catch (err) {
+      console.error('Close live poll:', err);
+      setError('Could not close the live poll.');
+    } finally {
+      setPollBusy(false);
+    }
+  }
+
+  async function castLivePollVote(option) {
+    if (!activeStream || !livePoll || livePoll.status !== 'open' || pollBusy
+      || activeStream.hostUid === user.uid || pollVotes.some((vote) => vote.id === user.uid)) return;
+    setPollBusy(true);
+    try {
+      await setDoc(doc(db, 'liveStreams', activeStream.id, 'polls', livePoll.id, 'votes', user.uid), {
+        uid: user.uid,
+        option,
+        createdAt: serverTimestamp()
+      });
+      setStatus('Your vote has been counted.');
+    } catch (err) {
+      console.error('Vote in live poll:', err);
+      setError('Your vote could not be submitted. You may already have voted.');
+    } finally {
+      setPollBusy(false);
+    }
+  }
+
   async function sendComment(event) {
     event.preventDefault();
     const text = draft.trim();
@@ -826,6 +940,39 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
           {activeStream.hostUid === user.uid
             ? <button type="button" style={{ ...button, background: '#c62828', marginTop: 12 }} disabled={busy} onClick={endBroadcast}>End Live</button>
             : <button type="button" style={{ ...muted, marginTop: 12 }} onClick={leaveBroadcast}>Leave Live</button>}
+          <section className="fb-live-poll-panel" aria-label="Live audience poll">
+            {activeStream.hostUid === user.uid && (!livePoll || livePoll.status !== 'open') && (
+              <form onSubmit={createLivePoll} className="fb-live-poll-create">
+                <h3>Create a live poll</h3>
+                <input value={pollQuestion} onChange={(event) => setPollQuestion(event.target.value)} maxLength={120} placeholder="Ask your viewers a question" aria-label="Poll question" required />
+                <input value={pollOptionDraft} onChange={(event) => setPollOptionDraft(event.target.value)} maxLength={180} placeholder="Options separated by commas" aria-label="Poll options separated by commas" required />
+                <small>Enter 2–4 options, separated by commas.</small>
+                <button type="submit" disabled={pollBusy || !pollQuestion.trim()}> {pollBusy ? 'Creating…' : 'Start poll'}</button>
+              </form>
+            )}
+            {livePoll && (
+              <div className="fb-live-poll-results">
+                <div className="fb-live-poll-heading"><strong>📊 {livePoll.question}</strong><span>{livePoll.status === 'open' ? 'LIVE POLL' : 'POLL CLOSED'}</span></div>
+                {livePoll.options.map((option) => {
+                  const count = pollVotes.filter((vote) => vote.option === option).length;
+                  const total = pollVotes.length;
+                  const percent = total ? Math.round((count / total) * 100) : 0;
+                  return (
+                    <div className="fb-live-poll-option" key={option}>
+                      <div className="fb-live-poll-option-label"><span>{option}</span><strong>{percent}% · {count}</strong></div>
+                      <div className="fb-live-poll-bar"><span style={{ width: `${percent}%` }} /></div>
+                      {activeStream.hostUid !== user.uid && livePoll.status === 'open' && !pollVotes.some((vote) => vote.id === user.uid) && (
+                        <button type="button" disabled={pollBusy} onClick={() => castLivePollVote(option)}>Vote</button>
+                      )}
+                    </div>
+                  );
+                })}
+                <p>{pollVotes.length} {pollVotes.length === 1 ? 'vote' : 'votes'} · {livePoll.status === 'open' ? 'Voting is open' : 'Voting has ended'}</p>
+                {activeStream.hostUid === user.uid && livePoll.status === 'open' && <button type="button" className="fb-live-poll-close" disabled={pollBusy} onClick={closeLivePoll}>Close poll</button>}
+                {activeStream.hostUid !== user.uid && pollVotes.some((vote) => vote.id === user.uid) && <small>Your vote has been recorded.</small>}
+              </div>
+            )}
+          </section>
           <div className="fb-live-gift-panel" style={{ marginTop: 18, padding: 14, borderRadius: 10, background: '#fff8ed', border: '1px solid #f5dfbd' }}>
             <h3 style={{ margin: '0 0 10px' }}>Send a free gift</h3>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
