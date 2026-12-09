@@ -1,6 +1,6 @@
 # FACEBOOM Project Continuity Checkpoint
 
-Last updated: 2026-12-09
+Last updated: 2026-12-09 (updated after PR #339 production deployment)
 
 This file is the durable handoff record for ongoing FACEBOOM work. Update it when meaningful work is merged, tested, deployed, or found to require authorization. Treat GitHub `main`, merged pull requests, and successful Actions runs as the source of truth. A feature is not "deployed" until the production workflow has completed successfully.
 
@@ -28,6 +28,16 @@ This file is the durable handoff record for ongoing FACEBOOM work. Update it whe
 
 ## Latest completed work (2026-12-09)
 
+### PR #339 — Live Q&A inbox counts, empty states and accessibility
+- PR: https://github.com/Erichood09/FACEBOOM/pull/339
+- Branch: `feature/live-qna-inbox-empty-state`
+- Head SHA: `f180361b78e2b83dcd9e5036cc2aba2b4f020941`
+- Squash merge commit: `916cb157b2bd09958613ae116f9355e7fd1452cf`
+- Pull-request build run `48387221114`: success.
+- Production run `48388307200`: **success**. Build, Firebase rules/indexes and Hosting, and Cloudflare LiveKit Worker all completed successfully.
+- Host inbox now distinguishes open questions from the latest recent questions (bounded listener of 30), labels the recent count accurately, exposes filter state with `aria-pressed`, announces list updates politely, and explains when no open questions remain while closed questions exist.
+- No Firestore schema/rules, privileged backend, or payment changes.
+
 ### PR #337 — Live Q&A host inbox filter
 - PR: https://github.com/Erichood09/FACEBOOM/pull/337
 - Branch: `feature/live-qna-host-inbox-filter`
@@ -36,7 +46,7 @@ This file is the durable handoff record for ongoing FACEBOOM work. Update it whe
 - Build run `48384552841`: success.
 - Lockfile run `48384552787`: success.
 - Adds a host-only filter between open questions and all recent questions; defaults to open questions; pinned questions retain priority. Viewer behavior is unchanged. Client-side presentation filter only; no Firestore schema/rules or privileged backend change.
-- Production deployment after merge: verify latest main workflow before marking deployed.
+- Production deployment run `48385364220`: **success**. Build, Firebase rules/indexes and Hosting, and Cloudflare LiveKit Worker completed successfully.
 
 ### PR #336 — Live discovery search and category filters
 - PR: https://github.com/Erichood09/FACEBOOM/pull/336
@@ -79,6 +89,7 @@ This file is the durable handoff record for ongoing FACEBOOM work. Update it whe
 - OBS Browser Source overlays and alert previews described above.
 - Live discovery search/categories from PR #336.
 - Host open-question inbox filter from PR #337.
+- Accurate Q&A recent/open counts, clearer empty states and live-list accessibility from PR #339.
 
 ## Other completed project work — avoid duplication
 
@@ -106,7 +117,7 @@ This file is the durable handoff record for ongoing FACEBOOM work. Update it whe
 
 ## Next actions
 
-1. Verify the post-merge production workflow for PR #337; mark deployed only after Firebase Hosting/rules/indexes and any required Worker job complete successfully.
+1. PR #337 and PR #339 production workflows are verified successful; continue monitoring current main workflows for any later changes.
 2. Continue a non-privileged Live UX/accessibility/mobile reliability review. Avoid duplicating existing functionality.
 3. Add regression tests with every meaningful change; inspect security rules before touching data access.
 4. Keep this checkpoint updated with PR numbers, commit SHAs, test runs, deployment run IDs and any new authorization blockers.
