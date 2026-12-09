@@ -348,7 +348,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   }
 
 
-  async function connectToStream(stream, mode) {
+  async function connectToStream(stream, mode, deviceOptions = {}) {
     if (!tokenEndpoint || !livekitUrl) {
       throw new Error('FACEBOOM Live is not connected yet. The LiveKit and secure token service settings must be added first.');
     }
@@ -379,7 +379,10 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
     try {
       await nextRoom.connect(livekitUrl, payload.token);
       if (mode === 'host' || mode === 'guest') {
-        await nextRoom.localParticipant.enableCameraAndMicrophone();
+        await Promise.all([
+          nextRoom.localParticipant.setCameraEnabled(true, deviceOptions.cameraDeviceId ? { deviceId: deviceOptions.cameraDeviceId } : undefined),
+          nextRoom.localParticipant.setMicrophoneEnabled(true, deviceOptions.microphoneDeviceId ? { deviceId: deviceOptions.microphoneDeviceId } : undefined)
+        ]);
         setCameraEnabled(true);
         setMicrophoneEnabled(true);
         nextRoom.localParticipant.videoTrackPublications.forEach((publication) => {
@@ -425,7 +428,10 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
         category: stream.category, coverImageURL: stream.coverImageURL,
         status: 'live', createdAt: serverTimestamp(), lastHeartbeat: serverTimestamp()
       });
-      await connectToStream(stream, 'host');
+      await connectToStream(stream, 'host', {
+        cameraDeviceId: selectedCameraId,
+        microphoneDeviceId: selectedMicrophoneId
+      });
       setActiveStream(stream);
       setStatus('You are live. Keep this page open while broadcasting.');
     } catch (err) {
