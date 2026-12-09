@@ -39,7 +39,7 @@
   .alert { display:flex; align-items:center; gap:12px; width:100%; padding:13px 16px; border:1px solid rgba(255,255,255,.28); border-left:4px solid var(--accent2); border-radius:13px; background:linear-gradient(110deg,rgba(8,11,22,.94),rgba(20,24,42,.82)); box-shadow:0 12px 38px rgba(0,0,0,.34),0 0 24px color-mix(in srgb,var(--accent) 30%,transparent); backdrop-filter:blur(14px); animation:alertIn .45s cubic-bezier(.2,.8,.2,1) both; }
   .alert-icon { flex:0 0 42px; width:42px;height:42px; display:grid;place-items:center;border-radius:13px;background:linear-gradient(135deg,var(--accent),var(--accent2));font-size:21px; }
   .alert-copy { min-width:0; text-align:left; }.alert-copy strong { display:block; font-size:clamp(12px,1.5vw,17px); overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }.alert-copy span { display:block;margin-top:3px;color:rgba(255,255,255,.78);font-size:clamp(10px,1.2vw,13px);overflow-wrap:anywhere; }
-  .alert.viewer { border-left-color:#55e6ad; }.alert.gift { border-left-color:#ffbd59; }.alert.comment { border-left-color:var(--accent2); }
+  .alert.viewer { border-left-color:#55e6ad; }.alert.gift { border-left-color:#ffbd59; }.alert.comment { border-left-color:var(--accent2); }.alert.heart { border-left-color:#ff6b9b; }
   @keyframes alertIn { from { opacity:0; transform:translateX(42px) scale(.96) } to { opacity:1; transform:translateX(0) scale(1) } }
   @keyframes alertOut { to { opacity:0; transform:translateX(36px) scale(.96) } }
   @media (prefers-reduced-motion:reduce) { .alert { animation:none!important; } }
@@ -117,17 +117,19 @@
     const copy = document.createElement('div');
     const heading = document.createElement('strong');
     const message = document.createElement('span');
-    const type = ['comment','gift','viewer'].includes(event.eventType) ? event.eventType : 'comment';
+    const type = ['comment','gift','viewer','heart'].includes(event.eventType) ? event.eventType : 'comment';
     card.className = 'alert ' + type;
     icon.className = 'alert-icon';
-    icon.textContent = type === 'gift' ? (event.emoji || '🎁') : type === 'viewer' ? '👋' : '💬';
+    icon.textContent = type === 'gift' ? (event.emoji || '🎁') : type === 'viewer' ? '👋' : type === 'heart' ? '❤️' : '💬';
     copy.className = 'alert-copy';
     heading.textContent = type === 'viewer' ? 'New viewer joined' : (event.displayName || 'FACEBOOM member');
     message.textContent = type === 'viewer'
       ? (event.viewerCount ? (event.viewerCount + ' watching now') : 'joined your live')
       : type === 'gift'
         ? (event.message || 'sent you a gift')
-        : (event.message || 'left a comment');
+        : type === 'heart'
+          ? (event.message || 'sent a heart')
+          : (event.message || 'left a comment');
     copy.append(heading, message);
     card.append(icon, copy);
     container.append(card);
@@ -147,7 +149,7 @@
       const oscillator = context.createOscillator();
       const gain = context.createGain();
       oscillator.type = 'sine';
-      oscillator.frequency.value = type === 'gift' ? 880 : type === 'viewer' ? 660 : 520;
+      oscillator.frequency.value = type === 'gift' ? 880 : type === 'viewer' ? 660 : type === 'heart' ? 740 : 520;
       gain.gain.setValueAtTime(0.0001, context.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.06, context.currentTime + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.22);
