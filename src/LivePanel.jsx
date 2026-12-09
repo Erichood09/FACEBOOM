@@ -757,7 +757,8 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
     if (activeStream.hostUid === user.uid) {
       const confirmed = window.confirm('End your FACEBOOM Live broadcast and disconnect everyone watching?');
       if (!confirmed) return;
-      await endBroadcast();
+      const ended = await endBroadcast();
+      if (ended) onBack();
       return;
     }
     await leaveBroadcast();
@@ -782,9 +783,11 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       if (room) room.disconnect();
       setRoom(null); setMediaTracks([]); setActiveStream(null); setOverlayAccessKey('');
       setStatus('Your broadcast has ended and everyone has been disconnected.');
+      return true;
     } catch (err) {
       console.error('End live broadcast:', err);
       setError(err.message || 'Could not end the broadcast cleanly. Please try again.');
+      return false;
     } finally { setBusy(false); }
   }
 
