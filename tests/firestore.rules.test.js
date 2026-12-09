@@ -1053,13 +1053,14 @@ test('post creation cannot forge a wider audience than the saved privacy setting
 });
 
 test('inbox summaries cannot attribute the latest message to a non-participant', async () => {
+  const activityTime = new Date('2026-01-02T03:04:05.000Z');
   await seed('conversations/alice_bob', {
     participants: ['alice', 'bob'],
     createdBy: 'alice',
     lastMessage: 'Hello',
     lastSenderId: 'alice',
-    createdAt: new Date(),
-    updatedAt: new Date(),
+    createdAt: new Date('2026-01-01T03:04:05.000Z'),
+    updatedAt: activityTime,
   });
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
 
@@ -1087,7 +1088,7 @@ test('inbox summaries cannot attribute the latest message to a non-participant',
     otherUid: 'bob',
     lastMessage: 'Hello',
     lastSenderId: 'alice',
-    updatedAt: serverTimestamp(),
+    updatedAt: activityTime,
   }));
 });
 
