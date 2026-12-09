@@ -2777,3 +2777,100 @@ body { background: var(--fb-page); color: var(--fb-text); }
 
 /* Crop zoom preview stays clipped to the same saved-image frame. */
 .fb-profile-crop-preview img, .fb-cover-crop-preview img { transform-origin:center; transition:transform .08s ease-out; }
+
+
+/* FACEBOOM Live — immersive, portrait-first creator experience. */
+.fb-live-tiktok {
+  --live-bg: #090a0f;
+  --live-panel: #151720;
+  --live-line: #2a2d38;
+  width: min(100%, 1120px);
+  max-width: 1120px;
+  margin: 0 auto 90px;
+  padding: 18px;
+  color: #f7f7fb;
+  background: var(--live-bg);
+  border: 1px solid #20232d;
+  border-radius: 18px;
+  box-shadow: 0 12px 40px rgba(0,0,0,.18);
+}
+.fb-live-tiktok .fb-live-topbar { padding: 4px 2px 16px; border-bottom: 1px solid var(--live-line); }
+.fb-live-tiktok .fb-live-topbar h2 { color: #fff !important; font-size: 23px; letter-spacing: -.5px; }
+.fb-live-tiktok .fb-live-topbar p { color: #a7a9b4 !important; }
+.fb-live-tiktok .fb-live-topbar button { background: #252936 !important; color: #f5f6fa !important; border: 1px solid #3a3e4b !important; }
+.fb-live-tiktok .fb-live-stage-card,
+.fb-live-tiktok .fb-live-create-card,
+.fb-live-tiktok .fb-live-discovery-card {
+  color: #f7f7fb !important;
+  background: var(--live-panel) !important;
+  border: 1px solid var(--live-line) !important;
+  border-radius: 16px !important;
+  box-shadow: none !important;
+}
+.fb-live-tiktok .fb-live-stage-heading { align-items: flex-start !important; margin-bottom: 14px; }
+.fb-live-tiktok .fb-live-stage-heading h3 { color: #fff; font-size: 18px; }
+.fb-live-tiktok .fb-live-stage-heading p { color: #a7a9b4; font-size: 13px; }
+.fb-live-tiktok .fb-live-stage-heading strong { color: #fff; }
+.fb-live-tiktok .fb-live-video-stage { display: flex; justify-content: center; align-items: center; padding: 12px; background: #050609; border: 1px solid #292c36; border-radius: 15px; overflow: hidden; }
+.fb-live-tiktok .fb-live-video-host {
+  width: min(100%, 440px) !important;
+  height: min(76vh, 760px) !important;
+  min-height: 440px !important;
+  max-height: 760px !important;
+  aspect-ratio: 9 / 16;
+  margin: 0 auto;
+  border-radius: 12px !important;
+  background: radial-gradient(ellipse at center, #252936 0%, #090a0f 72%) !important;
+  overflow: hidden;
+}
+.fb-live-tiktok .fb-live-video-host video { width: 100% !important; height: 100% !important; min-height: 0 !important; max-height: none !important; object-fit: cover !important; border-radius: 12px; }
+.fb-live-tiktok .fb-live-floating-hearts { right: max(18px, calc((100% - 440px)/2 + 16px)) !important; bottom: 22px !important; z-index: 2; }
+.fb-live-tiktok .fb-live-heart-action { display: block; width: min(100%, 440px); min-height: 48px; margin: 12px auto 0 !important; border-radius: 999px !important; background: linear-gradient(100deg,#fe2c55,#ff5a75) !important; box-shadow: 0 5px 18px rgba(254,44,85,.24); }
+.fb-live-tiktok .fb-live-gift-panel,
+.fb-live-tiktok .fb-live-chat-panel,
+.fb-live-tiktok .fb-live-stage-card > div[style*="background: #f5f9ff"] {
+  color: #f5f6fa !important;
+  background: #1c202b !important;
+  border: 1px solid #343846 !important;
+  border-radius: 13px !important;
+}
+.fb-live-tiktok .fb-live-gift-panel h3,
+.fb-live-tiktok .fb-live-chat-panel h3 { color: #fff; }
+.fb-live-tiktok .fb-live-gift-panel p,
+.fb-live-tiktok .fb-live-chat-panel p { color: #aeb1bd !important; }
+.fb-live-tiktok .fb-live-gift-panel button { background: #282d3a !important; border: 1px solid #414655 !important; color: #fff !important; }
+.fb-live-tiktok .fb-live-chat-panel { margin-top: 16px; padding: 14px; }
+.fb-live-tiktok .fb-live-chat-messages { max-height: 260px !important; background: #10131b !important; color: #f3f4f8; border: 1px solid #292d38; }
+.fb-live-tiktok .fb-live-chat-messages > div { padding: 7px 9px !important; border-radius: 9px !important; }
+.fb-live-tiktok .fb-live-chat-messages strong { color: #ff6682; }
+.fb-live-tiktok .fb-live-chat-form input,
+.fb-live-tiktok .fb-live-create-card input,
+.fb-live-tiktok .fb-live-create-card select { background: #10131b !important; border: 1px solid #3a3e4b !important; color: #fff !important; }
+.fb-live-tiktok .fb-live-chat-form button,
+.fb-live-tiktok .fb-live-create-card button,
+.fb-live-tiktok .fb-live-discovery-row button { background: #fe2c55 !important; color: #fff !important; }
+.fb-live-tiktok .fb-live-create-card h3,
+.fb-live-tiktok .fb-live-discovery-card h3,
+.fb-live-tiktok .fb-live-discovery-row h4 { color: #fff; }
+.fb-live-tiktok .fb-live-create-card p,
+.fb-live-tiktok .fb-live-discovery-card p { color: #a7a9b4 !important; }
+.fb-live-tiktok .fb-live-discovery-row { border-color: #303440 !important; }
+.fb-live-tiktok [role="alert"] { color: #ffd8dc !important; background: #3b171f !important; border: 1px solid #77313e; }
+.fb-live-tiktok [role="status"] { color: #b7f3cd !important; }
+.fb-live-tiktok button:focus-visible,
+.fb-live-tiktok input:focus-visible,
+.fb-live-tiktok select:focus-visible { outline: 3px solid #ff6682 !important; outline-offset: 3px; }
+@media (max-width: 600px) {
+  .fb-live-tiktok { width: calc(100% + 12px); margin: -8px -6px 80px; padding: 12px 10px; border-radius: 0; border-left: 0; border-right: 0; }
+  .fb-live-tiktok .fb-live-video-stage { padding: 5px; border-radius: 11px; }
+  .fb-live-tiktok .fb-live-video-host { width: min(100%, 430px) !important; height: min(72vh, 680px) !important; min-height: 360px !important; }
+  .fb-live-tiktok .fb-live-stage-card,
+  .fb-live-tiktok .fb-live-create-card,
+  .fb-live-tiktok .fb-live-discovery-card { padding: 12px !important; }
+  .fb-live-tiktok .fb-live-chat-form { display: flex; flex-wrap: nowrap !important; }
+  .fb-live-tiktok .fb-live-chat-form input { flex: 1 1 auto; min-width: 0; }
+  .fb-live-tiktok .fb-live-chat-form button { flex: 0 0 auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fb-live-tiktok * { animation: none !important; transition: none !important; }
+}
