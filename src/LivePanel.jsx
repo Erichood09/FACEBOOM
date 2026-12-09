@@ -38,6 +38,9 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   const [pollQuestion, setPollQuestion] = useState('');
   const [pollOptionDraft, setPollOptionDraft] = useState('Yes, No');
   const [pollBusy, setPollBusy] = useState(false);
+  const [liveQuestions, setLiveQuestions] = useState([]);
+  const [questionDraft, setQuestionDraft] = useState('');
+  const [questionBusy, setQuestionBusy] = useState(false);
   const [giftEvents, setGiftEvents] = useState([]);
   const [giftBusy, setGiftBusy] = useState(false);
   const [reportReason, setReportReason] = useState('spam');
@@ -331,6 +334,21 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       unsubscribePoll();
       unsubscribeVotes();
     };
+  }, [activeStream?.id]);
+
+  useEffect(() => {
+    if (!activeStream) { setLiveQuestions([]); return undefined; }
+    const questionsQuery = query(
+      collection(db, 'liveStreams', activeStream.id, 'liveQuestions'),
+      orderBy('createdAt', 'desc'),
+      limit(30)
+    );
+    return onSnapshot(questionsQuery, (snapshot) => {
+      setLiveQuestions(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
+    }, (err) => {
+      console.error('Live Q&A:', err);
+      setError('Unable to load viewer questions.');
+    });
   }, [activeStream?.id]);
 
   useEffect(() => {
@@ -812,6 +830,46 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
     }
   }
 
+  async function submitLiveQuestion(event) {
+    event.preventDefault();
+    const text = questionDraft.trim();
+    if (!activeStream || activeStream.hostUid === user.uid || !text || text.length > 220
+      || questionBusy || liveQuestions.some((question) => question.id === user.uid)) return;
+    setQuestionBusy(true);
+    setError('');
+    try {
+      await setDoc(doc(db, 'liveStreams', activeStream.id, 'liveQuestions', user.uid), {
+        uid: user.uid,
+        text,
+        status: 'pending',
+        pinned: false,
+        createdAt: serverTimestamp()
+      });
+      setQuestionDraft('');
+      setStatus('Your question was sent to the host.');
+    } catch (err) {
+      console.error('Submit live question:', err);
+      setError('Your question could not be sent. You may already have submitted one.');
+    } finally {
+      setQuestionBusy(false);
+    }
+  }
+
+  async function updateLiveQuestion(question, changes) {
+    if (!activeStream || activeStream.hostUid !== user.uid || !question?.id || questionBusy) return;
+    if (Object.keys(changes).some((key) => !['status', 'pinned'].includes(key))) return;
+    setQuestionBusy(true);
+    try {
+      await updateDoc(doc(db, 'liveStreams', activeStream.id, 'liveQuestions', question.id), changes);
+      setStatus(changes.status === 'answered' ? 'Question marked as answered.' : changes.status === 'hidden' ? 'Question hidden from viewers.' : changes.pinned ? 'Question pinned.' : 'Question unpinned.');
+    } catch (err) {
+      console.error('Moderate live question:', err);
+      setError('Could not update that question.');
+    } finally {
+      setQuestionBusy(false);
+    }
+  }
+
   async function sendComment(event) {
     event.preventDefault();
     const text = draft.trim();
@@ -1078,6 +1136,36 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
                 {activeStream.hostUid !== user.uid && pollVotes.some((vote) => vote.id === user.uid) && <small>Your vote has been recorded.</small>}
               </div>
             )}
+          </section>
+          <section className="fb-live-qa-panel" aria-label="Live viewer questions and answers">
+            <div className="fb-live-qa-heading">
+              <div><h3>💬 Live Q&amp;A</h3><p>Let viewers ask questions while you stream.</p></div>
+              <span>{liveQuestions.filter((item) => item.status !== 'hidden').length} questions</span>
+            </div>
+            {activeStream.hostUid !== user.uid && (
+              <form className="fb-live-qa-form" onSubmit={submitLiveQuestion}>
+                <input value={questionDraft} onChange={(event) => setQuestionDraft(event.target.value.slice(0, 220))} maxLength={220} placeholder={liveQuestions.some((item) => item.id === user.uid) ? 'You have already sent a question' : 'Ask the host a question…'} aria-label="Ask the host a question" disabled={questionBusy || liveQuestions.some((item) => item.id === user.uid)} />
+                <button type="submit" disabled={questionBusy || !questionDraft.trim() || liveQuestions.some((item) => item.id === user.uid)}>{questionBusy ? 'Sending…' : 'Ask'}</button>
+              </form>
+            )}
+            <div className="fb-live-qa-list">
+              {liveQuestions.filter((item) => activeStream.hostUid === user.uid || item.status !== 'hidden').map((item) => (
+                <article className={item.pinned ? 'fb-live-qa-item is-pinned' : 'fb-live-qa-item'} key={item.id}>
+                  <div className="fb-live-qa-copy">
+                    <span>{item.pinned ? '📌 PINNED · ' : ''}{item.status === 'answered' ? 'ANSWERED' : 'VIEWER QUESTION'}</span>
+                    <p>{item.text}</p>
+                  </div>
+                  {activeStream.hostUid === user.uid && (
+                    <div className="fb-live-qa-actions">
+                      <button type="button" disabled={questionBusy} onClick={() => updateLiveQuestion(item, { pinned: !item.pinned })}>{item.pinned ? 'Unpin' : 'Pin'}</button>
+                      {item.status !== 'answered' && <button type="button" disabled={questionBusy} onClick={() => updateLiveQuestion(item, { status: 'answered' })}>Answered</button>}
+                      {item.status !== 'hidden' && <button type="button" disabled={questionBusy} onClick={() => updateLiveQuestion(item, { status: 'hidden', pinned: false })}>Hide</button>}
+                    </div>
+                  )}
+                </article>
+              ))}
+              {liveQuestions.length === 0 && <p className="fb-live-qa-empty">No questions yet. Viewers can send one while you are live.</p>}
+            </div>
           </section>
           <div className="fb-live-gift-panel" style={{ marginTop: 18, padding: 14, borderRadius: 10, background: '#fff8ed', border: '1px solid #f5dfbd' }}>
             <h3 style={{ margin: '0 0 10px' }}>Send a free gift</h3>
