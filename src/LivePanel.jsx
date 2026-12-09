@@ -30,9 +30,28 @@ export default function LivePanel({ user, profile, onBack }) {
   const [microphoneEnabled, setMicrophoneEnabled] = useState(true);
   const [room, setRoom] = useState(null);
   const videoHostRef = useRef(null);
+  const stageCardRef = useRef(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [mediaTracks, setMediaTracks] = useState([]);
   const [now, setNow] = useState(Date.now());
   const liveReady = Boolean(tokenEndpoint && livekitUrl);
+
+  useEffect(() => {
+    const syncFullscreen = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    return () => document.removeEventListener('fullscreenchange', syncFullscreen);
+  }, []);
+
+  async function toggleLiveFullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (stageCardRef.current?.requestFullscreen) await stageCardRef.current.requestFullscreen();
+      else setStatus('Your browser does not support native full screen. The live room is already using the full available screen.');
+    } catch (err) {
+      console.warn('Live fullscreen:', err);
+      setError('Full-screen mode was blocked by your browser. You can continue watching in the immersive view.');
+    }
+  }
 
   useEffect(() => {
     const liveQuery = query(collection(db, 'liveStreams'), where('status', '==', 'live'));
@@ -504,7 +523,7 @@ export default function LivePanel({ user, profile, onBack }) {
   const card = { background: '#fff', borderRadius: 12, padding: 18, marginBottom: 14, boxShadow: '0 1px 5px rgba(0,0,0,.07)' };
 
   return (
-    <section className="fb-live-panel fb-live-tiktok">
+    <section className={`fb-live-panel fb-live-tiktok${activeStream ? " is-live-room" : ""}`}>
       <style>{`
         @keyframes faceboomHeartFloat {
           0% { opacity: 0; transform: translateY(18px) scale(.6); }
@@ -525,10 +544,13 @@ export default function LivePanel({ user, profile, onBack }) {
       {error && <p role="alert" style={{ color: '#b42318', background: '#fff1f0', padding: 10, borderRadius: 8 }}>{error}</p>}
       {status && <p role="status" style={{ color: '#187a3d' }}>{status}</p>}
       {activeStream ? (
-        <div className="fb-live-stage-card" style={card}>
+        <div ref={stageCardRef} className="fb-live-stage-card" style={card}>
           <div className="fb-live-stage-heading" style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-            <div><strong style={{ color: '#d93025' }}>● LIVE</strong><h3 style={{ margin: '5px 0' }}>{activeStream.title}</h3><p style={{ margin: 0 }}>Hosted by {activeStream.hostName}</p></div>
-            <strong>👥 {participantCount} watching</strong>
+            <div><strong style={{ color: '#ff6682' }}>● LIVE</strong><h3 style={{ margin: '5px 0' }}>{activeStream.title}</h3><p style={{ margin: 0 }}>Hosted by {activeStream.hostName} · 👥 {participantCount} watching</p></div>
+            <div className="fb-live-stage-actions">
+              <button type="button" aria-label="Toggle full screen" title={isFullscreen ? 'Exit full screen' : 'Enter full screen'} onClick={toggleLiveFullscreen}>{isFullscreen ? '⤢ Exit' : '⛶ Full screen'}</button>
+              <button type="button" aria-label="Back to Live" title="Back to Live" onClick={onBack}>✕</button>
+            </div>
           </div>
           <div className="fb-live-video-stage" style={{ position: 'relative' }}>
             <div ref={videoHostRef} className="fb-live-video-host" style={{ minHeight: 220, background: '#111', borderRadius: 10, overflow: 'hidden', display: 'grid', gap: 4, gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', alignItems: 'center' }} />
