@@ -17,6 +17,10 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   const [coverFile, setCoverFile] = useState(null);
   const [coverPreview, setCoverPreview] = useState('');
   const [liveCategory, setLiveCategory] = useState('Talk');
+  const [overlayTheme, setOverlayTheme] = useState('neon');
+  const [overlayLayout, setOverlayLayout] = useState('lower-third');
+  const [overlayName, setOverlayName] = useState(profile?.displayName || profile?.fullName || user?.displayName || 'FACEBOOM Creator');
+  const [overlayTitle, setOverlayTitle] = useState('Live on FACEBOOM');
   const [previewStream, setPreviewStream] = useState(null);
   const [previewReady, setPreviewReady] = useState(false);
   const [previewBusy, setPreviewBusy] = useState(false);
@@ -843,6 +847,24 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   const button = { border: 0, borderRadius: 8, padding: '10px 14px', background: '#1877f2', color: '#fff', fontWeight: 700, cursor: 'pointer' };
   const muted = { ...button, background: '#eef2f7', color: '#263445' };
   const card = { background: '#fff', borderRadius: 12, padding: 18, marginBottom: 14, boxShadow: '0 1px 5px rgba(0,0,0,.07)' };
+  const obsOverlayUrl = (() => {
+    const url = new URL('/obs-overlay.html', window.location.origin);
+    url.searchParams.set('theme', overlayTheme);
+    url.searchParams.set('layout', overlayLayout);
+    url.searchParams.set('name', overlayName.trim() || 'FACEBOOM Creator');
+    url.searchParams.set('title', overlayTitle.trim() || title.trim() || 'Live on FACEBOOM');
+    return url.toString();
+  })();
+
+  async function copyObsOverlayUrl() {
+    try {
+      await navigator.clipboard.writeText(obsOverlayUrl);
+      setStatus('OBS Browser Source URL copied. Paste it into OBS.');
+    } catch (err) {
+      console.warn('Copy OBS overlay URL:', err);
+      window.prompt('Copy your free FACEBOOM OBS overlay URL:', obsOverlayUrl);
+    }
+  }
 
   return (
     <section className={`fb-live-panel fb-live-tiktok${activeStream ? " is-live-room" : ""}`}>
@@ -1035,6 +1057,48 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
           <form className="fb-live-create-card" onSubmit={startBroadcast} style={card}>
             <h3>FACEBOOM Live Studio</h3>
             <p style={{ color: '#687684', fontSize: 13, marginTop: 0 }}>Set up your camera, microphone and cover before your broadcast becomes visible to other members.</p>
+            <section className="fb-live-obs-studio" aria-label="Free animated OBS overlays">
+              <div className="fb-live-obs-heading">
+                <div><span className="fb-live-obs-kicker">FREE CREATOR TOOL</span><h4>🎬 Animated OBS overlays</h4><p>Choose a look, copy the Browser Source URL into OBS, then use OBS Virtual Camera as your FACEBOOM camera.</p></div>
+                <span className="fb-live-obs-free">FREE</span>
+              </div>
+              <div className="fb-live-obs-controls">
+                <label>Overlay style
+                  <select value={overlayTheme} onChange={(event) => setOverlayTheme(event.target.value)}>
+                    <option value="neon">Neon Pulse</option>
+                    <option value="ocean">Ocean Glow</option>
+                    <option value="sunset">Sunset Motion</option>
+                  </select>
+                </label>
+                <label>Overlay layout
+                  <select value={overlayLayout} onChange={(event) => setOverlayLayout(event.target.value)}>
+                    <option value="lower-third">Animated lower third</option>
+                    <option value="frame">Animated stream frame</option>
+                    <option value="vertical">Vertical live layout</option>
+                  </select>
+                </label>
+                <label>Creator name
+                  <input value={overlayName} onChange={(event) => setOverlayName(event.target.value.slice(0, 48))} maxLength={48} placeholder="Your creator name" />
+                </label>
+                <label>Live title
+                  <input value={overlayTitle} onChange={(event) => setOverlayTitle(event.target.value.slice(0, 72))} maxLength={72} placeholder="Your live title" />
+                </label>
+              </div>
+              <div className="fb-live-obs-preview-wrap">
+                <iframe className="fb-live-obs-preview" src={obsOverlayUrl} title="Animated FACEBOOM OBS overlay preview" loading="lazy" />
+              </div>
+              <div className="fb-live-obs-actions">
+                <button type="button" onClick={copyObsOverlayUrl}>Copy OBS Browser Source URL</button>
+                <span>OBS Browser Source: 1920 × 1080 (use 1080 × 1920 for vertical scenes).</span>
+              </div>
+              <ol className="fb-live-obs-steps">
+                <li>In OBS, add a <strong>Browser</strong> source and paste the copied URL.</li>
+                <li>Set the source size to <strong>1920 × 1080</strong>, or <strong>1080 × 1920</strong> for vertical.</li>
+                <li>Start <strong>OBS Virtual Camera</strong>, then refresh the camera list in this studio.</li>
+                <li>Select <strong>OBS Virtual Camera</strong> as your FACEBOOM camera and start your private preview.</li>
+              </ol>
+              <p className="fb-live-obs-note">The overlay is transparent and runs locally in OBS. No paid assets, subscriptions, or third-party overlay account are required. Keep OBS open while you broadcast.</p>
+            </section>
             <div className="fb-live-preflight">
               <div className="fb-live-preview-frame">
                 {previewStream
