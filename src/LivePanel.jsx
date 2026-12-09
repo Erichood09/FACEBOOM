@@ -761,7 +761,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   async function writeLiveEvent(eventType, collectionName, eventData) {
     if (!activeStream) throw new Error('No active live broadcast.');
     const eventRef = doc(collection(db, 'liveStreams', activeStream.id, collectionName));
-    const limiterRef = doc(db, 'liveStreams', activeStream.id, 'questionRateLimits', user.uid);
+    const limiterRef = doc(db, 'liveStreams', activeStream.id, 'liveRateLimits', user.uid);
     await runTransaction(db, async (transaction) => {
       const limiterSnapshot = await transaction.get(limiterRef);
       const lastActionAt = limiterSnapshot.exists() ? limiterSnapshot.data().lastActionAt : null;
@@ -810,12 +810,12 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
     setQuestionBusy(true);
     setError('');
     const questionRef = doc(collection(db, 'liveStreams', activeStream.id, 'questions'));
-    const limiterRef = doc(db, 'liveStreams', activeStream.id, 'liveRateLimits', user.uid);
+    const limiterRef = doc(db, 'liveStreams', activeStream.id, 'questionRateLimits', user.uid);
     try {
       await runTransaction(db, async (transaction) => {
         const limiterSnapshot = await transaction.get(limiterRef);
-        const lastActionAt = limiterSnapshot.exists() ? limiterSnapshot.data().lastActionAt : null;
-        if (lastActionAt?.toMillis && Date.now() - lastActionAt.toMillis() < 10000) {
+        const lastQuestionAt = limiterSnapshot.exists() ? limiterSnapshot.data().lastQuestionAt : null;
+        if (lastQuestionAt?.toMillis && Date.now() - lastQuestionAt.toMillis() < 10000) {
           throw new Error('Please wait 10 seconds before sending another live question.');
         }
         transaction.set(questionRef, {
