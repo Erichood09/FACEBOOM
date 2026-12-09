@@ -1510,6 +1510,14 @@ service cloud.firestore {
         && getAfter(limiterPath).data.lastActionAt == request.time;
     }
 
+    function liveQuestionRateLimitMatches(streamId, questionId) {
+      let limiterPath = /databases/$(database)/documents/liveStreams/$(streamId)/questionRateLimits/$(request.auth.uid);
+      return existsAfter(limiterPath)
+        && getAfter(limiterPath).data.uid == request.auth.uid
+        && getAfter(limiterPath).data.questionId == questionId
+        && getAfter(limiterPath).data.lastQuestionAt == request.time;
+    }
+
     // LIVE BROADCASTS. Only active members can discover and participate.
     // The host owns the stream document; comments are append-only.
     match /liveStreams/{streamId} {
@@ -1710,7 +1718,7 @@ service cloud.firestore {
           && request.resource.data.status == 'open'
           && request.resource.data.pinned == false
           && request.resource.data.createdAt == request.time
-          && liveRateLimitMatches(streamId, 'question', questionId)
+          && liveQuestionRateLimitMatches(streamId, questionId)
           && request.resource.data.keys().hasOnly([
             'senderUid', 'senderName', 'text', 'status', 'pinned', 'createdAt'
           ]);
@@ -1726,6 +1734,29 @@ service cloud.firestore {
         allow delete: if false;
       }
 
+      // Q&A has its own cooldown so ordinary comments and gifts do not slow question submission.
+      match /questionRateLimits/{userId} {
+        allow get: if activeMember() && request.auth.uid == userId;
+        allow list: if false;
+        allow create: if activeMember()
+          && request.auth.uid == userId
+          && request.resource.data.uid == userId
+          && request.resource.data.questionId is string
+          && request.resource.data.questionId.size() > 0
+          && request.resource.data.lastQuestionAt == request.time
+          && request.resource.data.keys().hasOnly(['uid', 'questionId', 'lastQuestionAt']);
+        allow update: if activeMember()
+          && request.auth.uid == userId
+          && resource.data.uid == userId
+          && request.resource.data.uid == userId
+          && request.resource.data.questionId is string
+          && request.resource.data.questionId.size() > 0
+          && request.resource.data.lastQuestionAt == request.time
+          && request.time >= resource.data.lastQuestionAt + duration.value(10, 's')
+          && request.resource.data.keys().hasOnly(['uid', 'questionId', 'lastQuestionAt']);
+        allow delete: if false;
+      }
+
       // Each live interaction must be paired atomically with a per-member limiter.
       match /liveRateLimits/{userId} {
         allow get: if activeMember() && request.auth.uid == userId;
@@ -1733,7 +1764,7 @@ service cloud.firestore {
         allow create: if activeMember()
           && request.auth.uid == userId
           && request.resource.data.uid == userId
-          && request.resource.data.eventType in ['comment', 'heart', 'gift', 'question']
+          && request.resource.data.eventType in ['comment', 'heart', 'gift']
           && request.resource.data.lastActionAt == request.time
           && request.resource.data.keys().hasOnly(['uid', 'eventType', 'eventId', 'lastActionAt'])
           && request.resource.data.eventId is string
@@ -1744,10 +1775,7 @@ service cloud.firestore {
           && request.resource.data.uid == userId
           && request.resource.data.eventType in ['comment', 'heart', 'gift', 'question']
           && request.resource.data.lastActionAt == request.time
-          && (
-            (request.resource.data.eventType == 'question' && request.time >= resource.data.lastActionAt + duration.value(10, 's'))
-            || (request.resource.data.eventType in ['comment', 'heart', 'gift'] && request.time >= resource.data.lastActionAt + duration.value(700, 'ms'))
-          )
+          && request.time >= resource.data.lastActionAt + duration.value(700, 'ms')
           && request.resource.data.keys().hasOnly(['uid', 'eventType', 'eventId', 'lastActionAt'])
           && request.resource.data.eventId is string
           && request.resource.data.eventId.size() > 0;
