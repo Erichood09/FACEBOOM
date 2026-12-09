@@ -98,7 +98,11 @@
       const events = firestoreSdk.query(feed, firestoreSdk.orderBy('createdAt','desc'), firestoreSdk.limit(10));
       let firstSnapshot = true;
       firestoreSdk.onSnapshot(events, (snapshot) => {
-        if (firstSnapshot) { firstSnapshot = false; return; }
+        if (firstSnapshot) {
+          if (snapshot.metadata.fromCache) return;
+          firstSnapshot = false;
+          return;
+        }
         snapshot.docChanges().forEach((change) => {
           if (change.type === 'added') showAlert(change.doc.data());
         });
