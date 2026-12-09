@@ -3115,3 +3115,8 @@ body { background: var(--fb-page); color: var(--fb-text); }
 .fb-live-obs-steps { display:grid; gap:7px; margin:0; padding-left:20px; color:#d7dceb; font-size:12px; line-height:1.5; }
 .fb-live-obs-steps strong { color:#fff; }
 @media (max-width:600px) { .fb-live-obs-controls { grid-template-columns:1fr; } .fb-live-obs-preview-wrap { height:170px; } .fb-live-obs-actions { align-items:stretch; flex-direction:column; } }
+
+/* Live OBS alert-link controls */
+.fb-live-obs-live-actions { display:grid; gap:7px; margin-top:12px; padding:12px; border:1px solid #3a4051; border-radius:10px; background:#141925; }
+.fb-live-obs-live-actions button { justify-self:start; padding:10px 14px; border:0; border-radius:8px; background:linear-gradient(100deg,#6e52e8,#168fd0); color:#fff; font-weight:850; cursor:pointer; }
+.fb-live-obs-live-actions small { color:#aeb4c2; font-size:11px; line-height:1.5; }
