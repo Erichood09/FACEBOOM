@@ -83,6 +83,7 @@ jobs:
           }
           NODE
           echo "npm audit exit status: ${audit_status:-0}"
+          npm test
           npm run check
 
       - name: Test Flutterwave test-mode payment worker
