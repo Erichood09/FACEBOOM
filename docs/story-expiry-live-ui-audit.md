@@ -1,27 +1,30 @@
-# Story expiry live UI audit
+# Story expiry live UI and database-boundary audit
 
-## Finding: expired Stories are removed only when a Firestore snapshot changes
+**Reviewed:** 2026-12-09  
+**Scope:** Source review of `src/StoriesTray.jsx` and the Story rules in `firestore.rules`.
 
-### Evidence
+## UI expiry behavior: implemented
 
-In `src/StoriesTray.jsx`, `publishVisibleStories()` filters Story documents using `expiresAt > Date.now()`. However, that function is called from the Story query snapshot callbacks. There is no scheduled expiry boundary or periodic refresh in the Story tray to cause the filter to run when a Story reaches its expiry time.
+The Story tray now schedules a local timeout for the earliest expiry among its loaded Stories. When that boundary is reached, it removes expired Stories from local state and closes the viewer if the selected Story has expired. If earlier Stories expire before the selected one, it adjusts the selected index so the viewer does not point at the wrong item. The timeout is recalculated when the loaded Stories or selection changes and is cleaned up when the effect is replaced or the component unmounts.
 
-The `visibleStories` list is then derived from the stored `stories` state and block list. If no further snapshot event occurs, a Story that was valid at the last snapshot can remain in the tray after its expiry time. The selected Story viewer also derives from this same state.
+The Story snapshot handler also filters expired records when publishing a refreshed snapshot, and notification deep links check expiry before opening a Story.
 
-The notification deep-link handler separately checks expiry when it opens a requested Story, and Firestore rules reject reads/reactions according to current visibility and expiry. Those checks do not automatically remove an already-rendered Story card when the local clock crosses the expiry boundary.
+This resolves the previously documented stale-UI issue where a Story could remain in an already-open tray solely because no Firestore snapshot event occurred at its expiry time.
 
-### Impact
+## Database list-read expiry: still unresolved
 
-A Story can remain visually listed after its 24-hour lifetime has elapsed, until another snapshot update or component lifecycle event refreshes the list. This is a stale-UI issue; it does not establish that expired Story content remains readable from Firestore.
+The Firestore rules reject direct Story document reads when `expiresAt <= request.time`. However, the Story `allow list` rule cannot currently enforce that same expiry predicate for collection queries. The client Story queries include `expiresAt > Timestamp.now()`, and the local timer removes expired Stories from the UI, but neither is a substitute for database-side enforcement against a modified or direct collection query.
 
-### Recommended correction
+The earlier attempt to add `expiresAt > request.time` to the list rule caused ordinary Story list queries to fail in the Firestore emulator. Do not reintroduce that exact rule condition without a different query/data-model strategy and passing emulator tests.
 
-- Schedule the next local expiry refresh for the earliest currently loaded Story expiry, rather than relying on unrelated Firestore changes.
-- On the expiry boundary, remove expired Stories and close or advance the viewer if its selected Story has expired.
-- Recalculate the next expiry whenever the loaded Story set changes; clean up scheduled work on unmount.
-- Keep Firestore rules as the authoritative access control. A client-side timer is only UI freshness, not security enforcement.
-- Add tests using a controllable clock for card removal at expiry, viewer closure/advance, multiple Stories with different expiry times, newly received snapshots, and timer cleanup.
+## Recommended next step
 
-### Scope and safety
+Treat UI expiry and database authorization as two separate requirements:
 
-This is a source-level finding, not a timed browser reproduction. This review is documentation-only. No application code, Firestore rules, production data, credentials, billing, IAM, or deployment were changed. The proposed correction and tests have not been implemented or executed.
+1. Keep the local expiry timer and add/retain deterministic tests for earliest-expiry scheduling, selected-Story closure, index adjustment, snapshot refresh, and cleanup.
+2. Design a trusted Story-read boundary or a compatible data model that prevents clients from retrieving expired Story records directly.
+3. Test both ordinary supported Story queries and adversarial direct-list attempts before tightening production rules.
+
+## Scope and safeguards
+
+This is a source-level audit, not a full timed browser reproduction. No application code, Firestore rules, production data, credentials, billing, IAM, or deployment were changed by this audit update. The UI expiry behavior is present in source; the database list-read expiry gap remains open.
