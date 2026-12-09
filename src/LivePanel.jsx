@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { collection, deleteDoc, doc, writeBatch, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, limit, runTransaction } from 'firebase/firestore';
-import { Room, RoomEvent } from 'livekit-client';
+import { Room, RoomEvent, ConnectionQuality } from 'livekit-client';
 import { db } from './firebase';
 import { isTouchDoubleTap } from './liveGestures';
 import { formatLiveDuration } from './liveDuration';
+import { getLiveConnectionQualityLabel } from './liveConnectionQuality';
 import { uploadToCloudinary } from './cloudinary';
 
 const tokenEndpoint = import.meta.env.VITE_LIVEKIT_TOKEN_URL || '';
@@ -76,6 +77,8 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   const [mediaTracks, setMediaTracks] = useState([]);
   const [now, setNow] = useState(Date.now());
   const [liveClockNow, setLiveClockNow] = useState(Date.now());
+  const [connectionQuality, setConnectionQuality] = useState(ConnectionQuality.Unknown);
+  const [isReconnecting, setIsReconnecting] = useState(false);
   const liveReady = Boolean(tokenEndpoint && livekitUrl);
 
   useEffect(() => {
@@ -531,6 +534,11 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
     }
     const payload = await response.json();
     const nextRoom = new Room({ adaptiveStream: true, dynacast: true });
+    nextRoom.on(RoomEvent.ConnectionQualityChanged, (quality, participant) => {
+      if (participant.sid === nextRoom.localParticipant.sid) setConnectionQuality(quality);
+    });
+    nextRoom.on(RoomEvent.Reconnecting, () => setIsReconnecting(true));
+    nextRoom.on(RoomEvent.Reconnected, () => setIsReconnecting(false));
     nextRoom.on(RoomEvent.TrackSubscribed, (track) => setMediaTracks((all) => [...all, track]));
     nextRoom.on(RoomEvent.TrackUnsubscribed, (track) => setMediaTracks((all) => all.filter((item) => item !== track)));
     nextRoom.on(RoomEvent.ParticipantConnected, () => {
@@ -545,6 +553,8 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
     });
     nextRoom.on(RoomEvent.ParticipantDisconnected, () => updateParticipants(nextRoom));
     nextRoom.on(RoomEvent.Disconnected, () => {
+      setIsReconnecting(false);
+      setConnectionQuality(ConnectionQuality.Unknown);
       setMediaTracks([]);
       setParticipantCount(1);
       setActiveStream(null);
@@ -569,6 +579,8 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       throw connectionError;
     }
     setRoom(nextRoom);
+    setConnectionQuality(nextRoom.localParticipant.connectionQuality || ConnectionQuality.Unknown);
+    setIsReconnecting(false);
     updateParticipants(nextRoom);
   }
 
@@ -1125,7 +1137,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       {activeStream ? (
         <div ref={stageCardRef} className="fb-live-stage-card" style={card}>
           <div className="fb-live-stage-heading" style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-            <div><strong style={{ color: '#ff6682' }}>● LIVE</strong><h3 style={{ margin: '5px 0' }}>{activeStream.title}</h3><p style={{ margin: 0 }}>Hosted by {activeStream.hostName} · 👥 {participantCount} watching · ⏱ Live for {formatLiveDuration(activeStream.createdAt, liveClockNow)}</p></div>
+            <div><strong style={{ color: '#ff6682' }}>● LIVE</strong><span className={`fb-live-connection-quality${isReconnecting ? ' is-reconnecting' : ''}`} role="status" aria-live="polite" style={{ display: 'inline-flex', alignItems: 'center', marginLeft: 8, padding: '3px 7px', borderRadius: 999, fontSize: 11, fontWeight: 600, background: isReconnecting || connectionQuality === ConnectionQuality.Lost || connectionQuality === ConnectionQuality.Poor ? '#fff1f0' : '#eef5ff', color: isReconnecting || connectionQuality === ConnectionQuality.Lost || connectionQuality === ConnectionQuality.Poor ? '#b42318' : '#315b86' }}>{isReconnecting ? '↻ Reconnecting…' : getLiveConnectionQualityLabel(connectionQuality)}</span><h3 style={{ margin: '5px 0' }}>{activeStream.title}</h3><p style={{ margin: 0 }}>Hosted by {activeStream.hostName} · 👥 {participantCount} watching · ⏱ Live for {formatLiveDuration(activeStream.createdAt, liveClockNow)}</p></div>
             <div className="fb-live-stage-actions">
               <button type="button" aria-label="Toggle full screen" title={isFullscreen ? 'Exit full screen' : 'Enter full screen'} onClick={toggleLiveFullscreen}>{isFullscreen ? '⤢ Exit' : '⛶ Full screen'}</button>
               {activeStream.hostUid !== user.uid && <>
