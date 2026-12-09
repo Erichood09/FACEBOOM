@@ -3785,7 +3785,7 @@ test('Live Q&A requires host enablement, limits viewer questions and lets only t
   const malloryDb = testEnv.authenticatedContext('mallory').firestore();
   const streamRef = doc(aliceDb, 'liveStreams/qna-live-room');
   const questionRef = doc(bobDb, 'liveStreams/qna-live-room/questions/bob-question');
-  const bobLimiter = doc(bobDb, 'liveStreams/qna-live-room/liveRateLimits/bob');
+  const bobLimiter = doc(bobDb, 'liveStreams/qna-live-room/questionRateLimits/bob');
 
   const questionBatch = writeBatch(bobDb);
   questionBatch.set(questionRef, {
@@ -3793,7 +3793,7 @@ test('Live Q&A requires host enablement, limits viewer questions and lets only t
     status: 'open', pinned: false, createdAt: serverTimestamp(),
   });
   questionBatch.set(bobLimiter, {
-    uid: 'bob', eventType: 'question', eventId: 'bob-question', lastActionAt: serverTimestamp(),
+    uid: 'bob', questionId: 'bob-question', lastQuestionAt: serverTimestamp(),
   });
   await assertSucceeds(questionBatch.commit());
 
@@ -3816,7 +3816,7 @@ test('Live Q&A requires host enablement, limits viewer questions and lets only t
     status: 'open', pinned: false, createdAt: serverTimestamp(),
   });
   tooSoonBatch.set(bobLimiter, {
-    uid: 'bob', eventType: 'question', eventId: 'bob-question-2', lastActionAt: serverTimestamp(),
+    uid: 'bob', questionId: 'bob-question-2', lastQuestionAt: serverTimestamp(),
   });
   await assertFails(tooSoonBatch.commit());
 
@@ -3835,8 +3835,8 @@ test('Live Q&A requires host enablement, limits viewer questions and lets only t
     senderUid: 'mallory', senderName: 'Mallory', text: 'Q&A is paused',
     status: 'open', pinned: false, createdAt: serverTimestamp(),
   });
-  pausedQuestionBatch.set(doc(malloryDb, 'liveStreams/qna-live-room/liveRateLimits/mallory'), {
-    uid: 'mallory', eventType: 'question', eventId: 'after-pause', lastActionAt: serverTimestamp(),
+  pausedQuestionBatch.set(doc(malloryDb, 'liveStreams/qna-live-room/questionRateLimits/mallory'), {
+    uid: 'mallory', questionId: 'after-pause', lastQuestionAt: serverTimestamp(),
   });
   await assertFails(pausedQuestionBatch.commit());
 });
