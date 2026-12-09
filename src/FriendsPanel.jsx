@@ -121,7 +121,7 @@ export default function FriendsPanel({ user, profile, onBack }) {
       setLiveFriends(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
       setFriendsCursor(snapshot.docs.at(-1) || null);
       setFriendsLoaded(true);
-      if (snapshot.docs.length < 50) setFriendsHasMore(false);
+      setFriendsHasMore(snapshot.docs.length === 50);
     }, (err) => {
       setFriendsLoaded(true);
       setError(err.message || 'Unable to load your friends.');
