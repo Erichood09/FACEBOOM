@@ -1588,6 +1588,58 @@ service cloud.firestore {
         allow delete: if false;
       }
 
+      // LIVE POLLS. Hosts publish questions; viewers can create one immutable vote per poll.
+      match /polls/{pollId} {
+        allow read: if activeMember()
+          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live';
+        allow create: if activeMember()
+          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live'
+          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid == request.auth.uid
+          && request.resource.data.hostUid == request.auth.uid
+          && request.resource.data.question is string
+          && request.resource.data.question.size() > 0
+          && request.resource.data.question.size() <= 120
+          && request.resource.data.options is list
+          && request.resource.data.options.size() >= 2
+          && request.resource.data.options.size() <= 4
+          && request.resource.data.options[0] is string
+          && request.resource.data.options[0].size() > 0
+          && request.resource.data.options[0].size() <= 40
+          && request.resource.data.options[1] is string
+          && request.resource.data.options[1].size() > 0
+          && request.resource.data.options[1].size() <= 40
+          && (request.resource.data.options.size() < 3 || (request.resource.data.options[2] is string && request.resource.data.options[2].size() > 0 && request.resource.data.options[2].size() <= 40))
+          && (request.resource.data.options.size() < 4 || (request.resource.data.options[3] is string && request.resource.data.options[3].size() > 0 && request.resource.data.options[3].size() <= 40))
+          && request.resource.data.status == 'open'
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.keys().hasOnly(['hostUid', 'question', 'options', 'status', 'createdAt']);
+        allow update: if activeMember()
+          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live'
+          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid == request.auth.uid
+          && resource.data.hostUid == request.auth.uid
+          && resource.data.status == 'open'
+          && request.resource.data.status == 'closed'
+          && request.resource.data.closedAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'closedAt']);
+        allow delete: if false;
+
+        match /votes/{voterUid} {
+          allow read: if activeMember()
+            && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live';
+          allow create: if activeMember()
+            && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live'
+            && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid != request.auth.uid
+            && get(/databases/$(database)/documents/liveStreams/$(streamId)/polls/$(pollId)).data.status == 'open'
+            && request.auth.uid == voterUid
+            && request.resource.data.uid == request.auth.uid
+            && request.resource.data.option is string
+            && request.resource.data.option in get(/databases/$(database)/documents/liveStreams/$(streamId)/polls/$(pollId)).data.options
+            && request.resource.data.createdAt == request.time
+            && request.resource.data.keys().hasOnly(['uid', 'option', 'createdAt']);
+          allow update, delete: if false;
+        }
+      }
+
       // Each live interaction must be paired atomically with a per-member limiter.
       match /liveRateLimits/{userId} {
         allow get: if activeMember() && request.auth.uid == userId;
