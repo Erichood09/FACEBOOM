@@ -3123,3 +3123,24 @@ body { background: var(--fb-page); color: var(--fb-text); }
 
 .fb-live-obs-sound-toggle { display:flex!important; grid-template-columns:auto 1fr; align-items:center; gap:9px!important; color:#dce2ef; font-size:11px; }
 .fb-live-obs-sound-toggle input { width:16px!important; height:16px; margin:0; accent-color:#8b72ff; }
+
+/* Viewer Q&A for FACEBOOM Live */
+.fb-live-tiktok .fb-live-qa-panel { display:grid; gap:12px; margin:14px 0; padding:14px; border:1px solid #343846; border-radius:13px; background:#171b25; color:#f5f6fa; }
+.fb-live-tiktok .fb-live-qa-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.fb-live-tiktok .fb-live-qa-heading h3 { margin:0; font-size:15px; }
+.fb-live-tiktok .fb-live-qa-heading p { margin:4px 0 0; color:#aeb4c2; font-size:11px; }
+.fb-live-tiktok .fb-live-qa-heading > span { padding:4px 8px; border-radius:99px; background:#263b32; color:#9ce6bd; font-size:10px; white-space:nowrap; }
+.fb-live-tiktok .fb-live-qa-form { display:flex; gap:8px; }
+.fb-live-tiktok .fb-live-qa-form input { flex:1; min-width:0; padding:10px 12px; border:1px solid #3a3e4b; border-radius:8px; background:#10131b; color:#fff; }
+.fb-live-tiktok .fb-live-qa-form button,.fb-live-tiktok .fb-live-qa-actions button { min-height:34px; padding:7px 11px; border:1px solid #414655; border-radius:8px; background:#292e3b; color:#fff; font-size:11px; font-weight:750; }
+.fb-live-tiktok .fb-live-qa-form button { background:#2878e5; border-color:#2878e5; }
+.fb-live-tiktok .fb-live-qa-list { display:grid; gap:8px; max-height:280px; overflow:auto; }
+.fb-live-tiktok .fb-live-qa-item { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; padding:10px; border:1px solid #303645; border-radius:9px; background:#111620; }
+.fb-live-tiktok .fb-live-qa-item.is-pinned { border-color:#7967d8; background:#201d36; }
+.fb-live-tiktok .fb-live-qa-copy { min-width:0; }
+.fb-live-tiktok .fb-live-qa-copy span { color:#aeb4c2; font-size:9px; font-weight:850; letter-spacing:.06em; }
+.fb-live-tiktok .fb-live-qa-copy p { margin:5px 0 0; color:#f5f6fa; font-size:13px; overflow-wrap:anywhere; }
+.fb-live-tiktok .fb-live-qa-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:5px; }
+.fb-live-tiktok .fb-live-qa-actions button { min-height:29px; padding:5px 8px; }
+.fb-live-tiktok .fb-live-qa-empty { margin:0; color:#aeb4c2; font-size:12px; }
+@media(max-width:600px) { .fb-live-tiktok .fb-live-qa-form { display:flex; } .fb-live-tiktok .fb-live-qa-item { flex-direction:column; } .fb-live-tiktok .fb-live-qa-actions { justify-content:flex-start; } }
