@@ -85,11 +85,13 @@ export default function FriendsPanel({ user, profile, onBack }) {
 
     const incomingQuery = query(
       collection(db, 'friendRequests'),
-      where('toUid', '==', user.uid)
+      where('toUid', '==', user.uid),
+      where('status', '==', 'pending')
     );
     const outgoingQuery = query(
       collection(db, 'friendRequests'),
-      where('fromUid', '==', user.uid)
+      where('fromUid', '==', user.uid),
+      where('status', '==', 'pending')
     );
     const friendsRef = collection(db, 'users', user.uid, 'friends');
 

@@ -161,6 +161,36 @@ test('blocked members cannot read existing friend requests in either direction',
   await assertFails(getDoc(doc(bobDb, 'friendRequests/mallory_bob')));
 });
 
+test('members can query only pending incoming and outgoing friend requests', async () => {
+  await seed('friendRequests/bob_alice', {
+    fromUid: 'bob', toUid: 'alice', status: 'pending', createdAt: new Date(),
+  });
+  await seed('friendRequests/carol_alice', {
+    fromUid: 'carol', toUid: 'alice', status: 'accepted', createdAt: new Date(),
+  });
+  await seed('friendRequests/alice_dave', {
+    fromUid: 'alice', toUid: 'dave', status: 'pending', createdAt: new Date(),
+  });
+  await seed('friendRequests/alice_eve', {
+    fromUid: 'alice', toUid: 'eve', status: 'rejected', createdAt: new Date(),
+  });
+
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const incoming = await assertSucceeds(getDocs(query(
+    collection(aliceDb, 'friendRequests'),
+    where('toUid', '==', 'alice'),
+    where('status', '==', 'pending')
+  )));
+  const outgoing = await assertSucceeds(getDocs(query(
+    collection(aliceDb, 'friendRequests'),
+    where('fromUid', '==', 'alice'),
+    where('status', '==', 'pending')
+  )));
+
+  assert.deepEqual(incoming.docs.map((item) => item.id), ['bob_alice']);
+  assert.deepEqual(outgoing.docs.map((item) => item.id), ['alice_dave']);
+});
+
 test('friend request acceptance requires a server-generated response timestamp', async () => {
   await seed('friendRequests/alice_bob', {
     fromUid: 'alice', toUid: 'bob', status: 'pending',
