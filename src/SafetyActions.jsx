@@ -1,13 +1,11 @@
 import { useState } from 'react';
 import {
   collection,
-  deleteDoc,
   doc,
-  getDoc,
   getDocs,
   query,
+  runTransaction,
   serverTimestamp,
-  setDoc,
   where,
   writeBatch
 } from 'firebase/firestore';
@@ -61,84 +59,75 @@ export default function SafetyActions({ user, targetUid, targetName, contentType
     setBusy(true);
     setStatus('');
     const blockRef = doc(db, 'users', user.uid, 'blocked', targetUid);
+    const blockedByRef = doc(db, 'users', targetUid, 'blockedBy', user.uid);
     let blockSaved = false;
     try {
-      const existing = await getDoc(blockRef);
-      const blockedByRef = doc(db, 'users', targetUid, 'blockedBy', user.uid);
-      if (existing.exists()) {
-        const unblockBatch = writeBatch(db);
-        unblockBatch.delete(blockRef);
-        unblockBatch.delete(blockedByRef);
-        await unblockBatch.commit();
-        setStatus('This member has been unblocked. The old conversation will stay out of the inbox until a new message is sent.');
-      } else {
-        // Persist both directions atomically so both members' interfaces can
-        // hide each other from discovery, feed and messaging views.
-        const blockBatch = writeBatch(db);
-        blockBatch.set(blockRef, {
+      // Friend-request reads become forbidden as soon as the block exists.
+      // Read both deterministic request documents inside the same transaction
+      // that creates the block, then remove any existing requests atomically.
+      const didBlock = await runTransaction(db, async (transaction) => {
+        const existing = await transaction.get(blockRef);
+        if (existing.exists()) {
+          transaction.delete(blockRef);
+          transaction.delete(blockedByRef);
+          return false;
+        }
+
+        const outgoingRequestRef = doc(db, 'friendRequests', `${user.uid}_${targetUid}`);
+        const incomingRequestRef = doc(db, 'friendRequests', `${targetUid}_${user.uid}`);
+        const [outgoingRequest, incomingRequest] = await Promise.all([
+          transaction.get(outgoingRequestRef),
+          transaction.get(incomingRequestRef)
+        ]);
+
+        transaction.set(blockRef, {
           uid: targetUid,
           fullName: targetName || 'FACEBOOM Member',
           createdAt: serverTimestamp()
         });
-        blockBatch.set(blockedByRef, {
+        transaction.set(blockedByRef, {
           uid: user.uid,
           createdAt: serverTimestamp()
         });
-        // Blocking ends the friendship, just as it prevents future contact.
-        // Removing both records means unblocking will not silently restore it.
-        blockBatch.delete(doc(db, 'users', user.uid, 'friends', targetUid));
-        blockBatch.delete(doc(db, 'users', targetUid, 'friends', user.uid));
-        await blockBatch.commit();
-        blockSaved = true;
+        // Blocking ends the friendship and removes either direction of request.
+        transaction.delete(doc(db, 'users', user.uid, 'friends', targetUid));
+        transaction.delete(doc(db, 'users', targetUid, 'friends', user.uid));
+        if (outgoingRequest.exists()) transaction.delete(outgoingRequestRef);
+        if (incomingRequest.exists()) transaction.delete(incomingRequestRef);
+        return true;
+      });
 
-        // Remove any pending or accepted request in either direction. Query
-        // after the block is committed so no new request can be created while
-        // these records are being cleaned up.
-        const [outgoingRequests, incomingRequests] = await Promise.all([
-          getDocs(query(
-            collection(db, 'friendRequests'),
-            where('fromUid', '==', user.uid),
-            where('toUid', '==', targetUid)
-          )),
-          getDocs(query(
-            collection(db, 'friendRequests'),
-            where('fromUid', '==', targetUid),
-            where('toUid', '==', user.uid)
-          ))
-        ]);
-        const requestDocs = [...outgoingRequests.docs, ...incomingRequests.docs];
-        for (let offset = 0; offset < requestDocs.length; offset += 400) {
-          const batch = writeBatch(db);
-          requestDocs.slice(offset, offset + 400).forEach((item) => batch.delete(item.ref));
-          await batch.commit();
-        }
-
-        const inboxQuery = query(
-          collection(db, 'users', user.uid, 'inbox'),
-          where('otherUid', '==', targetUid)
-        );
-        const inboxSnap = await getDocs(inboxQuery);
-        const conversations = inboxSnap.docs;
-
-        // Firestore batches allow at most 500 writes. Delete two inbox
-        // summaries per conversation in smaller sequential batches.
-        for (let offset = 0; offset < conversations.length; offset += 200) {
-          const batch = writeBatch(db);
-          const chunk = conversations.slice(offset, offset + 200);
-          chunk.forEach((item) => {
-            const conversationId = item.id;
-            batch.delete(doc(db, 'users', user.uid, 'inbox', conversationId));
-            batch.delete(doc(db, 'users', targetUid, 'inbox', conversationId));
-          });
-          await batch.commit();
-        }
-
-        setStatus('This member has been blocked, removed from your friends, and cleared from both inboxes.');
+      if (!didBlock) {
+        setStatus('This member has been unblocked. The old conversation will stay out of the inbox until a new message is sent.');
+        return;
       }
+      blockSaved = true;
+
+      const inboxQuery = query(
+        collection(db, 'users', user.uid, 'inbox'),
+        where('otherUid', '==', targetUid)
+      );
+      const inboxSnap = await getDocs(inboxQuery);
+      const conversations = inboxSnap.docs;
+
+      // Firestore batches allow at most 500 writes. Delete two inbox
+      // summaries per conversation in smaller sequential batches.
+      for (let offset = 0; offset < conversations.length; offset += 200) {
+        const batch = writeBatch(db);
+        const chunk = conversations.slice(offset, offset + 200);
+        chunk.forEach((item) => {
+          const conversationId = item.id;
+          batch.delete(doc(db, 'users', user.uid, 'inbox', conversationId));
+          batch.delete(doc(db, 'users', targetUid, 'inbox', conversationId));
+        });
+        await batch.commit();
+      }
+
+      setStatus('This member has been blocked, removed from your friends and pending requests, and cleared from both inboxes.');
     } catch (error) {
       console.error('Block action failed:', error);
       setStatus(blockSaved
-        ? 'The member is blocked, but some cleanup could not be completed. Messaging and conversation access remain blocked.'
+        ? 'The member is blocked, but some inbox cleanup could not be completed. Messaging and conversation access remain blocked.'
         : 'Unable to update your block list. Please try again.');
     } finally {
       setBusy(false);
