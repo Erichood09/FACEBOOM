@@ -2174,9 +2174,17 @@ test('active members can join live streams, comment while live, and only the hos
     hostUid: 'alice',
     hostName: 'Alice',
     title: 'Community update',
+    category: 'Talk',
+    coverImageURL: 'https://res.cloudinary.com/r6henkj9/image/upload/faceboom/live-cover.jpg',
     status: 'live',
     createdAt: serverTimestamp(),
     lastHeartbeat: serverTimestamp(),
+  }));
+
+  await assertFails(setDoc(doc(aliceDb, 'liveStreams/invalid-cover-live'), {
+    hostUid: 'alice', hostName: 'Alice', title: 'Invalid cover', category: 'Talk',
+    coverImageURL: 'https://example.com/not-cloudinary.jpg', status: 'live',
+    createdAt: serverTimestamp(), lastHeartbeat: serverTimestamp(),
   }));
 
   await assertSucceeds(getDoc(doc(bobDb, 'liveStreams/live-alice')));
