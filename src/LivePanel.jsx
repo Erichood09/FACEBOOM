@@ -3,6 +3,7 @@ import { collection, deleteDoc, doc, writeBatch, onSnapshot, orderBy, query, ser
 import { Room, RoomEvent } from 'livekit-client';
 import { db } from './firebase';
 import { isTouchDoubleTap } from './liveGestures';
+import { formatLiveDuration } from './liveDuration';
 import { uploadToCloudinary } from './cloudinary';
 
 const tokenEndpoint = import.meta.env.VITE_LIVEKIT_TOKEN_URL || '';
@@ -74,6 +75,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   const viewerMutedRef = useRef(true);
   const [mediaTracks, setMediaTracks] = useState([]);
   const [now, setNow] = useState(Date.now());
+  const [liveClockNow, setLiveClockNow] = useState(Date.now());
   const liveReady = Boolean(tokenEndpoint && livekitUrl);
 
   useEffect(() => {
@@ -217,6 +219,13 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
     const clock = setInterval(() => setNow(Date.now()), 15000);
     return () => clearInterval(clock);
   }, []);
+
+  useEffect(() => {
+    if (!activeStream) return undefined;
+    setLiveClockNow(Date.now());
+    const clock = setInterval(() => setLiveClockNow(Date.now()), 1000);
+    return () => clearInterval(clock);
+  }, [activeStream?.id]);
 
   useEffect(() => {
     if (!activeStream) return undefined;
@@ -1116,7 +1125,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       {activeStream ? (
         <div ref={stageCardRef} className="fb-live-stage-card" style={card}>
           <div className="fb-live-stage-heading" style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-            <div><strong style={{ color: '#ff6682' }}>● LIVE</strong><h3 style={{ margin: '5px 0' }}>{activeStream.title}</h3><p style={{ margin: 0 }}>Hosted by {activeStream.hostName} · 👥 {participantCount} watching</p></div>
+            <div><strong style={{ color: '#ff6682' }}>● LIVE</strong><h3 style={{ margin: '5px 0' }}>{activeStream.title}</h3><p style={{ margin: 0 }}>Hosted by {activeStream.hostName} · 👥 {participantCount} watching · ⏱ Live for {formatLiveDuration(activeStream.createdAt, liveClockNow)}</p></div>
             <div className="fb-live-stage-actions">
               <button type="button" aria-label="Toggle full screen" title={isFullscreen ? 'Exit full screen' : 'Enter full screen'} onClick={toggleLiveFullscreen}>{isFullscreen ? '⤢ Exit' : '⛶ Full screen'}</button>
               {activeStream.hostUid !== user.uid && <>
