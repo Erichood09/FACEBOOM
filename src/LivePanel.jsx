@@ -422,7 +422,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   }
 
   async function toggleMicrophone() {
-    if (!room || activeStream?.hostUid !== user.uid) return;
+    if (!room) return;
     try {
       const nextEnabled = !microphoneEnabled;
       await room.localParticipant.setMicrophoneEnabled(nextEnabled);
