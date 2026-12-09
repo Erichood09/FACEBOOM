@@ -610,7 +610,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
               <button type="button" aria-label="Back to Live" title="Back to Live" onClick={onBack}>✕</button>
             </div>
           </div>
-          <div className="fb-live-video-stage" style={{ position: 'relative' }}>
+          <div className="fb-live-video-stage" style={{ position: 'relative', touchAction: 'manipulation' }} onDoubleClick={sendHeart} title="Double-click or double-tap to send a heart">
             <div ref={videoHostRef} className="fb-live-video-host" style={{ minHeight: 220, background: '#111', borderRadius: 10, overflow: 'hidden', display: 'grid', gap: 4, gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', alignItems: 'center' }} />
             <div className="fb-live-floating-hearts" aria-live="polite" style={{ position: 'absolute', right: 18, bottom: 14, display: 'flex', flexDirection: 'column-reverse', gap: 4, pointerEvents: 'none' }}>
               {heartEvents.slice(0, 5).map((heart) => (
