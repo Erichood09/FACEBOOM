@@ -9,12 +9,19 @@ The current client uses Firestore collection queries that can return records bel
 
 Confirmed current paths:
 
-- `src/FriendsPanel.jsx`: loads `publicProfiles`. It applies a document-ID `not-in` filter only when the combined block list has at most 30 entries. When the list is empty or exceeds 30 entries, it queries the directory without that exclusion and filters results in the browser.
-- `src/App.jsx`: loads public posts with an audience-only query, then removes blocked authors in the client. Its own-post and confirmed-friend queries are separately scoped.
-- `src/App.jsx`: loads each visible post's comments ordered by creation time, then removes blocked comment authors in the client.
-- `firestore.rules`: `publicProfiles` allows list for any active member; `posts` permits public-audience documents in list queries without a block predicate; post-comment reads inherit parent-post visibility but do not test the comment author's block relationship.
+- `src/FriendsPanel.jsx`: loads `publicProfiles`. After PR #300, it uses Firestore's maximum 10 document IDs in a `not-in` query, then filters the complete combined `blocked` and `blockedBy` lists in the browser. This avoids the old large-block-list failure, but the additional blocked profile documents have already been downloaded before the client filter runs.
+- `src/MessagesPanel.jsx`: also loads `publicProfiles` with at most 10 IDs excluded server-side, then filters the complete combined own/incoming block list in the browser. The block-list failure guard remains fail-closed for the UI.
+- `src/App.jsx`: public-post feed reads and post-comment reads still require review as a separate data path. The UI filters blocked post authors and comment authors after loading. The block-list state used by the feed must not be treated as a server-side authorization boundary.
+- `firestore.rules`: `publicProfiles` still allows list for any active member. Public post list authorization permits public-audience records without applying a block predicate; direct post gets do apply `canViewPost`. Story list authorization checks audience/friendship and block relationships, but its list rule cannot currently enforce expiry at the database boundary. Post-comment list authorization is inherited from parent-post visibility and does not test the comment author's block relationship.
+- `src/LivePanel.jsx`: the client lists all documents with `status == 'live'` and filters stale heartbeats in the UI. The live-stream document currently contains host identity and broadcast metadata; broad list access is therefore a separate metadata-privacy concern.
 
 Firestore Security Rules are not query filters. A rule condition that depends on each result document's author and a dynamic block lookup cannot be used to silently remove only matching results from a broad query. Tightening such a rule without changing the client query can cause the whole query to fail, including legitimate records.
+
+## Status after the large-block-list fix
+
+PR #300 fixes a usability limit in Friends and Messenger discovery. Firestore's `not-in` operator accepts at most 10 values, so the clients exclude up to 10 IDs in the query and apply the full block/blocked-by filter before rendering. This does **not** prevent the remaining matching profile documents from being transferred to the browser. It must not be described as closing the direct collection-list privacy gap.
+
+The same distinction applies to public posts and comments: hiding a record after a client query is not equivalent to preventing its retrieval. A symmetric block policy also requires the server to account for both who the viewer has blocked and who has blocked the viewer. Do not assume that a client-side list containing both directions is complete or authoritative for security.
 
 ## Security objective
 
