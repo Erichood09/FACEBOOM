@@ -79,6 +79,13 @@
   const overlayKey = params.get('key') || '';
   const validStreamId = /^[A-Za-z0-9_-]{10,80}$/.test(streamId);
   const validOverlayKey = /^[0-9a-f-]{36}$/i.test(overlayKey);
+  if (params.get('demo') === 'heart') {
+    window.setTimeout(() => showAlert({
+      eventType: 'heart',
+      displayName: 'FACEBOOM Viewer',
+      message: 'sent a test heart'
+    }), 300);
+  }
   if (validStreamId && validOverlayKey) {
     const firebaseConfig = {
       apiKey: 'AIzaSyAJ2rDrjqQpjvYVIo4QnizDKfVsu-eRFDM',
