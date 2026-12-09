@@ -85,6 +85,50 @@ function SharedPostPreview({ postId }) {
   </div>;
 }
 
+// Crop an uploaded image to the display shape before it reaches Cloudinary.
+// x/y are focal positions from 0 (left/top) to 100 (right/bottom).
+async function cropProfileImage(file, aspectRatio, x = 50, y = 50) {
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const image = await new Promise((resolve, reject) => {
+      const element = new Image();
+      element.onload = () => resolve(element);
+      element.onerror = () => reject(new Error('The selected image could not be opened.'));
+      element.src = objectUrl;
+    });
+
+    const sourceWidth = image.naturalWidth;
+    const sourceHeight = image.naturalHeight;
+    const sourceRatio = sourceWidth / sourceHeight;
+    let cropWidth = sourceWidth;
+    let cropHeight = sourceHeight;
+
+    if (sourceRatio > aspectRatio) {
+      cropWidth = sourceHeight * aspectRatio;
+    } else {
+      cropHeight = sourceWidth / aspectRatio;
+    }
+
+    const maxX = Math.max(0, sourceWidth - cropWidth);
+    const maxY = Math.max(0, sourceHeight - cropHeight);
+    const cropX = maxX * (Math.min(100, Math.max(0, x)) / 100);
+    const cropY = maxY * (Math.min(100, Math.max(0, y)) / 100);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(cropWidth));
+    canvas.height = Math.max(1, Math.round(cropHeight));
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Your browser could not prepare this image. Please try another image.');
+
+    context.drawImage(image, cropX, cropY, cropWidth, cropHeight, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((resolve, reject) => {
+      canvas.toBlob((result) => result ? resolve(result) : reject(new Error('The image crop could not be created.')), file.type || 'image/jpeg', 0.92);
+    });
+    return new File([blob], file.name, { type: blob.type || file.type || 'image/jpeg', lastModified: Date.now() });
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -119,6 +163,10 @@ function App() {
   const [profilePhotoPreview, setProfilePhotoPreview] = useState('');
   const [coverPhotoFile, setCoverPhotoFile] = useState(null);
   const [coverPhotoPreview, setCoverPhotoPreview] = useState('');
+  const [profileCropX, setProfileCropX] = useState(50);
+  const [profileCropY, setProfileCropY] = useState(50);
+  const [coverCropX, setCoverCropX] = useState(50);
+  const [coverCropY, setCoverCropY] = useState(50);
   const [savingProfile, setSavingProfile] = useState(false);
 
   const [profileLoading, setProfileLoading] = useState(false);
@@ -1633,10 +1681,14 @@ function App() {
       if (profilePhotoPreview) URL.revokeObjectURL(profilePhotoPreview);
       setProfilePhotoFile(file);
       setProfilePhotoPreview(preview);
+      setProfileCropX(50);
+      setProfileCropY(50);
     } else {
       if (coverPhotoPreview) URL.revokeObjectURL(coverPhotoPreview);
       setCoverPhotoFile(file);
       setCoverPhotoPreview(preview);
+      setCoverCropX(50);
+      setCoverCropY(50);
     }
   }
 
@@ -1692,12 +1744,14 @@ function App() {
 
       if (profilePhotoFile) {
         profileSaveStage = 'uploading profile picture';
-        uploadedPhoto = await uploadToCloudinary(profilePhotoFile);
+        const croppedPhoto = await cropProfileImage(profilePhotoFile, 1, profileCropX, profileCropY);
+        uploadedPhoto = await uploadToCloudinary(croppedPhoto);
       }
 
       if (coverPhotoFile) {
         profileSaveStage = 'uploading cover photo';
-        uploadedCover = await uploadToCloudinary(coverPhotoFile);
+        const croppedCover = await cropProfileImage(coverPhotoFile, 2.63, coverCropX, coverCropY);
+        uploadedCover = await uploadToCloudinary(croppedCover);
       }
 
       const profileMedia = mergeProfileMedia({
@@ -2570,7 +2624,18 @@ function App() {
                       accept="image/*"
                       onChange={(e) => handleProfileImageChange(e, 'profile')}
                     />
-                    <small style={helperTextStyle}>Choose an image up to 5MB.</small>
+                    <small style={helperTextStyle}>Choose an image up to 5MB. Adjust the square preview to choose exactly what appears inside your circular profile picture.</small>
+                    {profilePhotoPreview && (
+                      <div className="fb-image-crop-editor">
+                        <div className="fb-profile-crop-preview">
+                          <img src={profilePhotoPreview} alt="Profile picture crop preview" style={{ objectPosition: `${profileCropX}% ${profileCropY}%` }} />
+                        </div>
+                        <div className="fb-image-crop-controls">
+                          <label>Move image left or right <input type="range" min="0" max="100" value={profileCropX} onChange={(e) => setProfileCropX(Number(e.target.value))} /></label>
+                          <label>Move image up or down <input type="range" min="0" max="100" value={profileCropY} onChange={(e) => setProfileCropY(Number(e.target.value))} /></label>
+                        </div>
+                      </div>
+                    )}
 
                     <label style={labelStyle}>Cover Photo</label>
                     <input
@@ -2579,7 +2644,18 @@ function App() {
                       accept="image/*"
                       onChange={(e) => handleProfileImageChange(e, 'cover')}
                     />
-                    <small style={helperTextStyle}>Choose an image up to 5MB.</small>
+                    <small style={helperTextStyle}>Choose an image up to 5MB. Adjust the wide preview to position the part of the image you want on your profile cover.</small>
+                    {coverPhotoPreview && (
+                      <div className="fb-image-crop-editor">
+                        <div className="fb-cover-crop-preview">
+                          <img src={coverPhotoPreview} alt="Cover photo crop preview" style={{ objectPosition: `${coverCropX}% ${coverCropY}%` }} />
+                        </div>
+                        <div className="fb-image-crop-controls">
+                          <label>Move image left or right <input type="range" min="0" max="100" value={coverCropX} onChange={(e) => setCoverCropX(Number(e.target.value))} /></label>
+                          <label>Move image up or down <input type="range" min="0" max="100" value={coverCropY} onChange={(e) => setCoverCropY(Number(e.target.value))} /></label>
+                        </div>
+                      </div>
+                    )}
 
                     {profileError && (
                       <p style={errorStyle}>{profileError}</p>
