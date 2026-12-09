@@ -46,3 +46,22 @@ This creates potentially large initial reads and continuous listener traffic on 
 - A feed with many popular posts does not create an unbounded full-subcollection listener for every post.
 - Total and per-reaction counts remain exact after create, reaction change, delete, concurrent updates, and retry.
 - The signed-in member's reaction remains accurate even when their like document is outside any bounded recent-activity window.
+
+
+## Additional finding: unread notification badge listener is unbounded
+
+`src/App.jsx` subscribes to the signed-in member's entire `users/{uid}/notifications` collection filtered by `readAt == null` and sets the badge from `snapshot.size`. The query has no limit. As unread notifications accumulate, the badge listener downloads and continuously listens to every unread notification document, even though the badge only needs the exact count.
+
+Adding an arbitrary client-side `limit()` is not a safe fix: it would silently undercount when unread notifications exceed that limit. The correct direction is a trusted, transactionally maintained unread-count aggregate (or a trusted count endpoint) with idempotent handling for notification creation, read transitions, deletion, retries, and concurrent updates. The aggregate must remain scoped to the owning member and be protected from client tampering.
+
+### Regression and performance coverage
+
+- Badge count remains exact after notification creation, marking one or many notifications read, deletion, and duplicate/retried writes.
+- Concurrent notification creation and read updates do not lose or double-count increments/decrements.
+- A member cannot alter another member's unread aggregate or directly forge their own count.
+- The badge subscribes to bounded aggregate data rather than every unread notification document.
+- Existing notification list pagination and the latest-50 mark-as-read behavior remain unchanged.
+
+### Scope and safety
+
+This is a source-level scalability finding, not an implementation. No application code, notification documents, aggregate counters, Firestore rules, credentials, IAM, billing, or deployment were changed. No load test or production measurement was performed. A trusted backend/aggregate implementation requires separate authorization and a reviewed data migration/repair strategy.
