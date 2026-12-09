@@ -11,6 +11,7 @@ import {
   collection,
   deleteDoc,
   deleteField,
+  documentId,
   doc,
   getDoc,
   getDocs,
@@ -66,7 +67,7 @@ test('a member can read their friends in bounded cursor pages but other members 
   const firstPage = await assertSucceeds(getDocs(query(
     collection(aliceDb, 'users', 'alice', 'friends'),
     orderBy('friendSince', 'desc'),
-    orderBy('__name__', 'asc'),
+    orderBy(documentId(), 'asc'),
     limit(1)
   )));
   assert.deepEqual(firstPage.docs.map((item) => item.id), ['bob']);
