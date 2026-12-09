@@ -99,12 +99,17 @@ export default function LivePanel({ user, profile, onBack }) {
       setComments([]);
       return undefined;
     }
+    // Keep the real-time listener bounded for long or busy broadcasts.
+    // Fetch the newest comments, then reverse them for chronological display.
     const commentsQuery = query(
       collection(db, 'liveStreams', activeStream.id, 'comments'),
-      orderBy('createdAt', 'asc')
+      orderBy('createdAt', 'desc'),
+      limit(100)
     );
     return onSnapshot(commentsQuery, (snapshot) => {
-      setComments(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
+      setComments(snapshot.docs
+        .map((item) => ({ id: item.id, ...item.data() }))
+        .reverse());
     }, (err) => {
       console.error('Live comments:', err);
       setError('Unable to load live comments.');
