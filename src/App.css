@@ -2911,3 +2911,22 @@ body { background: var(--fb-page); color: var(--fb-text); }
   .fb-live-tiktok .fb-live-overlay-chat { width: min(78%, 280px); max-height: 132px; }
   .fb-live-tiktok .fb-live-overlay-form { width: min(82%, 320px); }
 }
+
+/* Keep creator tools and safety surfaces visually consistent with the dark live room. */
+.fb-live-tiktok .fb-live-guest-requests,
+.fb-live-tiktok .fb-live-pinned-comment,
+.fb-live-tiktok .fb-live-report-form { color: #f5f6fa !important; background: #1c202b !important; border: 1px solid #343846 !important; border-radius: 12px !important; }
+.fb-live-tiktok .fb-live-guest-requests strong,
+.fb-live-tiktok .fb-live-pinned-comment strong,
+.fb-live-tiktok .fb-live-report-form strong { color: #fff !important; }
+.fb-live-tiktok .fb-live-guest-requests p,
+.fb-live-tiktok .fb-live-pinned-comment p,
+.fb-live-tiktok .fb-live-report-form p,
+.fb-live-tiktok .fb-live-pinned-comment small { color: #aeb1bd !important; }
+.fb-live-tiktok .fb-live-guest-requests button,
+.fb-live-tiktok .fb-live-host-controls button,
+.fb-live-tiktok .fb-live-pinned-comment button { min-height: 38px; border: 1px solid #414655 !important; border-radius: 9px !important; background: #292e3b !important; color: #f7f7fb !important; }
+.fb-live-tiktok .fb-live-host-controls button:last-child { background: #b4233e !important; border-color: #d44760 !important; }
+.fb-live-tiktok .fb-live-report-form select,
+.fb-live-tiktok .fb-live-report-form input { background: #10131b !important; border: 1px solid #3a3e4b !important; color: #fff !important; }
+.fb-live-tiktok .fb-live-report-form button[type="submit"] { min-height: 40px; border-radius: 9px; background: #b4233e !important; color: #fff !important; }
