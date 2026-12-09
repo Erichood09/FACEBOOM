@@ -27,3 +27,22 @@ This is a scalability finding distinct from the block-privacy reaction-author di
 ## Scope and safety
 
 This is a source-level scalability audit, not a load test or fix. No reaction documents, counters, rules, application code, credentials, billing, IAM, or deployment were changed. No automated tests or production measurements were run.
+
+## Additional finding: post-like listeners are also unbounded
+
+The same scalability pattern exists in `src/App.jsx` for post likes. For every observed feed post, the app subscribes with `onSnapshot(collection(db, 'posts', postId, 'likes'))` and reads every like document to derive the total count, the signed-in member's reaction, and per-emoji counts. The listener has no `limit()`, and the number of simultaneous listeners grows with the number of observed feed posts.
+
+This creates potentially large initial reads and continuous listener traffic on a busy feed. Unlike comments, which use a bounded live window with cursor pagination, likes are downloaded as a complete subcollection even though the UI needs summary values rather than a full reactor list.
+
+### Recommended direction
+
+- Do not add an arbitrary query limit while continuing to display the result as an exact total; that would silently undercount likes and emoji totals.
+- Prefer trusted, idempotent aggregate counters for total likes and each supported reaction, with the current member's reaction fetched from their exact like document path.
+- If a trusted aggregate service is not available, document the accuracy/refresh trade-off before changing the UI; do not pretend a bounded sample is a complete count.
+- Apply the same block-privacy policy to aggregate semantics so counts do not reveal activity that the product intends to hide.
+
+### Additional regression coverage
+
+- A feed with many popular posts does not create an unbounded full-subcollection listener for every post.
+- Total and per-reaction counts remain exact after create, reaction change, delete, concurrent updates, and retry.
+- The signed-in member's reaction remains accurate even when their like document is outside any bounded recent-activity window.
