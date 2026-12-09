@@ -3530,7 +3530,10 @@ const profileImageStyle = {
 
 const coverPhotoStyle = {
   width: '100%',
-  height: 190,
+  height: 'auto',
+  aspectRatio: '2.63 / 1',
+  minHeight: 0,
+  maxHeight: 'none',
   borderRadius: 10,
   backgroundColor: '#dce6f1',
   backgroundSize: 'cover',
