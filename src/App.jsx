@@ -173,7 +173,7 @@ function App() {
   const [pendingConversationId, setPendingConversationId] = useState('');
   const [showSettings, setShowSettings] = useState(false);
   const [showModerator, setShowModerator] = useState(false);
-  const [showLive, setShowLive] = useState(false);
+  const [showLive, setShowLive] = useState(() => Boolean(new URLSearchParams(window.location.search).get('live')));
   const [showNotifications, setShowNotifications] = useState(false);
   const [pendingStoryId, setPendingStoryId] = useState('');
   const [showSavedPosts, setShowSavedPosts] = useState(false);
@@ -2445,7 +2445,7 @@ function App() {
         ) : showModerator && isModerator ? (
           <ModeratorPanel user={user} onBack={() => setShowModerator(false)} />
         ) : showLive ? (
-          <LivePanel user={user} profile={profile} onBack={() => setShowLive(false)} />
+          <LivePanel user={user} profile={profile} initialStreamId={new URLSearchParams(window.location.search).get('live') || ''} onBack={() => { setShowLive(false); const url = new URL(window.location.href); url.searchParams.delete('live'); window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`); }} />
         ) : showSettings ? (
           <SettingsPanel user={user} onBack={() => setShowSettings(false)} />
         ) : showMessages ? (
