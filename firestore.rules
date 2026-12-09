@@ -1522,6 +1522,158 @@ service cloud.firestore {
         && request.resource.data.title.size() <= 120
         && request.resource.data.hostName is string
         && request.resource.data.hostName.size() <= 120
+        && (!('category' in request.resource.data) || (request.resource.data.category is string && request.resource.data.category in ['Talk', 'Music', 'Gaming', 'Education', 'Lifestyle', 'Entertainment', 'Sports', 'Other']))
+        && (!('coverImageURL' in request.resource.data) || (request.resource.data.coverImageURL is string && request.resource.data.coverImageURL.size() <= 2048 && request.resource.data.coverImageURL.matches('^https://res\\.cloudinary\\.com/.*
+        && request.resource.data.lastHeartbeat == request.time
+        && request.resource.data.keys().hasOnly([
+          'hostUid', 'hostName', 'title', 'category', 'coverImageURL', 'status', 'createdAt', 'lastHeartbeat'
+        ]);
+      allow update: if activeMember()
+        && resource.data.hostUid == request.auth.uid
+        && resource.data.status == 'live'
+        && (
+          (request.resource.data.status == 'ended'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'endedAt'])
+            && request.resource.data.endedAt == request.time)
+          ||
+          (request.resource.data.status == 'live'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastHeartbeat'])
+            && request.resource.data.lastHeartbeat == request.time)
+          ||
+          (request.resource.data.status == 'live'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'pinnedCommentText', 'pinnedCommentSenderName', 'pinnedBy', 'pinnedAt'
+            ])
+            && request.resource.data.pinnedBy == request.auth.uid
+            && request.resource.data.pinnedAt == request.time
+            && (request.resource.data.pinnedCommentText == null
+              || (request.resource.data.pinnedCommentText is string
+                && request.resource.data.pinnedCommentText.size() > 0
+                && request.resource.data.pinnedCommentText.size() <= 500))
+            && (request.resource.data.pinnedCommentSenderName == null
+              || (request.resource.data.pinnedCommentSenderName is string
+                && request.resource.data.pinnedCommentSenderName.size() <= 120)))
+        );
+      allow delete: if false;
+
+      match /guestRequests/{guestUid} {
+        allow get: if activeMember()
+          && (request.auth.uid == guestUid || get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid == request.auth.uid);
+        allow list: if activeMember() && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid == request.auth.uid;
+        allow create: if activeMember()
+          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live'
+          && !blockedEither(
+            get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid,
+            request.auth.uid
+          )
+          && request.auth.uid == guestUid
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.status == 'pending'
+          && request.resource.data.displayName is string && request.resource.data.displayName.size() <= 120
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.keys().hasOnly(['uid', 'displayName', 'status', 'createdAt']);
+        allow update: if activeMember()
+          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live'
+          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid == request.auth.uid
+          && !blockedEither(request.auth.uid, guestUid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'respondedAt'])
+          && request.resource.data.respondedAt == request.time
+          && (
+            (resource.data.status == 'pending'
+              && request.resource.data.status in ['approved', 'rejected'])
+            || (resource.data.status == 'approved'
+              && request.resource.data.status == 'revoked')
+          );
+        allow delete: if false;
+      }
+
+      // Each live interaction must be paired atomically with a per-member limiter.
+      match /liveRateLimits/{userId} {
+        allow get: if activeMember() && request.auth.uid == userId;
+        allow list: if false;
+        allow create: if activeMember()
+          && request.auth.uid == userId
+          && request.resource.data.uid == userId
+          && request.resource.data.eventType in ['comment', 'heart', 'gift']
+          && request.resource.data.lastActionAt == request.time
+          && request.resource.data.keys().hasOnly(['uid', 'eventType', 'eventId', 'lastActionAt'])
+          && request.resource.data.eventId is string
+          && request.resource.data.eventId.size() > 0;
+        allow update: if activeMember()
+          && request.auth.uid == userId
+          && resource.data.uid == userId
+          && request.resource.data.uid == userId
+          && request.resource.data.eventType in ['comment', 'heart', 'gift']
+          && request.resource.data.lastActionAt == request.time
+          && request.time >= resource.data.lastActionAt + duration.value(700, 'ms')
+          && request.resource.data.keys().hasOnly(['uid', 'eventType', 'eventId', 'lastActionAt'])
+          && request.resource.data.eventId is string
+          && request.resource.data.eventId.size() > 0;
+        allow delete: if false;
+      }
+
+      match /comments/{commentId} {
+        allow read: if activeMember()
+          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live';
+        allow create: if activeMember()
+          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live'
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.senderName is string
+          && request.resource.data.senderName.size() <= 120
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 500
+          && request.resource.data.createdAt == request.time
+          && liveRateLimitMatches(streamId, 'comment', commentId)
+          && request.resource.data.keys().hasOnly(['senderId', 'senderName', 'text', 'createdAt']);
+        allow update, delete: if false;
+      }
+
+      // Append-only live reactions. A per-member Firestore limiter record
+      // enforces the minimum interval for every interaction type.
+      match /heartEvents/{heartId} {
+        allow read: if activeMember()
+          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live';
+        allow create: if activeMember()
+          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live'
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.senderName is string
+          && request.resource.data.senderName.size() > 0
+          && request.resource.data.senderName.size() <= 120
+          && request.resource.data.createdAt == request.time
+          && liveRateLimitMatches(streamId, 'heart', heartId)
+          && request.resource.data.keys().hasOnly(['senderId', 'senderName', 'createdAt']);
+        allow update, delete: if false;
+      }
+
+      // FREE LIVE GIFTS ONLY. Paid gifts and money balances must be handled
+      // by a trusted payment backend, never by client-side Firestore writes.
+      match /giftEvents/{giftId} {
+        allow read: if activeMember()
+          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live';
+        allow create: if activeMember()
+          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live'
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.senderName is string
+          && request.resource.data.senderName.size() > 0
+          && request.resource.data.senderName.size() <= 120
+          && request.resource.data.giftId in ['heart', 'rose', 'clap', 'star']
+          && request.resource.data.giftName in ['Heart', 'Rose', 'Clap', 'Star']
+          && request.resource.data.emoji in ['❤️', '🌹', '👏', '⭐']
+          && request.resource.data.kind == 'free'
+          && request.resource.data.createdAt == request.time
+          && liveRateLimitMatches(streamId, 'gift', giftId)
+          && request.resource.data.keys().hasOnly([
+            'senderId', 'senderName', 'giftId', 'giftName',
+            'emoji', 'kind', 'createdAt'
+          ]);
+        allow update, delete: if false;
+      }
+    }
+
+  }
+}
+)))
         && request.resource.data.createdAt == request.time
         && request.resource.data.lastHeartbeat == request.time
         && request.resource.data.keys().hasOnly([
