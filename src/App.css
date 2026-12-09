@@ -3120,3 +3120,6 @@ body { background: var(--fb-page); color: var(--fb-text); }
 .fb-live-obs-live-actions { display:grid; gap:7px; margin-top:12px; padding:12px; border:1px solid #3a4051; border-radius:10px; background:#141925; }
 .fb-live-obs-live-actions button { justify-self:start; padding:10px 14px; border:0; border-radius:8px; background:linear-gradient(100deg,#6e52e8,#168fd0); color:#fff; font-weight:850; cursor:pointer; }
 .fb-live-obs-live-actions small { color:#aeb4c2; font-size:11px; line-height:1.5; }
+
+.fb-live-obs-sound-toggle { display:flex!important; grid-template-columns:auto 1fr; align-items:center; gap:9px!important; color:#dce2ef; font-size:11px; }
+.fb-live-obs-sound-toggle input { width:16px!important; height:16px; margin:0; accent-color:#8b72ff; }
