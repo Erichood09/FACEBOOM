@@ -405,13 +405,28 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       orderBy('createdAt', 'desc'),
       limit(12)
     );
+    let initialSnapshot = true;
     return onSnapshot(heartsQuery, (snapshot) => {
       setHeartEvents(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
+      if (initialSnapshot) {
+        initialSnapshot = false;
+        return;
+      }
+      if (activeStream.hostUid === user.uid && activeStream.overlayAccessKey) {
+        snapshot.docChanges().forEach((change) => {
+          if (change.type !== 'added') return;
+          const heart = change.doc.data();
+          publishOverlayAlert(activeStream.id, activeStream.overlayAccessKey, `heart_${change.doc.id}`, 'heart', {
+            displayName: heart.senderName || 'A viewer',
+            message: 'sent a heart'
+          });
+        });
+      }
     }, (err) => {
       console.error('Live hearts:', err);
       setError('Unable to load live reactions.');
     });
-  }, [activeStream?.id]);
+  }, [activeStream?.id, activeStream?.hostUid, activeStream?.overlayAccessKey, user.uid]);
 
   useEffect(() => {
     videoHostRef.current?.querySelectorAll('audio, video').forEach((element) => {
