@@ -410,7 +410,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   }
 
   async function toggleCamera() {
-    if (!room || activeStream?.hostUid !== user.uid) return;
+    if (!room) return;
     try {
       const nextEnabled = !cameraEnabled;
       await room.localParticipant.setCameraEnabled(nextEnabled);
@@ -434,7 +434,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   }
 
   async function switchCameraFacing() {
-    if (!room || activeStream?.hostUid !== user.uid || !cameraEnabled || cameraSwitchBusy) return;
+    if (!room || !cameraEnabled || cameraSwitchBusy) return;
     const videoPublication = [...room.localParticipant.videoTrackPublications.values()].find((publication) => publication.track);
     const videoTrack = videoPublication?.track;
     if (!videoTrack || typeof videoTrack.restartTrack !== 'function') {
@@ -674,7 +674,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
             </div>
           </div>
           <div className="fb-live-video-stage" style={{ position: 'relative', touchAction: 'manipulation' }} onDoubleClick={sendHeart} onPointerUp={handleLiveStagePointerUp} title="Double-click or double-tap the video to send a heart">
-            <div ref={videoHostRef} className="fb-live-video-host" style={{ minHeight: 220, background: '#111', borderRadius: 10, overflow: 'hidden', display: 'grid', gap: 4, gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', alignItems: 'center' }} />
+            <div ref={videoHostRef} className="fb-live-video-host" style={{ minHeight: 220, background: activeStream.coverImageURL ? `linear-gradient(#0002, #0002), url("${activeStream.coverImageURL}") center / cover` : '#111', borderRadius: 10, overflow: 'hidden', display: 'grid', gap: 4, gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', alignItems: 'center' }} />
             <div className="fb-live-floating-hearts" aria-live="polite" style={{ position: 'absolute', right: 18, bottom: 14, display: 'flex', flexDirection: 'column-reverse', gap: 4, pointerEvents: 'none' }}>
               {heartEvents.slice(0, 5).map((heart) => (
                 <span key={heart.id} style={{ fontSize: 27, animation: 'faceboomHeartFloat 1800ms ease-out both' }} title={heart.senderName || 'Live reaction'}>❤️</span>
@@ -724,14 +724,14 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
               {room && <span style={{ color: '#187a3d', fontSize: 13 }}>You are connected as a guest.</span>}
             </div>
           )}
-          {activeStream.hostUid === user.uid ? (
-            <div className="fb-live-host-controls" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
-              <button type="button" style={muted} onClick={toggleMicrophone}>{microphoneEnabled ? '🎙️ Mute microphone' : '🔇 Turn microphone on'}</button>
-              <button type="button" style={muted} onClick={toggleCamera}>{cameraEnabled ? '📷 Turn camera off' : '📷 Turn camera on'}</button>
-              <button type="button" style={muted} onClick={switchCameraFacing} disabled={!cameraEnabled || cameraSwitchBusy}>{cameraSwitchBusy ? 'Switching camera…' : cameraFacing === 'user' ? '🔄 Switch to back camera' : '🔄 Switch to front camera'}</button>
-              <button type="button" style={{ ...button, background: '#c62828' }} disabled={busy} onClick={endBroadcast}>End Live</button>
-            </div>
-          ) : <button type="button" style={{ ...muted, marginTop: 12 }} onClick={leaveBroadcast}>Leave Live</button>}
+          {room && <div className="fb-live-host-controls" aria-label="Your live audio and video controls" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+            <button type="button" style={muted} onClick={toggleMicrophone}>{microphoneEnabled ? '🎙️ Mute microphone' : '🔇 Turn microphone on'}</button>
+            <button type="button" style={muted} onClick={toggleCamera}>{cameraEnabled ? '📷 Turn camera off' : '📷 Turn camera on'}</button>
+            <button type="button" style={muted} onClick={switchCameraFacing} disabled={!cameraEnabled || cameraSwitchBusy}>{cameraSwitchBusy ? 'Switching camera…' : cameraFacing === 'user' ? '🔄 Switch to back camera' : '🔄 Switch to front camera'}</button>
+          </div>}
+          {activeStream.hostUid === user.uid
+            ? <button type="button" style={{ ...button, background: '#c62828', marginTop: 12 }} disabled={busy} onClick={endBroadcast}>End Live</button>
+            : <button type="button" style={{ ...muted, marginTop: 12 }} onClick={leaveBroadcast}>Leave Live</button>}
           <div className="fb-live-gift-panel" style={{ marginTop: 18, padding: 14, borderRadius: 10, background: '#fff8ed', border: '1px solid #f5dfbd' }}>
             <h3 style={{ margin: '0 0 10px' }}>Send a free gift</h3>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
