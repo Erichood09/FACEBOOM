@@ -17,6 +17,7 @@ import WalletPanel from './WalletPanel';
 import { auth, db } from './firebase';
 import { uploadToCloudinary } from './cloudinary';
 import { mergeProfileMedia } from './profileMedia';
+import { getImageCropRect } from './imageCrop';
 
 import {
   createUserWithEmailAndPassword,
@@ -97,25 +98,14 @@ async function cropProfileImage(file, aspectRatio, x = 50, y = 50, zoom = 1) {
       element.src = objectUrl;
     });
 
-    const sourceWidth = image.naturalWidth;
-    const sourceHeight = image.naturalHeight;
-    const sourceRatio = sourceWidth / sourceHeight;
-    let cropWidth = sourceWidth;
-    let cropHeight = sourceHeight;
-
-    if (sourceRatio > aspectRatio) {
-      cropWidth = sourceHeight * aspectRatio;
-    } else {
-      cropHeight = sourceWidth / aspectRatio;
-    }
-    const safeZoom = Math.min(3, Math.max(1, Number(zoom) || 1));
-    cropWidth /= safeZoom;
-    cropHeight /= safeZoom;
-
-    const maxX = Math.max(0, sourceWidth - cropWidth);
-    const maxY = Math.max(0, sourceHeight - cropHeight);
-    const cropX = maxX * (Math.min(100, Math.max(0, x)) / 100);
-    const cropY = maxY * (Math.min(100, Math.max(0, y)) / 100);
+    const { x: cropX, y: cropY, width: cropWidth, height: cropHeight } = getImageCropRect(
+      image.naturalWidth,
+      image.naturalHeight,
+      aspectRatio,
+      x,
+      y,
+      zoom
+    );
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(cropWidth));
     canvas.height = Math.max(1, Math.round(cropHeight));
