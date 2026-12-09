@@ -1627,7 +1627,10 @@ service cloud.firestore {
             && request.resource.data.keys().hasOnly([
               'eventType', 'displayName', 'message', 'emoji', 'viewerCount', 'createdAt'
             ]);
-          allow update, delete: if false;
+          allow update: if false;
+          allow delete: if activeMember()
+            && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid == request.auth.uid
+            && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live';
         }
       }
 
