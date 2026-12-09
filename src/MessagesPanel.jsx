@@ -41,7 +41,9 @@ function inboxSummary(userUid, otherUid, conversationId, conversation) {
     lastMessage: conversation.lastMessage || '',
     lastSenderId: conversation.lastSenderId || '',
     ...(conversation.lastMessageId ? { lastMessageId: conversation.lastMessageId } : {}),
-    updatedAt: serverTimestamp()
+    // Keep the original activity timestamp so repairing a legacy inbox entry
+    // does not incorrectly move an old conversation to the top of the inbox.
+    updatedAt: conversation.updatedAt || serverTimestamp()
   };
 }
 
