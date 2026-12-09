@@ -38,6 +38,11 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   const [pollQuestion, setPollQuestion] = useState('');
   const [pollOptionDraft, setPollOptionDraft] = useState('Yes, No');
   const [pollBusy, setPollBusy] = useState(false);
+  const [liveQuestions, setLiveQuestions] = useState([]);
+  const [questionDraft, setQuestionDraft] = useState('');
+  const [questionBusy, setQuestionBusy] = useState(false);
+  const [qnaBusy, setQnaBusy] = useState(false);
+  const lastQuestionAt = useRef(0);
   const [giftEvents, setGiftEvents] = useState([]);
   const [giftBusy, setGiftBusy] = useState(false);
   const [reportReason, setReportReason] = useState('spam');
@@ -334,6 +339,24 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   }, [activeStream?.id]);
 
   useEffect(() => {
+    if (!activeStream) {
+      setLiveQuestions([]);
+      return undefined;
+    }
+    const questionsQuery = query(
+      collection(db, 'liveStreams', activeStream.id, 'questions'),
+      orderBy('createdAt', 'desc'),
+      limit(30)
+    );
+    return onSnapshot(questionsQuery, (snapshot) => {
+      setLiveQuestions(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
+    }, (err) => {
+      console.error('Live Q&A questions:', err);
+      setError('Unable to load live audience questions.');
+    });
+  }, [activeStream?.id]);
+
+  useEffect(() => {
     if (!activeStream) { setGiftEvents([]); return undefined; }
     const giftsQuery = query(
       collection(db, 'liveStreams', activeStream.id, 'giftEvents'),
@@ -536,12 +559,13 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
         title: title.trim(),
         category: liveCategory,
         coverImageURL: uploadedCover?.url || '',
+        qnaEnabled: false,
         status: 'live'
       };
       await setDoc(streamRef, {
         hostUid: stream.hostUid, hostName: stream.hostName, title: stream.title,
         category: stream.category, coverImageURL: stream.coverImageURL,
-        status: 'live', createdAt: serverTimestamp(), lastHeartbeat: serverTimestamp()
+        qnaEnabled: false, status: 'live', createdAt: serverTimestamp(), lastHeartbeat: serverTimestamp()
       });
       const overlayKey = window.crypto.randomUUID();
       overlayEventRefs.current = [];
@@ -743,6 +767,93 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
     });
   }
 
+  async function toggleLiveQna() {
+    if (!activeStream || activeStream.hostUid !== user.uid || qnaBusy) return;
+    const nextEnabled = !activeStream.qnaEnabled;
+    setQnaBusy(true);
+    setError('');
+    try {
+      await updateDoc(doc(db, 'liveStreams', activeStream.id), { qnaEnabled: nextEnabled });
+      setActiveStream((current) => ({ ...current, qnaEnabled: nextEnabled }));
+      setStatus(nextEnabled ? 'Live Q&A is open. Viewers can now submit questions.' : 'Live Q&A is paused.');
+    } catch (err) {
+      console.error('Toggle live Q&A:', err);
+      setError('Could not update Live Q&A.');
+    } finally {
+      setQnaBusy(false);
+    }
+  }
+
+  async function submitLiveQuestion(event) {
+    event.preventDefault();
+    if (!activeStream || activeStream.hostUid === user.uid || !activeStream.qnaEnabled || questionBusy) return;
+    const textValue = questionDraft.trim();
+    if (!textValue || textValue.length > 300) {
+      setError('Write a question between 1 and 300 characters.');
+      return;
+    }
+    if (Date.now() - lastQuestionAt.current < 10000) {
+      setError('Please wait 10 seconds before sending another question.');
+      return;
+    }
+    setQuestionBusy(true);
+    setError('');
+    const questionRef = doc(collection(db, 'liveStreams', activeStream.id, 'questions'));
+    const limiterRef = doc(db, 'liveStreams', activeStream.id, 'liveRateLimits', user.uid);
+    try {
+      await runTransaction(db, async (transaction) => {
+        const limiterSnapshot = await transaction.get(limiterRef);
+        const lastActionAt = limiterSnapshot.exists() ? limiterSnapshot.data().lastActionAt : null;
+        if (lastActionAt?.toMillis && Date.now() - lastActionAt.toMillis() < 10000) {
+          throw new Error('Please wait 10 seconds before sending another live question.');
+        }
+        transaction.set(questionRef, {
+          senderUid: user.uid,
+          senderName: profile.fullName || user.displayName || 'FACEBOOM member',
+          text: textValue,
+          status: 'open',
+          pinned: false,
+          createdAt: serverTimestamp()
+        });
+        transaction.set(limiterRef, {
+          uid: user.uid,
+          eventType: 'question',
+          eventId: questionRef.id,
+          lastActionAt: serverTimestamp()
+        });
+      });
+      lastQuestionAt.current = Date.now();
+      setQuestionDraft('');
+      setStatus('Your question was sent to the host.');
+    } catch (err) {
+      console.error('Submit live question:', err);
+      setError(err.message?.includes('10 seconds') ? err.message : 'Could not send your question. The host may have paused Q&A.');
+    } finally {
+      setQuestionBusy(false);
+    }
+  }
+
+  async function moderateLiveQuestion(question, action) {
+    if (!activeStream || activeStream.hostUid !== user.uid || question.status !== 'open') return;
+    const update = { updatedAt: serverTimestamp() };
+    if (action === 'pin') update.pinned = !question.pinned;
+    if (action === 'answer') {
+      update.status = 'answered';
+      update.pinned = false;
+    }
+    if (action === 'dismiss') {
+      update.status = 'dismissed';
+      update.pinned = false;
+    }
+    try {
+      await updateDoc(doc(db, 'liveStreams', activeStream.id, 'questions', question.id), update);
+      setStatus(action === 'pin' ? (question.pinned ? 'Question unpinned.' : 'Question pinned.') : action === 'answer' ? 'Question marked as answered.' : 'Question dismissed.');
+    } catch (err) {
+      console.error('Moderate live question:', err);
+      setError('Could not update this live question.');
+    }
+  }
+
   async function createLivePoll(event) {
     event.preventDefault();
     if (!activeStream || activeStream.hostUid !== user.uid || pollBusy || livePoll?.status === 'open') return;
@@ -922,6 +1033,8 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   const button = { border: 0, borderRadius: 8, padding: '10px 14px', background: '#1877f2', color: '#fff', fontWeight: 700, cursor: 'pointer' };
   const muted = { ...button, background: '#eef2f7', color: '#263445' };
   const card = { background: '#fff', borderRadius: 12, padding: 18, marginBottom: 14, boxShadow: '0 1px 5px rgba(0,0,0,.07)' };
+  const orderedLiveQuestions = [...liveQuestions].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
+
   const obsOverlayUrl = (() => {
     const url = new URL('/obs-overlay.html', window.location.origin);
     url.searchParams.set('theme', overlayTheme);
@@ -1046,6 +1159,41 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
                 <button type="button" style={{ ...button, background: '#c62828', marginTop: 4 }} disabled={busy} onClick={endBroadcast}>End Live</button>
               </div>
             : <button type="button" style={{ ...muted, marginTop: 12 }} onClick={leaveBroadcast}>Leave Live</button>}
+          <section className="fb-live-qna-panel" aria-label="Live audience Q&A">
+            <div className="fb-live-qna-heading">
+              <div><h3>🙋 Live Q&A</h3><p>Let viewers send questions for you to answer during the broadcast.</p></div>
+              {activeStream.hostUid === user.uid
+                ? <button type="button" disabled={qnaBusy} onClick={toggleLiveQna}>{qnaBusy ? 'Updating…' : activeStream.qnaEnabled ? 'Pause Q&A' : 'Open Q&A'}</button>
+                : <span className={activeStream.qnaEnabled ? 'is-open' : 'is-paused'}>{activeStream.qnaEnabled ? 'QUESTIONS OPEN' : 'Q&A PAUSED'}</span>}
+            </div>
+            {activeStream.hostUid !== user.uid && activeStream.qnaEnabled && (
+              <form className="fb-live-qna-form" onSubmit={submitLiveQuestion}>
+                <input value={questionDraft} onChange={(event) => setQuestionDraft(event.target.value.slice(0, 300))} maxLength={300} placeholder="Ask the host a question…" aria-label="Your live question" />
+                <button type="submit" disabled={questionBusy || !questionDraft.trim()}>{questionBusy ? 'Sending…' : 'Send question'}</button>
+                <small>One question every 10 seconds. Your question is visible to people in this live room.</small>
+              </form>
+            )}
+            <div className="fb-live-qna-list" aria-live="polite">
+              {orderedLiveQuestions.slice(0, 12).map((question) => (
+                <article className={question.pinned ? 'fb-live-qna-question is-pinned' : 'fb-live-qna-question'} key={question.id}>
+                  <div className="fb-live-qna-question-copy">
+                    {question.pinned && <span className="fb-live-qna-pin">📌 PINNED</span>}
+                    <strong>{question.senderName || 'FACEBOOM member'}</strong>
+                    <p>{question.text}</p>
+                    <small>{question.status === 'answered' ? '✓ Answered' : question.status === 'dismissed' ? 'Closed by host' : 'Waiting for the host'}</small>
+                  </div>
+                  {activeStream.hostUid === user.uid && question.status === 'open' && (
+                    <div className="fb-live-qna-actions">
+                      <button type="button" onClick={() => moderateLiveQuestion(question, 'pin')}>{question.pinned ? 'Unpin' : 'Pin'}</button>
+                      <button type="button" onClick={() => moderateLiveQuestion(question, 'answer')}>Answered</button>
+                      <button type="button" onClick={() => moderateLiveQuestion(question, 'dismiss')}>Dismiss</button>
+                    </div>
+                  )}
+                </article>
+              ))}
+              {liveQuestions.length === 0 && <p className="fb-live-qna-empty">{activeStream.qnaEnabled ? 'No questions yet. Invite viewers to ask you something.' : 'No questions yet.'}</p>}
+            </div>
+          </section>
           <section className="fb-live-poll-panel" aria-label="Live audience poll">
             {activeStream.hostUid === user.uid && (!livePoll || livePoll.status !== 'open') && (
               <form onSubmit={createLivePoll} className="fb-live-poll-create">
