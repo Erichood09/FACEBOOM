@@ -53,6 +53,11 @@ export default function MessagesPanel({ user, profile, onBack, initialConversati
   const [blockListsLoaded, setBlockListsLoaded] = useState(false);
   const [blockListsError, setBlockListsError] = useState(false);
   const [conversations, setConversations] = useState([]);
+  const [olderConversations, setOlderConversations] = useState([]);
+  const [inboxHasMore, setInboxHasMore] = useState(false);
+  const [loadingOlderInbox, setLoadingOlderInbox] = useState(false);
+  const inboxCursorRef = useRef(null);
+  const inboxHasLoadedOlderRef = useRef(false);
   const [inboxLoaded, setInboxLoaded] = useState(false);
   const [selectedPerson, setSelectedPerson] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -178,12 +183,23 @@ export default function MessagesPanel({ user, profile, onBack, initialConversati
   // The inbox query is scoped to the signed-in member's own path. Firestore
   // can authorize this query without trying to filter cross-user block records.
   useEffect(() => {
+    inboxCursorRef.current = null;
+    inboxHasLoadedOlderRef.current = false;
+    setConversations([]);
+    setOlderConversations([]);
+    setInboxLoaded(false);
+    setInboxHasMore(false);
     const inboxQuery = query(
       collection(db, 'users', user.uid, 'inbox'),
-      orderBy('updatedAt', 'desc')
+      orderBy('updatedAt', 'desc'),
+      limit(50)
     );
     return onSnapshot(inboxQuery, (snap) => {
       setConversations(snap.docs.map((item) => ({ id: item.id, ...item.data() })));
+      if (!inboxHasLoadedOlderRef.current) {
+        inboxCursorRef.current = snap.docs[snap.docs.length - 1] || null;
+        setInboxHasMore(snap.docs.length === 50);
+      }
       setInboxLoaded(true);
     }, (err) => {
       console.error('Load inbox:', err);
@@ -191,6 +207,15 @@ export default function MessagesPanel({ user, profile, onBack, initialConversati
       setInboxLoaded(true);
     });
   }, [user.uid]);
+
+  const allConversations = useMemo(() => {
+    const merged = new Map();
+    [...olderConversations, ...conversations].forEach((item) => merged.set(item.id, item));
+    return [...merged.values()].sort((a, b) => {
+      const activityDifference = (b.updatedAt?.toMillis?.() || 0) - (a.updatedAt?.toMillis?.() || 0);
+      return activityDifference || b.id.localeCompare(a.id);
+    });
+  }, [conversations, olderConversations]);
 
   const filteredPeople = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -205,13 +230,13 @@ export default function MessagesPanel({ user, profile, onBack, initialConversati
   // Do not render inbox previews until both block directions are known.
   // Otherwise a stale summary can flash before the block listeners resolve.
   const visibleConversations = blockListsLoaded && !blockListsError
-    ? conversations.filter((conversation) =>
+    ? allConversations.filter((conversation) =>
       conversation.otherUid && !blockedUserIds.includes(conversation.otherUid)
     )
     : [];
 
   const selectedConversation = selectedPerson
-    ? conversations.find((item) => item.id === conversationIdFor(user.uid, selectedPerson.uid))
+    ? allConversations.find((item) => item.id === conversationIdFor(user.uid, selectedPerson.uid))
     : null;
   const draft = selectedPerson ? (drafts[selectedPerson.uid] || '') : '';
 
@@ -293,6 +318,36 @@ export default function MessagesPanel({ user, profile, onBack, initialConversati
       if (activeConversationIdRef.current === selectedConversation.id) activeConversationIdRef.current = '';
     };
   }, [selectedPerson?.uid, selectedConversation?.id]);
+
+  async function loadOlderInbox() {
+    if (!inboxCursorRef.current || !inboxHasMore || loadingOlderInbox) return;
+    setLoadingOlderInbox(true);
+    setError('');
+    try {
+      const olderSnapshot = await getDocs(query(
+        collection(db, 'users', user.uid, 'inbox'),
+        orderBy('updatedAt', 'desc'),
+        startAfter(inboxCursorRef.current),
+        limit(50)
+      ));
+      const page = olderSnapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
+      setOlderConversations((current) => {
+        const merged = new Map(current.map((item) => [item.id, item]));
+        page.forEach((item) => merged.set(item.id, item));
+        return [...merged.values()];
+      });
+      if (olderSnapshot.docs.length > 0) {
+        inboxCursorRef.current = olderSnapshot.docs[olderSnapshot.docs.length - 1];
+        inboxHasLoadedOlderRef.current = true;
+      }
+      setInboxHasMore(olderSnapshot.docs.length === 50);
+    } catch (err) {
+      console.error('Load older conversations:', err);
+      setError('Unable to load older conversations. Please try again.');
+    } finally {
+      setLoadingOlderInbox(false);
+    }
+  }
 
   async function loadOlderMessages() {
     if (!selectedConversation || !messageCursor || !messageHasMore || loadingOlderMessages) return;
@@ -461,38 +516,52 @@ export default function MessagesPanel({ user, profile, onBack, initialConversati
   }
 
   useEffect(() => {
-    if (!initialConversationId) return;
+    if (!initialConversationId) return undefined;
     if (blockListsError) {
       setError('Your block list could not be checked. This conversation cannot be opened until privacy checks are available.');
       onInitialConversationHandled?.();
-      return;
+      return undefined;
     }
-    if (!blockListsLoaded || !inboxLoaded) return;
+    if (!blockListsLoaded || !inboxLoaded) return undefined;
 
-    const conversation = conversations.find((item) => item.id === initialConversationId);
-    if (!conversation || !conversation.otherUid || blockedUserIds.includes(conversation.otherUid)) {
-      setError('This conversation is no longer available in your inbox.');
+    let active = true;
+    async function openRequestedConversation() {
+      let conversation = allConversations.find((item) => item.id === initialConversationId);
+      if (!conversation) {
+        try {
+          const summary = await getDoc(doc(db, 'users', user.uid, 'inbox', initialConversationId));
+          if (summary.exists()) conversation = { id: summary.id, ...summary.data() };
+        } catch (err) {
+          console.warn('Load requested inbox conversation:', err);
+        }
+      }
+      if (!active) return;
+      if (!conversation || !conversation.otherUid || blockedUserIds.includes(conversation.otherUid)) {
+        setError('This conversation is no longer available in your inbox.');
+        onInitialConversationHandled?.();
+        return;
+      }
+      const person = people.find((item) => item.uid === conversation.otherUid) || {
+        uid: conversation.otherUid,
+        fullName: 'FACEBOOM Member',
+        username: ''
+      };
+      setSelectedPerson(person);
+      setMessages([]);
+      setError('');
       onInitialConversationHandled?.();
-      return;
     }
-
-    const person = people.find((item) => item.uid === conversation.otherUid) || {
-      uid: conversation.otherUid,
-      fullName: 'FACEBOOM Member',
-      username: ''
-    };
-    setSelectedPerson(person);
-    setMessages([]);
-    setError('');
-    onInitialConversationHandled?.();
+    openRequestedConversation();
+    return () => { active = false; };
   }, [
     initialConversationId,
     blockListsLoaded,
     blockListsError,
     inboxLoaded,
-    conversations,
+    allConversations,
     people,
     blockedUserIds,
+    user.uid,
     onInitialConversationHandled
   ]);
 
@@ -570,6 +639,13 @@ export default function MessagesPanel({ user, profile, onBack, initialConversati
               </button>
             );
           })}
+          {inboxHasMore && (
+            <div style={{ padding: '12px 18px', textAlign: 'center', borderTop: '1px solid #e4e6eb' }}>
+              <button type="button" onClick={loadOlderInbox} disabled={loadingOlderInbox} style={buttonStyle}>
+                {loadingOlderInbox ? 'Loading older conversations…' : 'Load older conversations'}
+              </button>
+            </div>
+          )}
         </div>
       ) : (
         <div className="fb-messenger-chat" style={{ ...panelStyle, padding: 0, minHeight: 560, height: 'min(72vh, 760px)', display: 'flex', flexDirection: 'column', overflow: 'hidden', marginBottom: 16 }}>

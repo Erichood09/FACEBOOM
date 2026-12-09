@@ -14,7 +14,9 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
   orderBy,
+  startAfter,
   query,
   setDoc,
   updateDoc,
@@ -1122,28 +1124,62 @@ test('inbox summaries cannot attribute the latest message to a non-participant',
   }));
 });
 
-test('the inbox query works from the owner path and is denied to other members', async () => {
+test('the owner can read the inbox in bounded cursor pages and other members are denied', async () => {
+  const olderAt = new Date('2026-01-01T00:00:00.000Z');
+  const newerAt = new Date('2026-01-02T00:00:00.000Z');
   await seed('conversations/alice_bob', {
     participants: ['alice', 'bob'],
     createdBy: 'alice',
-    lastMessage: 'Hello',
+    lastMessage: 'Hello Bob',
     lastSenderId: 'alice',
-    createdAt: new Date(),
-    updatedAt: new Date(),
+    createdAt: olderAt,
+    updatedAt: olderAt,
+  });
+  await seed('conversations/alice_carol', {
+    participants: ['alice', 'carol'],
+    createdBy: 'alice',
+    lastMessage: 'Hello Carol',
+    lastSenderId: 'alice',
+    createdAt: newerAt,
+    updatedAt: newerAt,
   });
   await seed('users/alice/inbox/alice_bob', {
     conversationId: 'alice_bob',
     participants: ['alice', 'bob'],
     otherUid: 'bob',
-    lastMessage: 'Hello',
+    lastMessage: 'Hello Bob',
     lastSenderId: 'alice',
-    updatedAt: new Date(),
+    updatedAt: olderAt,
+  });
+  await seed('users/alice/inbox/alice_carol', {
+    conversationId: 'alice_carol',
+    participants: ['alice', 'carol'],
+    otherUid: 'carol',
+    lastMessage: 'Hello Carol',
+    lastSenderId: 'alice',
+    updatedAt: newerAt,
   });
 
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
   const bobDb = testEnv.authenticatedContext('bob').firestore();
-  await assertSucceeds(getDocs(collection(aliceDb, 'users', 'alice', 'inbox')));
-  await assertFails(getDocs(collection(bobDb, 'users', 'alice', 'inbox')));
+  const firstPage = await assertSucceeds(getDocs(query(
+    collection(aliceDb, 'users', 'alice', 'inbox'),
+    orderBy('updatedAt', 'desc'),
+    limit(1)
+  )));
+  assert.deepEqual(firstPage.docs.map((item) => item.id), ['alice_carol']);
+  const secondPage = await assertSucceeds(getDocs(query(
+    collection(aliceDb, 'users', 'alice', 'inbox'),
+    orderBy('updatedAt', 'desc'),
+    startAfter(firstPage.docs[0]),
+    limit(1)
+  )));
+  assert.deepEqual(secondPage.docs.map((item) => item.id), ['alice_bob']);
+  await assertFails(getDocs(query(
+    collection(bobDb, 'users', 'alice', 'inbox'),
+    orderBy('updatedAt', 'desc'),
+    limit(1)
+  )));
   await assertSucceeds(getDoc(doc(aliceDb, 'conversations/alice_bob')));
 });
 
