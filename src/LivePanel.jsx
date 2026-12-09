@@ -504,7 +504,7 @@ export default function LivePanel({ user, profile, onBack }) {
   const card = { background: '#fff', borderRadius: 12, padding: 18, marginBottom: 14, boxShadow: '0 1px 5px rgba(0,0,0,.07)' };
 
   return (
-    <section className="fb-live-panel">
+    <section className="fb-live-panel fb-live-tiktok">
       <style>{`
         @keyframes faceboomHeartFloat {
           0% { opacity: 0; transform: translateY(18px) scale(.6); }
@@ -517,7 +517,7 @@ export default function LivePanel({ user, profile, onBack }) {
           100% { opacity: 1; transform: translateY(0) scale(1); }
         }
       `}</style>
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 16 }}>
+      <div className="fb-live-topbar" style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 16 }}>
         <div><h2 style={{ color: '#1877f2', margin: 0 }}>🔴 FACEBOOM Live</h2><p style={{ color: '#687684', margin: '5px 0 0' }}>Broadcast live and watch other members.</p></div>
         <button type="button" style={muted} onClick={onBack}>Back to Home</button>
       </div>
@@ -525,20 +525,20 @@ export default function LivePanel({ user, profile, onBack }) {
       {error && <p role="alert" style={{ color: '#b42318', background: '#fff1f0', padding: 10, borderRadius: 8 }}>{error}</p>}
       {status && <p role="status" style={{ color: '#187a3d' }}>{status}</p>}
       {activeStream ? (
-        <div style={card}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="fb-live-stage-card" style={card}>
+          <div className="fb-live-stage-heading" style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
             <div><strong style={{ color: '#d93025' }}>● LIVE</strong><h3 style={{ margin: '5px 0' }}>{activeStream.title}</h3><p style={{ margin: 0 }}>Hosted by {activeStream.hostName}</p></div>
             <strong>👥 {participantCount} watching</strong>
           </div>
-          <div style={{ position: 'relative' }}>
-            <div ref={videoHostRef} style={{ minHeight: 220, background: '#111', borderRadius: 10, overflow: 'hidden', display: 'grid', gap: 4, gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', alignItems: 'center' }} />
-            <div aria-live="polite" style={{ position: 'absolute', right: 18, bottom: 14, display: 'flex', flexDirection: 'column-reverse', gap: 4, pointerEvents: 'none' }}>
+          <div className="fb-live-video-stage" style={{ position: 'relative' }}>
+            <div ref={videoHostRef} className="fb-live-video-host" style={{ minHeight: 220, background: '#111', borderRadius: 10, overflow: 'hidden', display: 'grid', gap: 4, gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', alignItems: 'center' }} />
+            <div className="fb-live-floating-hearts" aria-live="polite" style={{ position: 'absolute', right: 18, bottom: 14, display: 'flex', flexDirection: 'column-reverse', gap: 4, pointerEvents: 'none' }}>
               {heartEvents.slice(0, 5).map((heart) => (
                 <span key={heart.id} style={{ fontSize: 27, animation: 'faceboomHeartFloat 1800ms ease-out both' }} title={heart.senderName || 'Live reaction'}>❤️</span>
               ))}
             </div>
           </div>
-          <button type="button" style={{ ...button, borderRadius: 24, marginTop: 10, background: '#e83e68' }} onClick={sendHeart}>❤️ Send heart</button>
+          <button type="button" className="fb-live-heart-action" style={{ ...button, borderRadius: 24, marginTop: 10, background: '#e83e68' }} onClick={sendHeart}>❤️ Send heart</button>
           {activeStream.hostUid === user.uid ? (
             <div style={{ marginTop: 14, padding: 12, border: '1px solid #d7e3f5', borderRadius: 9, background: '#f5f9ff' }}>
               <strong>Guest requests</strong>
@@ -566,7 +566,7 @@ export default function LivePanel({ user, profile, onBack }) {
               <button type="button" style={{ ...button, background: '#c62828' }} disabled={busy} onClick={endBroadcast}>End Live</button>
             </div>
           ) : <button type="button" style={{ ...muted, marginTop: 12 }} onClick={leaveBroadcast}>Leave Live</button>}
-          <div style={{ marginTop: 18, padding: 14, borderRadius: 10, background: '#fff8ed', border: '1px solid #f5dfbd' }}>
+          <div className="fb-live-gift-panel" style={{ marginTop: 18, padding: 14, borderRadius: 10, background: '#fff8ed', border: '1px solid #f5dfbd' }}>
             <h3 style={{ margin: '0 0 10px' }}>Send a free gift</h3>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               {freeGifts.map((gift) => (
@@ -610,8 +610,8 @@ export default function LivePanel({ user, profile, onBack }) {
               <button type="submit" disabled={reportBusy} style={{ ...button, background: '#a52a2a', marginTop: 9 }}>{reportBusy ? 'Sending report...' : 'Submit private report'}</button>
             </form>
           )}
-          <h3 style={{ marginTop: 18 }}>Live comments</h3>
-          <div style={{ maxHeight: 240, overflowY: 'auto', padding: 10, background: '#f7f8fa', borderRadius: 8 }}>
+          <div className="fb-live-chat-panel"><h3 style={{ marginTop: 18 }}>Live chat</h3>
+          <div className="fb-live-chat-messages" style={{ maxHeight: 240, overflowY: 'auto', padding: 10, background: '#f7f8fa', borderRadius: 8 }}>
             {comments.map((comment) => (
               <div key={comment.id} style={{ margin: '7px 0', padding: '7px 8px', borderRadius: 7, background: activeStream.pinnedCommentText === comment.text && activeStream.pinnedCommentSenderName === comment.senderName ? '#eaf2ff' : 'transparent' }}>
                 <strong>{comment.senderName}: </strong>{comment.text}
@@ -624,22 +624,22 @@ export default function LivePanel({ user, profile, onBack }) {
             ))}
             {comments.length === 0 && <p style={{ color: '#687684' }}>No comments yet. Say hello!</p>}
           </div>
-          <form onSubmit={sendComment} style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+          <form className="fb-live-chat-form" onSubmit={sendComment} style={{ display: 'flex', gap: 8, marginTop: 10 }}>
             <input value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={500} placeholder="Write a live comment..." style={{ flex: 1, minWidth: 0, padding: 11, border: '1px solid #ccd2d8', borderRadius: 8 }} />
             <button type="submit" style={button} disabled={!draft.trim()}>Send</button>
-          </form>
+          </form></div>
         </div>
       ) : (
         <>
-          <form onSubmit={startBroadcast} style={card}>
+          <form className="fb-live-create-card" onSubmit={startBroadcast} style={card}>
             <h3>Start your live video</h3>
             <input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} placeholder="Give your live broadcast a title" required style={{ width: '100%', padding: 12, margin: '12px 0', border: '1px solid #ccd2d8', borderRadius: 8 }} />
             <button type="submit" style={button} disabled={busy || !liveReady}>{busy ? 'Connecting...' : '🔴 Go Live'}</button>
             <p style={{ color: '#687684', fontSize: 13, marginTop: 10 }}>Your browser will ask for camera and microphone permission.</p>
           </form>
-          <div style={card}>
-            <h3>Members Live Now</h3>
-            {streams.filter((stream) => stream.hostUid !== user.uid && stream.lastHeartbeat?.toMillis && now - stream.lastHeartbeat.toMillis() < 90000).length === 0 ? <p style={{ color: '#687684', marginTop: 10 }}>No members are live right now.</p> : streams.filter((stream) => stream.hostUid !== user.uid && stream.lastHeartbeat?.toMillis && now - stream.lastHeartbeat.toMillis() < 90000).map((stream) => <div key={stream.id} style={{ borderTop: '1px solid #edf0f2', padding: '13px 0', display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}><div><strong style={{ color: '#d93025' }}>● LIVE</strong><h4>{stream.title}</h4><p style={{ color: '#687684', fontSize: 13 }}> {stream.hostName}</p></div><button type="button" style={button} disabled={busy || !liveReady} onClick={() => joinBroadcast(stream)}>Watch Live</button></div>)}
+          <div className="fb-live-discovery-card" style={card}>
+            <h3>Live now</h3>
+            {streams.filter((stream) => stream.hostUid !== user.uid && stream.lastHeartbeat?.toMillis && now - stream.lastHeartbeat.toMillis() < 90000).length === 0 ? <p style={{ color: '#687684', marginTop: 10 }}>No members are live right now.</p> : streams.filter((stream) => stream.hostUid !== user.uid && stream.lastHeartbeat?.toMillis && now - stream.lastHeartbeat.toMillis() < 90000).map((stream) => <div key={stream.id} className="fb-live-discovery-row" style={{ borderTop: '1px solid #edf0f2', padding: '13px 0', display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}><div><strong style={{ color: '#d93025' }}>● LIVE</strong><h4>{stream.title}</h4><p style={{ color: '#687684', fontSize: 13 }}> {stream.hostName}</p></div><button type="button" style={button} disabled={busy || !liveReady} onClick={() => joinBroadcast(stream)}>Watch Live</button></div>)}
           </div>
         </>
       )}
