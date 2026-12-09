@@ -23,6 +23,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   const [overlayTitle, setOverlayTitle] = useState('Live on FACEBOOM');
   const [overlayAccessKey, setOverlayAccessKey] = useState('');
   const [overlaySound, setOverlaySound] = useState(false);
+  const [overlayTestNonce, setOverlayTestNonce] = useState(0);
   const overlayEventRefs = useRef([]);
   const [previewStream, setPreviewStream] = useState(null);
   const [previewReady, setPreviewReady] = useState(false);
@@ -1074,6 +1075,12 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
     return url.toString();
   })();
 
+  const obsOverlayPreviewUrl = (() => {
+    const url = new URL(obsOverlayUrl);
+    if (overlayTestNonce > 0) url.searchParams.set('demo', 'heart');
+    return url.toString();
+  })();
+
   async function copyObsOverlayUrl() {
     try {
       await navigator.clipboard.writeText(obsOverlayUrl);
@@ -1346,11 +1353,13 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
                 </label>
               </div>
               <div className="fb-live-obs-preview-wrap">
-                <iframe className="fb-live-obs-preview" src={obsOverlayUrl} title="Animated FACEBOOM OBS overlay preview" loading="lazy" />
+                <iframe key={overlayTestNonce} className="fb-live-obs-preview" src={obsOverlayPreviewUrl} title="Animated FACEBOOM OBS overlay preview" loading="lazy" />
               </div>
               <div className="fb-live-obs-actions">
                 <button type="button" onClick={copyObsOverlayUrl}>Copy OBS Browser Source URL</button>
+                <button type="button" style={muted} onClick={() => setOverlayTestNonce((value) => value + 1)}>Preview test alert</button>
                 <span>OBS Browser Source: 1920 × 1080 (use 1080 × 1920 for vertical scenes).</span>
+                <small>Test alerts only appear in this preview; they do not create live events or notify viewers.</small>
               </div>
               <ol className="fb-live-obs-steps">
                 <li>In OBS, add a <strong>Browser</strong> source and paste the copied URL.</li>
