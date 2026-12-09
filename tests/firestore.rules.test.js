@@ -3827,3 +3827,43 @@ test('live hosts can publish and close polls while each viewer can cast only one
     uid: 'mallory', option: 'Education', createdAt: serverTimestamp(),
   }));
 });
+
+test('live Q&A lets viewers submit one question and only the host moderate it', async () => {
+  await seed('liveStreams/qa-live-room', {
+    hostUid: 'alice', hostName: 'Alice', title: 'Ask me anything',
+    category: 'Talk', coverImageURL: '', status: 'live',
+    createdAt: new Date(), lastHeartbeat: new Date(),
+  });
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const malloryDb = testEnv.authenticatedContext('mallory').firestore();
+  const bobQuestion = doc(bobDb, 'liveStreams/qa-live-room/liveQuestions/bob');
+
+  await assertSucceeds(setDoc(bobQuestion, {
+    uid: 'bob', text: 'How did you get started?', status: 'pending',
+    pinned: false, createdAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(bobDb, 'liveStreams/qa-live-room/liveQuestions/bob'), {
+    uid: 'bob', text: 'A duplicate question must not replace the first one.',
+    status: 'pending', pinned: false, createdAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(aliceDb, 'liveStreams/qa-live-room/liveQuestions/alice'), {
+    uid: 'alice', text: 'The host cannot submit a viewer question.',
+    status: 'pending', pinned: false, createdAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(malloryDb, 'liveStreams/qa-live-room/liveQuestions/bob'), {
+    uid: 'bob', text: 'Another account cannot impersonate Bob.',
+    status: 'pending', pinned: false, createdAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(bobQuestion, { text: 'Edited by viewer' }));
+  await assertFails(updateDoc(bobQuestion, { status: 'answered' }));
+  await assertFails(updateDoc(bobQuestion, { pinned: true }));
+
+  await assertSucceeds(updateDoc(doc(aliceDb, 'liveStreams/qa-live-room/liveQuestions/bob'), {
+    pinned: true, status: 'answered',
+  }));
+  await assertFails(updateDoc(doc(malloryDb, 'liveStreams/qa-live-room/liveQuestions/bob'), {
+    pinned: false,
+  }));
+  await assertFails(deleteDoc(bobQuestion));
+});
