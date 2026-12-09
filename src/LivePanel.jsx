@@ -31,6 +31,8 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   const [busy, setBusy] = useState(false);
   const [participantCount, setParticipantCount] = useState(1);
   const [cameraEnabled, setCameraEnabled] = useState(true);
+  const [cameraFacing, setCameraFacing] = useState('user');
+  const [cameraSwitchBusy, setCameraSwitchBusy] = useState(false);
   const [microphoneEnabled, setMicrophoneEnabled] = useState(true);
   const [room, setRoom] = useState(null);
   const videoHostRef = useRef(null);
@@ -406,6 +408,29 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
     }
   }
 
+  async function switchCameraFacing() {
+    if (!room || activeStream?.hostUid !== user.uid || !cameraEnabled || cameraSwitchBusy) return;
+    const videoPublication = [...room.localParticipant.videoTrackPublications.values()].find((publication) => publication.track);
+    const videoTrack = videoPublication?.track;
+    if (!videoTrack || typeof videoTrack.restartTrack !== 'function') {
+      setError('Camera switching is not available in this browser.');
+      return;
+    }
+    const nextFacing = cameraFacing === 'user' ? 'environment' : 'user';
+    setCameraSwitchBusy(true);
+    setError('');
+    try {
+      await videoTrack.restartTrack({ facingMode: nextFacing });
+      setCameraFacing(nextFacing);
+      setStatus(nextFacing === 'environment' ? 'Switched to the back camera.' : 'Switched to the front camera.');
+    } catch (err) {
+      console.error('Switch live camera:', err);
+      setError('Could not switch cameras. Check browser camera permissions and try again.');
+    } finally {
+      setCameraSwitchBusy(false);
+    }
+  }
+
   async function leaveBroadcast() {
     if (room) { room.disconnect(); setRoom(null); }
     setMediaTracks([]);
@@ -678,6 +703,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
             <div className="fb-live-host-controls" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
               <button type="button" style={muted} onClick={toggleMicrophone}>{microphoneEnabled ? '🎙️ Mute microphone' : '🔇 Turn microphone on'}</button>
               <button type="button" style={muted} onClick={toggleCamera}>{cameraEnabled ? '📷 Turn camera off' : '📷 Turn camera on'}</button>
+              <button type="button" style={muted} onClick={switchCameraFacing} disabled={!cameraEnabled || cameraSwitchBusy}>{cameraSwitchBusy ? 'Switching camera…' : cameraFacing === 'user' ? '🔄 Switch to back camera' : '🔄 Switch to front camera'}</button>
               <button type="button" style={{ ...button, background: '#c62828' }} disabled={busy} onClick={endBroadcast}>End Live</button>
             </div>
           ) : <button type="button" style={{ ...muted, marginTop: 12 }} onClick={leaveBroadcast}>Leave Live</button>}
