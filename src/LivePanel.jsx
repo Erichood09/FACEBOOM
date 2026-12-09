@@ -24,6 +24,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   const [overlayAccessKey, setOverlayAccessKey] = useState('');
   const [overlaySound, setOverlaySound] = useState(false);
   const [overlayTestNonce, setOverlayTestNonce] = useState(0);
+  const [overlayTestType, setOverlayTestType] = useState('comment');
   const overlayEventRefs = useRef([]);
   const [previewStream, setPreviewStream] = useState(null);
   const [previewReady, setPreviewReady] = useState(false);
@@ -1077,7 +1078,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
 
   const obsOverlayPreviewUrl = (() => {
     const url = new URL(obsOverlayUrl);
-    if (overlayTestNonce > 0) url.searchParams.set('demo', 'heart');
+    if (overlayTestNonce > 0) url.searchParams.set('demo', overlayTestType);
     return url.toString();
   })();
 
@@ -1357,6 +1358,14 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
               </div>
               <div className="fb-live-obs-actions">
                 <button type="button" onClick={copyObsOverlayUrl}>Copy OBS Browser Source URL</button>
+                <label className="fb-live-obs-test-select">Test alert type
+                  <select value={overlayTestType} onChange={(event) => setOverlayTestType(event.target.value)}>
+                    <option value="comment">Comment</option>
+                    <option value="gift">Gift</option>
+                    <option value="viewer">New viewer</option>
+                    <option value="heart">Heart reaction</option>
+                  </select>
+                </label>
                 <button type="button" style={muted} onClick={() => setOverlayTestNonce((value) => value + 1)}>Preview test alert</button>
                 <span>OBS Browser Source: 1920 × 1080 (use 1080 × 1920 for vertical scenes).</span>
                 <small>Test alerts only appear in this preview; they do not create live events or notify viewers.</small>

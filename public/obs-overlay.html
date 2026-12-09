@@ -79,12 +79,15 @@
   const overlayKey = params.get('key') || '';
   const validStreamId = /^[A-Za-z0-9_-]{10,80}$/.test(streamId);
   const validOverlayKey = /^[0-9a-f-]{36}$/i.test(overlayKey);
-  if (params.get('demo') === 'heart') {
-    window.setTimeout(() => showAlert({
-      eventType: 'heart',
-      displayName: 'FACEBOOM Viewer',
-      message: 'sent a test heart'
-    }), 300);
+  const demoType = params.get('demo');
+  if (['comment', 'gift', 'viewer', 'heart'].includes(demoType)) {
+    const demoEvents = {
+      comment: { eventType: 'comment', displayName: 'FACEBOOM Viewer', message: 'This is a test comment' },
+      gift: { eventType: 'gift', displayName: 'FACEBOOM Viewer', emoji: '🎁', message: 'sent a test gift' },
+      viewer: { eventType: 'viewer', displayName: 'FACEBOOM Viewer', viewerCount: 42 },
+      heart: { eventType: 'heart', displayName: 'FACEBOOM Viewer', message: 'sent a test heart' }
+    };
+    window.setTimeout(() => showAlert(demoEvents[demoType]), 300);
   }
   if (validStreamId && validOverlayKey) {
     const firebaseConfig = {
