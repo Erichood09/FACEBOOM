@@ -5,6 +5,7 @@ import { db } from './firebase';
 import { isTouchDoubleTap } from './liveGestures';
 import { formatLiveDuration } from './liveDuration';
 import { getLiveConnectionQualityLabel } from './liveConnectionQuality';
+import { filterLiveStreams } from './liveDiscovery';
 import { uploadToCloudinary } from './cloudinary';
 
 const tokenEndpoint = import.meta.env.VITE_LIVEKIT_TOKEN_URL || '';
@@ -13,6 +14,8 @@ const livekitUrl = import.meta.env.VITE_LIVEKIT_WS_URL || '';
 export default function LivePanel({ user, profile, onBack, initialStreamId = '' }) {
   const [streams, setStreams] = useState([]);
   const [streamsLoaded, setStreamsLoaded] = useState(false);
+  const [liveSearch, setLiveSearch] = useState('');
+  const [liveCategoryFilter, setLiveCategoryFilter] = useState('All');
   const initialJoinAttempted = useRef(false);
   const [activeStream, setActiveStream] = useState(null);
   const [title, setTitle] = useState('');
@@ -1100,6 +1103,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   const muted = { ...button, background: '#eef2f7', color: '#263445' };
   const card = { background: '#fff', borderRadius: 12, padding: 18, marginBottom: 14, boxShadow: '0 1px 5px rgba(0,0,0,.07)' };
   const orderedLiveQuestions = [...liveQuestions].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
+  const discoverableStreams = filterLiveStreams(streams, { search: liveSearch, category: liveCategoryFilter, now, excludeHostUid: user.uid });
 
   const obsOverlayUrl = (() => {
     const url = new URL('/obs-overlay.html', window.location.origin);
@@ -1474,10 +1478,18 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
           </form>
           <div className="fb-live-discovery-card" style={card}>
             <h3>Live now</h3>
-            {streams.filter((stream) => stream.hostUid !== user.uid && stream.lastHeartbeat?.toMillis && now - stream.lastHeartbeat.toMillis() < 90000).length === 0 ? <p style={{ color: '#687684', marginTop: 10 }}>No members are live right now.</p> : streams.filter((stream) => stream.hostUid !== user.uid && stream.lastHeartbeat?.toMillis && now - stream.lastHeartbeat.toMillis() < 90000).map((stream) => <div key={stream.id} className="fb-live-discovery-row" style={{ borderTop: '1px solid #edf0f2', padding: '13px 0', display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}><div style={{ display: 'flex', gap: 12, alignItems: 'center', minWidth: 0 }}>
-            {stream.coverImageURL ? <img src={stream.coverImageURL} alt="" loading="lazy" style={{ width: 112, height: 72, objectFit: 'cover', borderRadius: 8, background: '#e9edf2', flexShrink: 0 }} /> : <div aria-hidden="true" style={{ width: 112, height: 72, borderRadius: 8, background: '#eef2f7', display: 'grid', placeItems: 'center', flexShrink: 0 }}>🔴</div>}
-            <div><strong style={{ color: '#d93025' }}>● LIVE</strong><h4>{stream.title}</h4><p style={{ color: '#687684', fontSize: 13, margin: '3px 0' }}>{stream.hostName}</p><small style={{ color: '#687684' }}>{stream.category || 'Live'}</small></div>
-          </div><button type="button" style={button} disabled={busy || !liveReady} onClick={() => joinBroadcast(stream)}>Watch Live</button></div>)}
+            <div className="fb-live-discovery-filters" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(130px, .55fr)', gap: 8, margin: '10px 0 14px' }}>
+              <input type="search" value={liveSearch} onChange={(event) => setLiveSearch(event.target.value.slice(0, 80))} maxLength={80} placeholder="Search creators or live titles" aria-label="Search live creators or titles" style={{ minWidth: 0, padding: 10, border: '1px solid #ccd2d8', borderRadius: 8 }} />
+              <select value={liveCategoryFilter} onChange={(event) => setLiveCategoryFilter(event.target.value)} aria-label="Filter live broadcasts by category" style={{ minWidth: 0, padding: 10, border: '1px solid #ccd2d8', borderRadius: 8 }}>
+                {['All', 'Talk', 'Music', 'Gaming', 'Education', 'Lifestyle', 'Entertainment', 'Sports', 'Other'].map((category) => <option key={category} value={category}>{category === 'All' ? 'All categories' : category}</option>)}
+              </select>
+            </div>
+            {discoverableStreams.length === 0
+              ? <p style={{ color: '#687684', marginTop: 10 }}>{streamsLoaded ? (liveSearch.trim() || liveCategoryFilter !== 'All' ? 'No live broadcasts match your search. Try another title, creator or category.' : 'No members are live right now.') : 'Loading live broadcasts…'}</p>
+              : discoverableStreams.map((stream) => <div key={stream.id} className="fb-live-discovery-row" style={{ borderTop: '1px solid #edf0f2', padding: '13px 0', display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}><div style={{ display: 'flex', gap: 12, alignItems: 'center', minWidth: 0 }}>
+              {stream.coverImageURL ? <img src={stream.coverImageURL} alt="" loading="lazy" style={{ width: 112, height: 72, objectFit: 'cover', borderRadius: 8, background: '#e9edf2', flexShrink: 0 }} /> : <div aria-hidden="true" style={{ width: 112, height: 72, borderRadius: 8, background: '#eef2f7', display: 'grid', placeItems: 'center', flexShrink: 0 }}>🔴</div>}
+              <div><strong style={{ color: '#d93025' }}>● LIVE</strong><h4>{stream.title}</h4><p style={{ color: '#687684', fontSize: 13, margin: '3px 0' }}>{stream.hostName}</p><small style={{ color: '#687684' }}>{stream.category || 'Live'}</small></div>
+            </div><button type="button" style={button} disabled={busy || !liveReady} onClick={() => joinBroadcast(stream)}>Watch Live</button></div>)}
           </div>
         </>
       )}
