@@ -1261,6 +1261,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
             {livePoll && (
               <div className="fb-live-poll-results">
                 <div className="fb-live-poll-heading"><strong>📊 {livePoll.question}</strong><span>{livePoll.status === 'open' ? 'LIVE POLL' : 'POLL CLOSED'}</span></div>
+                <small className="fb-live-poll-privacy-note">Poll votes are visible to people in this live room. Do not use this poll for sensitive or anonymous voting.</small>
                 {livePoll.options.map((option) => {
                   const count = pollVotes.filter((vote) => vote.option === option).length;
                   const total = pollVotes.length;
