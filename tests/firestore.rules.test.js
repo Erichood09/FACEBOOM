@@ -3713,6 +3713,67 @@ test('comment authors cannot edit comments after losing access to the parent pos
 });
 
 
+test('OBS overlay feeds expose only bounded sanitized alerts through the random live overlay key', async () => {
+  await seed('liveStreams/obs-live-room', {
+    hostUid: 'alice', hostName: 'Alice', title: 'OBS alert test',
+    category: 'Talk', coverImageURL: '', status: 'live',
+    createdAt: new Date(), lastHeartbeat: new Date(),
+  });
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const publicDb = testEnv.unauthenticatedContext().firestore();
+  const overlayKey = 'a7c83b7e-4d9a-4e8f-a13b-9a7c83b7e4d9';
+  const feedPath = `liveStreams/obs-live-room/overlayFeeds/${overlayKey}`;
+  const feedRef = doc(aliceDb, feedPath);
+
+  await assertSucceeds(setDoc(feedRef, {
+    hostUid: 'alice', createdAt: serverTimestamp(),
+  }));
+  await assertFails(getDoc(feedRef));
+  await assertFails(setDoc(doc(bobDb, feedPath), {
+    hostUid: 'bob', createdAt: serverTimestamp(),
+  }));
+
+  const eventPath = `${feedPath}/events/comment_1`;
+  await assertSucceeds(setDoc(doc(aliceDb, eventPath), {
+    eventType: 'comment', displayName: 'Bob', message: 'Hello everyone',
+    emoji: '', viewerCount: 0, createdAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(bobDb, `${feedPath}/events/forged`), {
+    eventType: 'gift', displayName: 'Mallory', message: 'sent a gift',
+    emoji: '🎁', viewerCount: 0, createdAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(aliceDb, eventPath), { message: 'Changed' }));
+
+  const eventQuery = query(
+    collection(publicDb, `${feedPath}/events`),
+    orderBy('createdAt', 'desc'),
+    limit(10)
+  );
+  const publicEvents = await assertSucceeds(getDocs(eventQuery));
+  assert.equal(publicEvents.size, 1);
+  assert.equal(publicEvents.docs[0].data().message, 'Hello everyone');
+  await assertFails(getDocs(query(
+    collection(publicDb, `${feedPath}/events`),
+    orderBy('createdAt', 'desc')
+  )));
+  await assertFails(getDocs(query(
+    collection(publicDb, 'liveStreams', 'obs-live-room', 'overlayFeeds', 'wrong-secret', 'events'),
+    orderBy('createdAt', 'desc'),
+    limit(10)
+  )));
+  await assertFails(getDocs(query(
+    collection(bobDb, `${feedPath}/events`),
+    orderBy('createdAt', 'desc'),
+    limit(10)
+  )));
+
+  await seed('liveStreams/obs-live-room', {
+    hostUid: 'alice', status: 'ended',
+  });
+  await assertFails(getDocs(eventQuery));
+});
+
 test('live hosts can publish and close polls while each viewer can cast only one valid vote', async () => {
   await seed('liveStreams/poll-live-room', {
     hostUid: 'alice', hostName: 'Alice', title: 'Community chat',

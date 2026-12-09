@@ -35,13 +35,21 @@
   @keyframes framePulse { 0%,100% {opacity:.72;filter:hue-rotate(0deg)} 50% {opacity:1;filter:hue-rotate(18deg)} }
   @keyframes drift { from {transform:translate3d(-4%,0,0) scale(.9)} to {transform:translate3d(10%,8%,0) scale(1.15)} }
   @media (prefers-reduced-motion:reduce) { *,*:before,*:after { animation:none!important;transition:none!important; } }
+  .alerts { position:absolute; top:14%; right:5%; display:flex; flex-direction:column; align-items:flex-end; gap:10px; width:min(470px,88%); pointer-events:none; }
+  .alert { display:flex; align-items:center; gap:12px; width:100%; padding:13px 16px; border:1px solid rgba(255,255,255,.28); border-left:4px solid var(--accent2); border-radius:13px; background:linear-gradient(110deg,rgba(8,11,22,.94),rgba(20,24,42,.82)); box-shadow:0 12px 38px rgba(0,0,0,.34),0 0 24px color-mix(in srgb,var(--accent) 30%,transparent); backdrop-filter:blur(14px); animation:alertIn .45s cubic-bezier(.2,.8,.2,1) both; }
+  .alert-icon { flex:0 0 42px; width:42px;height:42px; display:grid;place-items:center;border-radius:13px;background:linear-gradient(135deg,var(--accent),var(--accent2));font-size:21px; }
+  .alert-copy { min-width:0; text-align:left; }.alert-copy strong { display:block; font-size:clamp(12px,1.5vw,17px); overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }.alert-copy span { display:block;margin-top:3px;color:rgba(255,255,255,.78);font-size:clamp(10px,1.2vw,13px);overflow-wrap:anywhere; }
+  .alert.viewer { border-left-color:#55e6ad; }.alert.gift { border-left-color:#ffbd59; }.alert.comment { border-left-color:var(--accent2); }
+  @keyframes alertIn { from { opacity:0; transform:translateX(42px) scale(.96) } to { opacity:1; transform:translateX(0) scale(1) } }
+  @keyframes alertOut { to { opacity:0; transform:translateX(36px) scale(.96) } }
+  @media (prefers-reduced-motion:reduce) { .alert { animation:none!important; } }
 </style>
 </head>
 <body>
 <div class="canvas" id="canvas">
   <div class="orb one"></div><div class="orb two"></div>
   <div class="frame"></div><i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
-  <div class="tag">FACEBOOM LIVE</div>
+  <div class="tag">FACEBOOM LIVE</div>\n  <div class="alerts" id="alerts" aria-live="polite"></div>
   <section class="lower">
     <div class="brand">F</div>
     <div class="copy"><div class="eyebrow"><span class="dot"></span> LIVE NOW · FACEBOOM</div><h1 id="title">Live on FACEBOOM</h1><div class="subtitle" id="name">FACEBOOM Creator</div></div>
@@ -66,6 +74,90 @@
   const safeText = (value, fallback, max) => (value || '').trim().slice(0,max) || fallback;
   document.getElementById('title').textContent = safeText(params.get('title'),'Live on FACEBOOM',72);
   document.getElementById('name').textContent = safeText(params.get('name'),'FACEBOOM Creator',48);
+
+  const streamId = params.get('stream') || '';
+  const overlayKey = params.get('key') || '';
+  const validStreamId = /^[A-Za-z0-9_-]{10,80}$/.test(streamId);
+  const validOverlayKey = /^[0-9a-f-]{36}$/i.test(overlayKey);
+  if (validStreamId && validOverlayKey) {
+    const firebaseConfig = {
+      apiKey: 'AIzaSyAJ2rDrjqQpjvYVIo4QnizDKfVsu-eRFDM',
+      authDomain: 'faceboom-46273.firebaseapp.com',
+      projectId: 'faceboom-46273',
+      storageBucket: 'faceboom-46273.firebasestorage.app',
+      messagingSenderId: '903448823623',
+      appId: '1:903448823623:web:092e8d70394234918c6e62'
+    };
+    Promise.all([
+      import('https://www.gstatic.com/firebasejs/13.2.0/firebase-app.js'),
+      import('https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js')
+    ]).then(([appSdk, firestoreSdk]) => {
+      const app = appSdk.initializeApp(firebaseConfig, 'faceboom-obs-' + streamId);
+      const db = firestoreSdk.getFirestore(app);
+      const feed = firestoreSdk.collection(db, 'liveStreams', streamId, 'overlayFeeds', overlayKey, 'events');
+      const events = firestoreSdk.query(feed, firestoreSdk.orderBy('createdAt','desc'), firestoreSdk.limit(10));
+      let firstSnapshot = true;
+      firestoreSdk.onSnapshot(events, (snapshot) => {
+        if (firstSnapshot) {
+          if (snapshot.metadata.fromCache) return;
+          firstSnapshot = false;
+          return;
+        }
+        snapshot.docChanges().forEach((change) => {
+          if (change.type === 'added') showAlert(change.doc.data());
+        });
+      }, (error) => console.warn('FACEBOOM OBS alert feed unavailable:', error));
+    }).catch((error) => console.warn('FACEBOOM OBS alert connection unavailable:', error));
+  }
+
+  function showAlert(event) {
+    const container = document.getElementById('alerts');
+    const card = document.createElement('div');
+    const icon = document.createElement('div');
+    const copy = document.createElement('div');
+    const heading = document.createElement('strong');
+    const message = document.createElement('span');
+    const type = ['comment','gift','viewer'].includes(event.eventType) ? event.eventType : 'comment';
+    card.className = 'alert ' + type;
+    icon.className = 'alert-icon';
+    icon.textContent = type === 'gift' ? (event.emoji || '🎁') : type === 'viewer' ? '👋' : '💬';
+    copy.className = 'alert-copy';
+    heading.textContent = type === 'viewer' ? 'New viewer joined' : (event.displayName || 'FACEBOOM member');
+    message.textContent = type === 'viewer'
+      ? (event.viewerCount ? (event.viewerCount + ' watching now') : 'joined your live')
+      : type === 'gift'
+        ? (event.message || 'sent you a gift')
+        : (event.message || 'left a comment');
+    copy.append(heading, message);
+    card.append(icon, copy);
+    container.append(card);
+    while (container.children.length > 4) container.firstElementChild.remove();
+    window.setTimeout(() => {
+      card.style.animation = 'alertOut .35s ease-in both';
+      window.setTimeout(() => card.remove(), 380);
+    }, 5200);
+    if (params.get('sound') === '1') playAlertTone(type);
+  }
+
+  function playAlertTone(type) {
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      const context = new AudioContextClass();
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = 'sine';
+      oscillator.frequency.value = type === 'gift' ? 880 : type === 'viewer' ? 660 : 520;
+      gain.gain.setValueAtTime(0.0001, context.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.06, context.currentTime + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.22);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start();
+      oscillator.stop(context.currentTime + 0.23);
+      oscillator.onended = () => context.close();
+    } catch (error) { console.debug('OBS alert tone unavailable:', error); }
+  }
 })();
 </script>
 </body>

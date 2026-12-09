@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { collection, doc, writeBatch, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, limit, runTransaction } from 'firebase/firestore';
+import { collection, deleteDoc, doc, writeBatch, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, limit, runTransaction } from 'firebase/firestore';
 import { Room, RoomEvent } from 'livekit-client';
 import { db } from './firebase';
 import { isTouchDoubleTap } from './liveGestures';
@@ -21,6 +21,9 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   const [overlayLayout, setOverlayLayout] = useState('lower-third');
   const [overlayName, setOverlayName] = useState(profile?.displayName || profile?.fullName || user?.displayName || 'FACEBOOM Creator');
   const [overlayTitle, setOverlayTitle] = useState('Live on FACEBOOM');
+  const [overlayAccessKey, setOverlayAccessKey] = useState('');
+  const [overlaySound, setOverlaySound] = useState(false);
+  const overlayEventRefs = useRef([]);
   const [previewStream, setPreviewStream] = useState(null);
   const [previewReady, setPreviewReady] = useState(false);
   const [previewBusy, setPreviewBusy] = useState(false);
@@ -265,15 +268,30 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       orderBy('createdAt', 'desc'),
       limit(100)
     );
+    let initialSnapshot = true;
     return onSnapshot(commentsQuery, (snapshot) => {
       setComments(snapshot.docs
         .map((item) => ({ id: item.id, ...item.data() }))
         .reverse());
+      if (initialSnapshot) {
+        initialSnapshot = false;
+        return;
+      }
+      if (activeStream.hostUid === user.uid && activeStream.overlayAccessKey) {
+        snapshot.docChanges().forEach((change) => {
+          if (change.type !== 'added') return;
+          const comment = change.doc.data();
+          publishOverlayAlert(activeStream.id, activeStream.overlayAccessKey, `comment_${change.doc.id}`, 'comment', {
+            displayName: comment.senderName || 'A viewer',
+            message: comment.text || ''
+          });
+        });
+      }
     }, (err) => {
       console.error('Live comments:', err);
       setError('Unable to load live comments.');
     });
-  }, [activeStream?.id]);
+  }, [activeStream?.id, activeStream?.hostUid, activeStream?.overlayAccessKey, user.uid]);
 
   useEffect(() => {
     if (!activeStream) {
@@ -322,13 +340,29 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       orderBy('createdAt', 'desc'),
       limit(15)
     );
+    let initialSnapshot = true;
     return onSnapshot(giftsQuery, (snapshot) => {
       setGiftEvents(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
+      if (initialSnapshot) {
+        initialSnapshot = false;
+        return;
+      }
+      if (activeStream?.hostUid === user.uid && activeStream.overlayAccessKey) {
+        snapshot.docChanges().forEach((change) => {
+          if (change.type !== 'added') return;
+          const gift = change.doc.data();
+          publishOverlayAlert(activeStream.id, activeStream.overlayAccessKey, `gift_${change.doc.id}`, 'gift', {
+            displayName: gift.senderName || 'A viewer',
+            message: `sent ${gift.giftName || 'a gift'}`,
+            emoji: gift.emoji || '🎁'
+          });
+        });
+      }
     }, (err) => {
       console.error('Live gifts:', err);
       setError('Unable to load live gifts.');
     });
-  }, [activeStream?.id]);
+  }, [activeStream?.id, activeStream?.hostUid, activeStream?.overlayAccessKey, user.uid]);
 
   useEffect(() => {
     if (!activeStream) { setHeartEvents([]); return undefined; }
@@ -387,6 +421,28 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
     setParticipantCount(1 + currentRoom.remoteParticipants.size);
   }
 
+  async function publishOverlayAlert(streamId, overlayKey, eventId, eventType, details = {}) {
+    if (!streamId || !overlayKey || !eventId) return;
+    try {
+      const eventRef = doc(db, 'liveStreams', streamId, 'overlayFeeds', overlayKey, 'events', eventId);
+      await setDoc(eventRef, {
+        eventType,
+        displayName: String(details.displayName || '').slice(0, 80),
+        message: String(details.message || '').slice(0, 180),
+        emoji: String(details.emoji || '').slice(0, 8),
+        viewerCount: Number.isInteger(details.viewerCount) ? Math.max(0, Math.min(details.viewerCount, 100000)) : 0,
+        createdAt: serverTimestamp()
+      });
+      overlayEventRefs.current.push(eventRef);
+      while (overlayEventRefs.current.length > 12) {
+        const expiredRef = overlayEventRefs.current.shift();
+        await deleteDoc(expiredRef).catch((cleanupError) => console.warn('OBS overlay alert cleanup:', cleanupError));
+      }
+    } catch (err) {
+      console.warn('OBS overlay alert could not be published:', err);
+    }
+  }
+
   function toggleViewerSound() {
     const nextMuted = !viewerMutedRef.current;
     viewerMutedRef.current = nextMuted;
@@ -417,12 +473,22 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
     const nextRoom = new Room({ adaptiveStream: true, dynacast: true });
     nextRoom.on(RoomEvent.TrackSubscribed, (track) => setMediaTracks((all) => [...all, track]));
     nextRoom.on(RoomEvent.TrackUnsubscribed, (track) => setMediaTracks((all) => all.filter((item) => item !== track)));
-    nextRoom.on(RoomEvent.ParticipantConnected, () => updateParticipants(nextRoom));
+    nextRoom.on(RoomEvent.ParticipantConnected, () => {
+      updateParticipants(nextRoom);
+      if (mode === 'host' && stream.overlayAccessKey) {
+        publishOverlayAlert(stream.id, stream.overlayAccessKey, `viewer_${window.crypto.randomUUID()}`, 'viewer', {
+          displayName: 'A new viewer',
+          message: 'joined the live',
+          viewerCount: 1 + nextRoom.remoteParticipants.size
+        });
+      }
+    });
     nextRoom.on(RoomEvent.ParticipantDisconnected, () => updateParticipants(nextRoom));
     nextRoom.on(RoomEvent.Disconnected, () => {
       setMediaTracks([]);
       setParticipantCount(1);
       setActiveStream(null);
+      if (mode === 'host') setOverlayAccessKey('');
       setRoom(null);
     });
     try {
@@ -477,15 +543,24 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
         category: stream.category, coverImageURL: stream.coverImageURL,
         status: 'live', createdAt: serverTimestamp(), lastHeartbeat: serverTimestamp()
       });
-      await connectToStream(stream, 'host', {
+      const overlayKey = window.crypto.randomUUID();
+      overlayEventRefs.current = [];
+      await setDoc(doc(db, 'liveStreams', stream.id, 'overlayFeeds', overlayKey), {
+        hostUid: user.uid,
+        createdAt: serverTimestamp()
+      });
+      const hostStream = { ...stream, overlayAccessKey: overlayKey };
+      await connectToStream(hostStream, 'host', {
         cameraDeviceId: selectedCameraId,
         microphoneDeviceId: selectedMicrophoneId
       });
-      setActiveStream(stream);
-      setStatus('You are live. Keep this page open while broadcasting.');
+      setOverlayAccessKey(overlayKey);
+      setActiveStream(hostStream);
+      setStatus('You are live. Copy the OBS URL with live alerts from the Live Studio controls.');
     } catch (err) {
       console.error('Start broadcast:', err);
       if (streamRef) await updateDoc(streamRef, { status: 'ended', endedAt: serverTimestamp() }).catch(() => {});
+      setOverlayAccessKey('');
       setError(err.message || 'Could not start your broadcast.');
     } finally { setBusy(false); }
   }
@@ -617,7 +692,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       }
       await updateDoc(doc(db, 'liveStreams', activeStream.id), { status: 'ended', endedAt: serverTimestamp() });
       if (room) room.disconnect();
-      setRoom(null); setMediaTracks([]); setActiveStream(null);
+      setRoom(null); setMediaTracks([]); setActiveStream(null); setOverlayAccessKey('');
       setStatus('Your broadcast has ended and everyone has been disconnected.');
     } catch (err) {
       console.error('End live broadcast:', err);
@@ -853,13 +928,18 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
     url.searchParams.set('layout', overlayLayout);
     url.searchParams.set('name', overlayName.trim() || 'FACEBOOM Creator');
     url.searchParams.set('title', overlayTitle.trim() || title.trim() || 'Live on FACEBOOM');
+    if (overlaySound) url.searchParams.set('sound', '1');
+    if (activeStream?.hostUid === user.uid && overlayAccessKey) {
+      url.searchParams.set('stream', activeStream.id);
+      url.searchParams.set('key', overlayAccessKey);
+    }
     return url.toString();
   })();
 
   async function copyObsOverlayUrl() {
     try {
       await navigator.clipboard.writeText(obsOverlayUrl);
-      setStatus('OBS Browser Source URL copied. Paste it into OBS.');
+      setStatus(activeStream && overlayAccessKey ? 'OBS URL with live comment, gift and viewer alerts copied.' : 'OBS Browser Source URL copied. Paste it into OBS.');
     } catch (err) {
       console.warn('Copy OBS overlay URL:', err);
       window.prompt('Copy your free FACEBOOM OBS overlay URL:', obsOverlayUrl);
@@ -960,7 +1040,11 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
             <button type="button" style={muted} onClick={switchCameraFacing} disabled={!cameraEnabled || cameraSwitchBusy}>{cameraSwitchBusy ? 'Switching camera…' : cameraFacing === 'user' ? '🔄 Switch to back camera' : '🔄 Switch to front camera'}</button>
           </div>}
           {activeStream.hostUid === user.uid
-            ? <button type="button" style={{ ...button, background: '#c62828', marginTop: 12 }} disabled={busy} onClick={endBroadcast}>End Live</button>
+            ? <div className="fb-live-obs-live-actions">
+                <button type="button" onClick={copyObsOverlayUrl}>Copy OBS URL with live alerts</button>
+                <small>Includes automatic comment, free gift and new viewer alerts{overlaySound ? ' with sound effects' : ''}. Replace the pre-live Browser Source URL with this one while live.</small>
+                <button type="button" style={{ ...button, background: '#c62828', marginTop: 4 }} disabled={busy} onClick={endBroadcast}>End Live</button>
+              </div>
             : <button type="button" style={{ ...muted, marginTop: 12 }} onClick={leaveBroadcast}>Leave Live</button>}
           <section className="fb-live-poll-panel" aria-label="Live audience poll">
             {activeStream.hostUid === user.uid && (!livePoll || livePoll.status !== 'open') && (
@@ -1082,6 +1166,10 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
                 </label>
                 <label>Live title
                   <input value={overlayTitle} onChange={(event) => setOverlayTitle(event.target.value.slice(0, 72))} maxLength={72} placeholder="Your live title" />
+                </label>
+                <label className="fb-live-obs-sound-toggle">
+                  <input type="checkbox" checked={overlaySound} onChange={(event) => setOverlaySound(event.target.checked)} />
+                  Play a free sound effect for each OBS alert
                 </label>
               </div>
               <div className="fb-live-obs-preview-wrap">
