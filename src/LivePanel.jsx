@@ -217,6 +217,17 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   }, []);
 
   useEffect(() => {
+    if (!activeStream) return undefined;
+    const streamRef = doc(db, 'liveStreams', activeStream.id);
+    return onSnapshot(streamRef, (snapshot) => {
+      if (!snapshot.exists()) return;
+      setActiveStream((current) => current?.id === activeStream.id
+        ? { ...current, ...snapshot.data() }
+        : current);
+    }, (err) => console.warn('Live stream updates:', err));
+  }, [activeStream?.id]);
+
+  useEffect(() => {
     if (!activeStream || activeStream.hostUid !== user.uid) return undefined;
     const heartbeat = () => updateDoc(doc(db, 'liveStreams', activeStream.id), { lastHeartbeat: serverTimestamp() })
       .catch((err) => console.warn('Live heartbeat:', err));
