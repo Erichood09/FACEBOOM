@@ -3797,6 +3797,14 @@ test('Live Q&A requires host enablement, limits viewer questions and lets only t
   });
   await assertSucceeds(questionBatch.commit());
 
+  const visibleQuestions = await assertSucceeds(getDocs(query(
+    collection(bobDb, 'liveStreams', 'qna-live-room', 'questions'),
+    orderBy('createdAt', 'desc'),
+    limit(30)
+  )));
+  assert.equal(visibleQuestions.size, 1);
+  await assertFails(getDocs(collection(bobDb, 'liveStreams', 'qna-live-room', 'questions')));
+
   await assertSucceeds(updateDoc(doc(aliceDb, 'liveStreams/qna-live-room/questions/bob-question'), {
     pinned: true, updatedAt: serverTimestamp(),
   }));
