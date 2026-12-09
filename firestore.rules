@@ -1626,7 +1626,7 @@ service cloud.firestore {
             && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live'
             && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid == request.auth.uid
             && exists(/databases/$(database)/documents/liveStreams/$(streamId)/overlayFeeds/$(overlayKey))
-            && request.resource.data.eventType in ['comment', 'gift', 'viewer']
+            && request.resource.data.eventType in ['comment', 'gift', 'viewer', 'heart']
             && request.resource.data.displayName is string
             && request.resource.data.displayName.size() <= 80
             && request.resource.data.message is string
