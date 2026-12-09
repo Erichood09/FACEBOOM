@@ -761,7 +761,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   async function writeLiveEvent(eventType, collectionName, eventData) {
     if (!activeStream) throw new Error('No active live broadcast.');
     const eventRef = doc(collection(db, 'liveStreams', activeStream.id, collectionName));
-    const limiterRef = doc(db, 'liveStreams', activeStream.id, 'liveRateLimits', user.uid);
+    const limiterRef = doc(db, 'liveStreams', activeStream.id, 'questionRateLimits', user.uid);
     await runTransaction(db, async (transaction) => {
       const limiterSnapshot = await transaction.get(limiterRef);
       const lastActionAt = limiterSnapshot.exists() ? limiterSnapshot.data().lastActionAt : null;
@@ -828,9 +828,8 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
         });
         transaction.set(limiterRef, {
           uid: user.uid,
-          eventType: 'question',
-          eventId: questionRef.id,
-          lastActionAt: serverTimestamp()
+          questionId: questionRef.id,
+          lastQuestionAt: serverTimestamp()
         });
       });
       lastQuestionAt.current = Date.now();
