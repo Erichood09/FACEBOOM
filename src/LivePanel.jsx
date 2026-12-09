@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { collection, doc, writeBatch, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, limit, runTransaction } from 'firebase/firestore';
 import { Room, RoomEvent } from 'livekit-client';
 import { db } from './firebase';
+import { isTouchDoubleTap } from './liveGestures';
 
 const tokenEndpoint = import.meta.env.VITE_LIVEKIT_TOKEN_URL || '';
 const livekitUrl = import.meta.env.VITE_LIVEKIT_WS_URL || '';
@@ -527,7 +528,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   function handleLiveStagePointerUp(event) {
     if (event.pointerType !== 'touch' || event.target.closest('button, input, textarea, form, a')) return;
     const currentTime = Date.now();
-    if (currentTime - lastStageTapAt.current < 320) {
+    if (isTouchDoubleTap(event.pointerType, lastStageTapAt.current, currentTime)) {
       lastStageTapAt.current = 0;
       sendHeart();
     } else {
