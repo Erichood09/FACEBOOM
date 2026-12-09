@@ -185,7 +185,9 @@ export default function MessagesPanel({ user, profile, onBack, initialConversati
   useEffect(() => {
     inboxCursorRef.current = null;
     inboxHasLoadedOlderRef.current = false;
+    setConversations([]);
     setOlderConversations([]);
+    setInboxLoaded(false);
     setInboxHasMore(false);
     const inboxQuery = query(
       collection(db, 'users', user.uid, 'inbox'),
@@ -208,7 +210,7 @@ export default function MessagesPanel({ user, profile, onBack, initialConversati
 
   const allConversations = useMemo(() => {
     const merged = new Map();
-    [...conversations, ...olderConversations].forEach((item) => merged.set(item.id, item));
+    [...olderConversations, ...conversations].forEach((item) => merged.set(item.id, item));
     return [...merged.values()].sort((a, b) => {
       const activityDifference = (b.updatedAt?.toMillis?.() || 0) - (a.updatedAt?.toMillis?.() || 0);
       return activityDifference || b.id.localeCompare(a.id);
