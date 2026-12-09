@@ -1239,11 +1239,19 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
             : <button type="button" style={{ ...muted, marginTop: 12 }} onClick={leaveBroadcast}>Leave Live</button>}
           <section className="fb-live-qna-panel" aria-label="Live audience Q&A">
             <div className="fb-live-qna-heading">
-              <div><h3>🙋 Live Q&A</h3><p>Let viewers send questions for you to answer during the broadcast.</p></div>
+              <div>
+                <h3>🙋 Live Q&A</h3>
+                <p>Let viewers send questions for you to answer during the broadcast.</p>
+                {activeStream.hostUid === user.uid && (
+                  <p className="fb-live-qna-count" role="status">
+                    {liveQuestions.filter((question) => question.status === 'open').length} awaiting · {liveQuestions.length} total
+                  </p>
+                )}
+              </div>
               {activeStream.hostUid === user.uid
                 ? <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                     <button type="button" disabled={qnaBusy} onClick={toggleLiveQna}>{qnaBusy ? 'Updating…' : activeStream.qnaEnabled ? 'Pause Q&A' : 'Open Q&A'}</button>
-                    <button type="button" style={muted} onClick={() => setQnaShowClosed((value) => !value)}>{qnaShowClosed ? 'Show open only' : 'Show all questions'}</button>
+                    <button type="button" style={muted} aria-pressed={!qnaShowClosed} onClick={() => setQnaShowClosed((value) => !value)}>{qnaShowClosed ? 'Show open only' : 'Show all questions'}</button>
                   </div>
                 : <span className={activeStream.qnaEnabled ? 'is-open' : 'is-paused'}>{activeStream.qnaEnabled ? 'QUESTIONS OPEN' : 'Q&A PAUSED'}</span>}
             </div>
@@ -1254,7 +1262,12 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
                 <small>One question every 10 seconds. Your question is visible to people in this live room.</small>
               </form>
             )}
-            <div className="fb-live-qna-list" aria-live="polite">
+            <div className="fb-live-qna-list" aria-live="polite" aria-relevant="additions text">
+              {orderedLiveQuestions.length === 0 && liveQuestions.length > 0 && (
+                <p className="fb-live-qna-empty">
+                  {qnaShowClosed ? 'No questions are currently open.' : 'No open questions. Switch to all questions to review answered or closed questions.'}
+                </p>
+              )}
               {orderedLiveQuestions.slice(0, 12).map((question) => (
                 <article className={question.pinned ? 'fb-live-qna-question is-pinned' : 'fb-live-qna-question'} key={question.id}>
                   <div className="fb-live-qna-question-copy">
