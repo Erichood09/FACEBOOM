@@ -749,6 +749,22 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
     setStatus('You left the live broadcast.');
   }
 
+  async function exitLiveRoom() {
+    if (!activeStream) {
+      onBack();
+      return;
+    }
+    if (activeStream.hostUid === user.uid) {
+      const confirmed = window.confirm('End your FACEBOOM Live broadcast and disconnect everyone watching?');
+      if (!confirmed) return;
+      const ended = await endBroadcast();
+      if (ended) onBack();
+      return;
+    }
+    await leaveBroadcast();
+    onBack();
+  }
+
   async function endBroadcast() {
     if (!activeStream || activeStream.hostUid !== user.uid) return;
     setBusy(true);
@@ -767,9 +783,11 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       if (room) room.disconnect();
       setRoom(null); setMediaTracks([]); setActiveStream(null); setOverlayAccessKey('');
       setStatus('Your broadcast has ended and everyone has been disconnected.');
+      return true;
     } catch (err) {
       console.error('End live broadcast:', err);
       setError(err.message || 'Could not end the broadcast cleanly. Please try again.');
+      return false;
     } finally { setBusy(false); }
   }
 
@@ -1129,7 +1147,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       `}</style>
       <div className="fb-live-topbar" style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 16 }}>
         <div><h2 style={{ color: '#1877f2', margin: 0 }}>🔴 FACEBOOM Live</h2><p style={{ color: '#687684', margin: '5px 0 0' }}>Broadcast live and watch other members.</p></div>
-        <button type="button" style={muted} onClick={onBack}>Back to Home</button>
+        <button type="button" style={muted} onClick={exitLiveRoom}>{activeStream ? (activeStream.hostUid === user.uid ? (busy ? 'Ending…' : 'End broadcast & exit') : 'Leave Live & exit') : 'Back to Home'}</button>
       </div>
       {!liveReady && <p role="status" style={{ color: '#7a4b00', background: '#fff7e6', border: '1px solid #f0d28a', padding: 12, borderRadius: 8 }}>Live video is not connected yet. The LiveKit and secure token service setup must be completed before members can start or watch broadcasts.</p>}
       {error && <p role="alert" style={{ color: '#b42318', background: '#fff1f0', padding: 10, borderRadius: 8 }}>{error}</p>}
@@ -1147,7 +1165,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
                 </label>
               </>}
               <button type="button" aria-label="Share live broadcast" onClick={shareLiveBroadcast}>↗ Share</button>
-              <button type="button" aria-label="Back to Live" title="Back to Live" onClick={onBack}>✕</button>
+              <button type="button" aria-label={activeStream.hostUid === user.uid ? "End broadcast and exit" : "Leave live and exit"} title={activeStream.hostUid === user.uid ? "End broadcast and exit" : "Leave live and exit"} onClick={exitLiveRoom} disabled={busy}>✕</button>
             </div>
           </div>
           <div className="fb-live-video-stage" style={{ position: 'relative', touchAction: 'manipulation' }} onDoubleClick={sendHeart} onPointerUp={handleLiveStagePointerUp} title="Double-click or double-tap the video to send a heart">
