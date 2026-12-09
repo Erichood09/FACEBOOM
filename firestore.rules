@@ -1701,7 +1701,11 @@ service cloud.firestore {
 
       // LIVE Q&A. Viewers can submit public questions only while the host has enabled Q&A.
       match /questions/{questionId} {
-        allow read: if activeMember()
+        allow get: if activeMember()
+          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live';
+        allow list: if activeMember()
+          && request.query.limit != null
+          && request.query.limit <= 30
           && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live';
         allow create: if activeMember()
           && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live'
