@@ -34,6 +34,8 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   const videoHostRef = useRef(null);
   const stageCardRef = useRef(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [viewerMuted, setViewerMuted] = useState(true);
+  const viewerMutedRef = useRef(true);
   const [mediaTracks, setMediaTracks] = useState([]);
   const [now, setNow] = useState(Date.now());
   const liveReady = Boolean(tokenEndpoint && livekitUrl);
@@ -218,6 +220,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
         element.autoplay = true;
         element.playsInline = true;
         element.controls = false;
+        element.muted = viewerMutedRef.current;
         element.style.width = '100%';
         element.style.height = '68vh';
         element.style.maxHeight = '720px';
@@ -226,6 +229,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
         element.style.background = '#111';
       } else {
         element.autoplay = true;
+        element.muted = viewerMutedRef.current;
       }
       host.appendChild(element);
       attached.push(track);
@@ -240,6 +244,16 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   function updateParticipants(currentRoom) {
     setParticipantCount(1 + currentRoom.remoteParticipants.size);
   }
+
+  function toggleViewerSound() {
+    const nextMuted = !viewerMutedRef.current;
+    viewerMutedRef.current = nextMuted;
+    setViewerMuted(nextMuted);
+    videoHostRef.current?.querySelectorAll('audio, video').forEach((element) => {
+      element.muted = nextMuted;
+    });
+  }
+
 
   async function connectToStream(stream, mode) {
     if (!tokenEndpoint || !livekitUrl) {
@@ -591,6 +605,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
             <div><strong style={{ color: '#ff6682' }}>● LIVE</strong><h3 style={{ margin: '5px 0' }}>{activeStream.title}</h3><p style={{ margin: 0 }}>Hosted by {activeStream.hostName} · 👥 {participantCount} watching</p></div>
             <div className="fb-live-stage-actions">
               <button type="button" aria-label="Toggle full screen" title={isFullscreen ? 'Exit full screen' : 'Enter full screen'} onClick={toggleLiveFullscreen}>{isFullscreen ? '⤢ Exit' : '⛶ Full screen'}</button>
+              {activeStream.hostUid !== user.uid && <button type="button" aria-label={viewerMuted ? 'Turn live sound on' : 'Mute live sound'} onClick={toggleViewerSound}>{viewerMuted ? '🔇 Sound on' : '🔊 Mute'}</button>}
               <button type="button" aria-label="Share live broadcast" onClick={shareLiveBroadcast}>↗ Share</button>
               <button type="button" aria-label="Back to Live" title="Back to Live" onClick={onBack}>✕</button>
             </div>
