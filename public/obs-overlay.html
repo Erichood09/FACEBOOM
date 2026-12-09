@@ -29,7 +29,7 @@
   .vertical .tag { top:5%;right:6%; }
   .vertical .frame { inset:22px;border-radius:32px; }
   .vertical .corner { width:58px;height:58px; }
-  .minimal .frame,.minimal .corner { display:none; }
+  .lower-only .frame,.lower-only .corner { display:none; }
   @keyframes rise { from {opacity:0;transform:translateY(28px) scale(.97)} to {opacity:1;transform:translateY(0) scale(1)} }
   @keyframes livePulse { 0%,100% {opacity:1;box-shadow:0 0 0 0 rgba(255,69,107,.6)} 50% {opacity:.7;box-shadow:0 0 0 8px rgba(255,69,107,0)} }
   @keyframes framePulse { 0%,100% {opacity:.72;filter:hue-rotate(0deg)} 50% {opacity:1;filter:hue-rotate(18deg)} }
@@ -61,7 +61,7 @@
   document.documentElement.style.setProperty('--accent', accent);
   document.documentElement.style.setProperty('--accent2', accent2);
   const canvas = document.getElementById('canvas');
-  if (layout === 'frame') canvas.classList.add('minimal');
+  if (layout === 'lower-third') canvas.classList.add('lower-only');
   if (layout === 'vertical') canvas.classList.add('vertical');
   const safeText = (value, fallback, max) => (value || '').trim().slice(0,max) || fallback;
   document.getElementById('title').textContent = safeText(params.get('title'),'Live on FACEBOOM',72);
