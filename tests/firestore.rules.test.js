@@ -3756,7 +3756,8 @@ test('OBS overlay feeds expose only bounded sanitized alerts through the random 
   );
   const publicEvents = await assertSucceeds(getDocs(eventQuery));
   assert.equal(publicEvents.size, 2);
-  assert.equal(publicEvents.docs[0].data().message, 'Hello everyone');
+  assert.equal(publicEvents.docs.find((item) => item.id === 'comment_1')?.data().message, 'Hello everyone');
+  assert.equal(publicEvents.docs.find((item) => item.id === 'heart_1')?.data().message, 'sent a heart');
   await assertFails(getDocs(query(
     collection(publicDb, `${feedPath}/events`),
     orderBy('createdAt', 'desc')
