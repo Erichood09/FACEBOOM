@@ -11,6 +11,7 @@ import {
   collection,
   deleteDoc,
   deleteField,
+  documentId,
   doc,
   getDoc,
   getDocs,
@@ -50,6 +51,41 @@ async function seed(path, data) {
     await setDoc(doc(context.firestore(), path), data);
   });
 }
+
+test('a member can read their friends in bounded cursor pages but other members cannot', async () => {
+  const firstTime = new Date('2026-02-03T00:00:00.000Z');
+  const secondTime = new Date('2026-02-02T00:00:00.000Z');
+  await seed('users/alice/friends/bob', {
+    uid: 'bob', fullName: 'Bob', friendSince: firstTime,
+  });
+  await seed('users/alice/friends/carol', {
+    uid: 'carol', fullName: 'Carol', friendSince: secondTime,
+  });
+
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const malloryDb = testEnv.authenticatedContext('mallory').firestore();
+  const firstPage = await assertSucceeds(getDocs(query(
+    collection(aliceDb, 'users', 'alice', 'friends'),
+    orderBy('friendSince', 'desc'),
+    orderBy(documentId(), 'asc'),
+    limit(1)
+  )));
+  assert.deepEqual(firstPage.docs.map((item) => item.id), ['bob']);
+
+  const secondPage = await assertSucceeds(getDocs(query(
+    collection(aliceDb, 'users', 'alice', 'friends'),
+    orderBy('friendSince', 'desc'),
+    orderBy(documentId(), 'asc'),
+    startAfter(firstPage.docs[0]),
+    limit(1)
+  )));
+  assert.deepEqual(secondPage.docs.map((item) => item.id), ['carol']);
+  await assertFails(getDocs(query(
+    collection(malloryDb, 'users', 'alice', 'friends'),
+    orderBy('friendSince', 'desc'),
+    limit(1)
+  )));
+});
 
 test('legacy inbox repair preserves conversation activity time and rejects forged ordering', async () => {
   const activityTime = new Date('2026-01-02T03:04:05.000Z');

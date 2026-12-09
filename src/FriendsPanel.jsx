@@ -7,6 +7,9 @@ import {
   getDoc,
   getDocs,
   onSnapshot,
+  orderBy,
+  limit,
+  startAfter,
   query,
   runTransaction,
   serverTimestamp,
@@ -34,7 +37,13 @@ export default function FriendsPanel({ user, profile, onBack }) {
   const [people, setPeople] = useState([]);
   const [incoming, setIncoming] = useState([]);
   const [outgoing, setOutgoing] = useState([]);
-  const [friends, setFriends] = useState([]);
+  const [liveFriends, setLiveFriends] = useState([]);
+  const [olderFriends, setOlderFriends] = useState([]);
+  const [friendsCursor, setFriendsCursor] = useState(null);
+  const [olderFriendsCursor, setOlderFriendsCursor] = useState(null);
+  const [friendsHasMore, setFriendsHasMore] = useState(true);
+  const [friendsLoaded, setFriendsLoaded] = useState(false);
+  const [loadingMoreFriends, setLoadingMoreFriends] = useState(false);
   const [blockedUserIds, setBlockedUserIds] = useState([]);
   const [blockedByUserIds, setBlockedByUserIds] = useState([]);
   const [blockListsLoaded, setBlockListsLoaded] = useState(false);
@@ -93,7 +102,12 @@ export default function FriendsPanel({ user, profile, onBack }) {
       where('fromUid', '==', user.uid),
       where('status', '==', 'pending')
     );
-    const friendsRef = collection(db, 'users', user.uid, 'friends');
+    const friendsRef = query(
+      collection(db, 'users', user.uid, 'friends'),
+      orderBy('friendSince', 'desc'),
+      orderBy(documentId(), 'asc'),
+      limit(50)
+    );
 
     const unsubIncoming = onSnapshot(incomingQuery, (snapshot) => {
       setIncoming(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })).filter((item) => item.status === 'pending'));
@@ -104,8 +118,14 @@ export default function FriendsPanel({ user, profile, onBack }) {
     }, (err) => setError(err.message || 'Unable to load sent requests.'));
 
     const unsubFriends = onSnapshot(friendsRef, (snapshot) => {
-      setFriends(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
-    }, (err) => setError(err.message || 'Unable to load your friends.'));
+      setLiveFriends(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
+      setFriendsCursor(snapshot.docs.at(-1) || null);
+      setFriendsLoaded(true);
+      setFriendsHasMore(snapshot.docs.length === 50);
+    }, (err) => {
+      setFriendsLoaded(true);
+      setError(err.message || 'Unable to load your friends.');
+    });
 
     return () => {
       unsubIncoming();
@@ -200,6 +220,8 @@ export default function FriendsPanel({ user, profile, onBack }) {
     return () => { active = false; };
   }, [blockedUserIds]);
 
+  const friendsById = new Map([...liveFriends, ...olderFriends].map((friend) => [friend.uid || friend.id, friend]));
+  const friends = [...friendsById.values()];
   const visibleFriends = (blockListsFailed ? [] : friends).filter((friend) =>
     !blockedUserIds.includes(friend.uid || friend.id)
     && !blockedByUserIds.includes(friend.uid || friend.id)
@@ -217,6 +239,39 @@ export default function FriendsPanel({ user, profile, onBack }) {
     !isFriend(request.toUid)
     && `${request.toName || ''} ${request.toUsername || ''}`.toLowerCase().includes(searchTerm)
   );
+
+  async function loadOlderFriends() {
+    if (loadingMoreFriends || !friendsHasMore) return;
+    const cursor = olderFriendsCursor || friendsCursor;
+    if (!cursor) {
+      setFriendsHasMore(false);
+      return;
+    }
+    setLoadingMoreFriends(true);
+    setError('');
+    try {
+      const nextPage = await getDocs(query(
+        collection(db, 'users', user.uid, 'friends'),
+        orderBy('friendSince', 'desc'),
+        orderBy(documentId(), 'asc'),
+        startAfter(cursor),
+        limit(50)
+      ));
+      const page = nextPage.docs.map((item) => ({ id: item.id, ...item.data() }));
+      setOlderFriends((current) => {
+        const merged = new Map(current.map((friend) => [friend.uid || friend.id, friend]));
+        page.forEach((friend) => merged.set(friend.uid || friend.id, friend));
+        return [...merged.values()];
+      });
+      setOlderFriendsCursor(nextPage.docs.at(-1) || cursor);
+      setFriendsHasMore(nextPage.docs.length === 50);
+    } catch (err) {
+      console.error('Load older friends:', err);
+      setError(err.message || 'Unable to load older friends. Please try again.');
+    } finally {
+      setLoadingMoreFriends(false);
+    }
+  }
 
   function isFriend(uid) {
     return friends.some((friend) => friend.uid === uid || friend.id === uid);
@@ -405,6 +460,8 @@ export default function FriendsPanel({ user, profile, onBack }) {
       batch.delete(doc(db, 'users', otherUid, 'friends', user.uid));
       acceptedRequests.forEach((requestDoc) => batch.delete(requestDoc.ref));
       await batch.commit();
+      setLiveFriends((current) => current.filter((item) => (item.uid || item.id) !== otherUid));
+      setOlderFriends((current) => current.filter((item) => (item.uid || item.id) !== otherUid));
       setMessage('Friend removed. You can send or receive a new friend request later.');
     } catch (err) {
       console.error('Remove friend error:', err);
@@ -583,7 +640,7 @@ export default function FriendsPanel({ user, profile, onBack }) {
 
       {activeTab === 'friends' && (
         <div className="fb-people-list">
-          <input className="fb-search-input" type="search" aria-label="Search friends" placeholder="Search your friends..." value={searchText} onChange={(event) => setSearchText(event.target.value)} />
+          <input className="fb-search-input" type="search" aria-label="Search friends" placeholder="Search loaded friends..." value={searchText} onChange={(event) => setSearchText(event.target.value)} />
           {filteredFriends.map((friend) => (
             <div className="fb-person-card" key={friend.uid || friend.id}>
               {friend.photoURL ? (
@@ -612,7 +669,13 @@ export default function FriendsPanel({ user, profile, onBack }) {
               </div>
             </div>
           ))}
-          {filteredFriends.length === 0 && <p className="fb-empty-state">{visibleFriends.length === 0 ? 'Your accepted friends will appear here.' : 'No friends match your search.'}</p>}
+          {filteredFriends.length === 0 && <p className="fb-empty-state">{visibleFriends.length === 0 ? 'Your accepted friends will appear here.' : 'No loaded friends match your search. Load older friends to search further.'}</p>}
+          {friendsLoaded && friendsHasMore && (
+            <button className="fb-refresh-button" onClick={loadOlderFriends} disabled={loadingMoreFriends}>
+              {loadingMoreFriends ? 'Loading older friends...' : 'Load older friends'}
+            </button>
+          )}
+          {!friendsHasMore && visibleFriends.length > 0 && <p className="fb-empty-state">You have reached the end of your friends list.</p>}
         </div>
       )}
     </section>
