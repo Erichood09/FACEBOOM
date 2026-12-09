@@ -2773,3 +2773,7 @@ body { background: var(--fb-page); color: var(--fb-text); }
   .fb-image-crop-editor { grid-template-columns:1fr; }
   .fb-profile-crop-preview { margin-inline:auto; }
 }
+
+
+/* Crop zoom preview stays clipped to the same saved-image frame. */
+.fb-profile-crop-preview img, .fb-cover-crop-preview img { transform-origin:center; transition:transform .08s ease-out; }
