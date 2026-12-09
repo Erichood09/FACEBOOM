@@ -23,6 +23,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   const guestConnectStarted = useRef(false);
   const [heartEvents, setHeartEvents] = useState([]);
   const lastHeartAt = useRef(0);
+  const lastStageTapAt = useRef(0);
   const [draft, setDraft] = useState('');
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
@@ -523,6 +524,17 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
     }
   }
 
+  function handleLiveStagePointerUp(event) {
+    if (event.pointerType !== 'touch' || event.target.closest('button, input, textarea, form, a')) return;
+    const currentTime = Date.now();
+    if (currentTime - lastStageTapAt.current < 320) {
+      lastStageTapAt.current = 0;
+      sendHeart();
+    } else {
+      lastStageTapAt.current = currentTime;
+    }
+  }
+
   async function sendHeart() {
     if (!activeStream) return;
     const currentTime = Date.now();
@@ -610,7 +622,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
               <button type="button" aria-label="Back to Live" title="Back to Live" onClick={onBack}>✕</button>
             </div>
           </div>
-          <div className="fb-live-video-stage" style={{ position: 'relative', touchAction: 'manipulation' }} onDoubleClick={sendHeart} title="Double-click or double-tap to send a heart">
+          <div className="fb-live-video-stage" style={{ position: 'relative', touchAction: 'manipulation' }} onDoubleClick={sendHeart} onPointerUp={handleLiveStagePointerUp} title="Double-click or double-tap the video to send a heart">
             <div ref={videoHostRef} className="fb-live-video-host" style={{ minHeight: 220, background: '#111', borderRadius: 10, overflow: 'hidden', display: 'grid', gap: 4, gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', alignItems: 'center' }} />
             <div className="fb-live-floating-hearts" aria-live="polite" style={{ position: 'absolute', right: 18, bottom: 14, display: 'flex', flexDirection: 'column-reverse', gap: 4, pointerEvents: 'none' }}>
               {heartEvents.slice(0, 5).map((heart) => (
