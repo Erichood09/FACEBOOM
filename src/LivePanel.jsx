@@ -3,6 +3,7 @@ import { collection, doc, writeBatch, onSnapshot, orderBy, query, serverTimestam
 import { Room, RoomEvent } from 'livekit-client';
 import { db } from './firebase';
 import { isTouchDoubleTap } from './liveGestures';
+import { uploadToCloudinary } from './cloudinary';
 
 const tokenEndpoint = import.meta.env.VITE_LIVEKIT_TOKEN_URL || '';
 const livekitUrl = import.meta.env.VITE_LIVEKIT_WS_URL || '';
@@ -13,6 +14,9 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   const initialJoinAttempted = useRef(false);
   const [activeStream, setActiveStream] = useState(null);
   const [title, setTitle] = useState('');
+  const [coverFile, setCoverFile] = useState(null);
+  const [coverPreview, setCoverPreview] = useState('');
+  const [liveCategory, setLiveCategory] = useState('Talk');
   const [comments, setComments] = useState([]);
   const [giftEvents, setGiftEvents] = useState([]);
   const [giftBusy, setGiftBusy] = useState(false);
@@ -31,16 +35,26 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   const [busy, setBusy] = useState(false);
   const [participantCount, setParticipantCount] = useState(1);
   const [cameraEnabled, setCameraEnabled] = useState(true);
+  const [cameraFacing, setCameraFacing] = useState('user');
+  const [cameraSwitchBusy, setCameraSwitchBusy] = useState(false);
   const [microphoneEnabled, setMicrophoneEnabled] = useState(true);
   const [room, setRoom] = useState(null);
   const videoHostRef = useRef(null);
   const stageCardRef = useRef(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [viewerMuted, setViewerMuted] = useState(true);
+  const [viewerVolume, setViewerVolume] = useState(0.8);
   const viewerMutedRef = useRef(true);
   const [mediaTracks, setMediaTracks] = useState([]);
   const [now, setNow] = useState(Date.now());
   const liveReady = Boolean(tokenEndpoint && livekitUrl);
+
+  useEffect(() => {
+    if (!coverFile) { setCoverPreview(''); return undefined; }
+    const previewUrl = URL.createObjectURL(coverFile);
+    setCoverPreview(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [coverFile]);
 
   useEffect(() => {
     const syncFullscreen = () => setIsFullscreen(Boolean(document.fullscreenElement));
@@ -212,6 +226,12 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   }, [activeStream?.id]);
 
   useEffect(() => {
+    videoHostRef.current?.querySelectorAll('audio, video').forEach((element) => {
+      element.volume = viewerVolume;
+    });
+  }, [viewerVolume, mediaTracks]);
+
+  useEffect(() => {
     if (!videoHostRef.current) return undefined;
     const host = videoHostRef.current;
     host.replaceChildren();
@@ -306,13 +326,27 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   async function startBroadcast(event) {
     event.preventDefault();
     if (!title.trim() || busy) return;
+    if (coverFile && (!coverFile.type.startsWith('image/') || coverFile.size > 5 * 1024 * 1024)) {
+      setError('Choose an image no larger than 5 MB for your live cover.');
+      return;
+    }
     setBusy(true); setError(''); setStatus('');
     let streamRef = null;
     try {
+      const uploadedCover = coverFile ? await uploadToCloudinary(coverFile) : null;
       streamRef = doc(collection(db, 'liveStreams'));
-      const stream = { id: streamRef.id, hostUid: user.uid, hostName: profile.fullName || user.displayName || 'FACEBOOM member', title: title.trim(), status: 'live' };
+      const stream = {
+        id: streamRef.id,
+        hostUid: user.uid,
+        hostName: profile.fullName || user.displayName || 'FACEBOOM member',
+        title: title.trim(),
+        category: liveCategory,
+        coverImageURL: uploadedCover?.url || '',
+        status: 'live'
+      };
       await setDoc(streamRef, {
         hostUid: stream.hostUid, hostName: stream.hostName, title: stream.title,
+        category: stream.category, coverImageURL: stream.coverImageURL,
         status: 'live', createdAt: serverTimestamp(), lastHeartbeat: serverTimestamp()
       });
       await connectToStream(stream, 'host');
@@ -383,7 +417,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   }
 
   async function toggleCamera() {
-    if (!room || activeStream?.hostUid !== user.uid) return;
+    if (!room) return;
     try {
       const nextEnabled = !cameraEnabled;
       await room.localParticipant.setCameraEnabled(nextEnabled);
@@ -395,7 +429,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   }
 
   async function toggleMicrophone() {
-    if (!room || activeStream?.hostUid !== user.uid) return;
+    if (!room) return;
     try {
       const nextEnabled = !microphoneEnabled;
       await room.localParticipant.setMicrophoneEnabled(nextEnabled);
@@ -403,6 +437,29 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
     } catch (err) {
       console.error('Toggle live microphone:', err);
       setError('Could not change the microphone setting.');
+    }
+  }
+
+  async function switchCameraFacing() {
+    if (!room || !cameraEnabled || cameraSwitchBusy) return;
+    const videoPublication = [...room.localParticipant.videoTrackPublications.values()].find((publication) => publication.track);
+    const videoTrack = videoPublication?.track;
+    if (!videoTrack || typeof videoTrack.restartTrack !== 'function') {
+      setError('Camera switching is not available in this browser.');
+      return;
+    }
+    const nextFacing = cameraFacing === 'user' ? 'environment' : 'user';
+    setCameraSwitchBusy(true);
+    setError('');
+    try {
+      await videoTrack.restartTrack({ facingMode: nextFacing });
+      setCameraFacing(nextFacing);
+      setStatus(nextFacing === 'environment' ? 'Switched to the back camera.' : 'Switched to the front camera.');
+    } catch (err) {
+      console.error('Switch live camera:', err);
+      setError('Could not switch cameras. Check browser camera permissions and try again.');
+    } finally {
+      setCameraSwitchBusy(false);
     }
   }
 
@@ -618,13 +675,18 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
             <div><strong style={{ color: '#ff6682' }}>● LIVE</strong><h3 style={{ margin: '5px 0' }}>{activeStream.title}</h3><p style={{ margin: 0 }}>Hosted by {activeStream.hostName} · 👥 {participantCount} watching</p></div>
             <div className="fb-live-stage-actions">
               <button type="button" aria-label="Toggle full screen" title={isFullscreen ? 'Exit full screen' : 'Enter full screen'} onClick={toggleLiveFullscreen}>{isFullscreen ? '⤢ Exit' : '⛶ Full screen'}</button>
-              {activeStream.hostUid !== user.uid && <button type="button" aria-label={viewerMuted ? 'Turn live sound on' : 'Mute live sound'} onClick={toggleViewerSound}>{viewerMuted ? '🔇 Sound on' : '🔊 Mute'}</button>}
+              {activeStream.hostUid !== user.uid && <>
+                <button type="button" aria-label={viewerMuted ? 'Turn live sound on' : 'Mute live sound'} onClick={toggleViewerSound}>{viewerMuted ? '🔇 Sound on' : '🔊 Mute'}</button>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#fff', fontSize: 12 }} title="Live volume">🔊
+                  <input type="range" aria-label="Live volume" min="0" max="1" step="0.05" value={viewerVolume} onChange={(event) => setViewerVolume(Number(event.target.value))} style={{ width: 88 }} />
+                </label>
+              </>}
               <button type="button" aria-label="Share live broadcast" onClick={shareLiveBroadcast}>↗ Share</button>
               <button type="button" aria-label="Back to Live" title="Back to Live" onClick={onBack}>✕</button>
             </div>
           </div>
           <div className="fb-live-video-stage" style={{ position: 'relative', touchAction: 'manipulation' }} onDoubleClick={sendHeart} onPointerUp={handleLiveStagePointerUp} title="Double-click or double-tap the video to send a heart">
-            <div ref={videoHostRef} className="fb-live-video-host" style={{ minHeight: 220, background: '#111', borderRadius: 10, overflow: 'hidden', display: 'grid', gap: 4, gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', alignItems: 'center' }} />
+            <div ref={videoHostRef} className="fb-live-video-host" style={{ minHeight: 220, background: activeStream.coverImageURL ? `linear-gradient(#0002, #0002), url("${activeStream.coverImageURL}") center / cover` : '#111', borderRadius: 10, overflow: 'hidden', display: 'grid', gap: 4, gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', alignItems: 'center' }} />
             <div className="fb-live-floating-hearts" aria-live="polite" style={{ position: 'absolute', right: 18, bottom: 14, display: 'flex', flexDirection: 'column-reverse', gap: 4, pointerEvents: 'none' }}>
               {heartEvents.slice(0, 5).map((heart) => (
                 <span key={heart.id} style={{ fontSize: 27, animation: 'faceboomHeartFloat 1800ms ease-out both' }} title={heart.senderName || 'Live reaction'}>❤️</span>
@@ -674,13 +736,14 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
               {room && <span style={{ color: '#187a3d', fontSize: 13 }}>You are connected as a guest.</span>}
             </div>
           )}
-          {activeStream.hostUid === user.uid ? (
-            <div className="fb-live-host-controls" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
-              <button type="button" style={muted} onClick={toggleMicrophone}>{microphoneEnabled ? '🎙️ Mute microphone' : '🔇 Turn microphone on'}</button>
-              <button type="button" style={muted} onClick={toggleCamera}>{cameraEnabled ? '📷 Turn camera off' : '📷 Turn camera on'}</button>
-              <button type="button" style={{ ...button, background: '#c62828' }} disabled={busy} onClick={endBroadcast}>End Live</button>
-            </div>
-          ) : <button type="button" style={{ ...muted, marginTop: 12 }} onClick={leaveBroadcast}>Leave Live</button>}
+          {room && <div className="fb-live-host-controls" aria-label="Your live audio and video controls" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+            <button type="button" style={muted} onClick={toggleMicrophone}>{microphoneEnabled ? '🎙️ Mute microphone' : '🔇 Turn microphone on'}</button>
+            <button type="button" style={muted} onClick={toggleCamera}>{cameraEnabled ? '📷 Turn camera off' : '📷 Turn camera on'}</button>
+            <button type="button" style={muted} onClick={switchCameraFacing} disabled={!cameraEnabled || cameraSwitchBusy}>{cameraSwitchBusy ? 'Switching camera…' : cameraFacing === 'user' ? '🔄 Switch to back camera' : '🔄 Switch to front camera'}</button>
+          </div>}
+          {activeStream.hostUid === user.uid
+            ? <button type="button" style={{ ...button, background: '#c62828', marginTop: 12 }} disabled={busy} onClick={endBroadcast}>End Live</button>
+            : <button type="button" style={{ ...muted, marginTop: 12 }} onClick={leaveBroadcast}>Leave Live</button>}
           <div className="fb-live-gift-panel" style={{ marginTop: 18, padding: 14, borderRadius: 10, background: '#fff8ed', border: '1px solid #f5dfbd' }}>
             <h3 style={{ margin: '0 0 10px' }}>Send a free gift</h3>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -743,12 +806,35 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
           <form className="fb-live-create-card" onSubmit={startBroadcast} style={card}>
             <h3>Start your live video</h3>
             <input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} placeholder="Give your live broadcast a title" required style={{ width: '100%', padding: 12, margin: '12px 0', border: '1px solid #ccd2d8', borderRadius: 8 }} />
-            <button type="submit" style={button} disabled={busy || !liveReady}>{busy ? 'Connecting...' : '🔴 Go Live'}</button>
+            <label style={{ display: 'block', margin: '4px 0 8px', fontWeight: 600 }}>Live category</label>
+            <select value={liveCategory} onChange={(event) => setLiveCategory(event.target.value)} style={{ width: '100%', padding: 12, marginBottom: 12, border: '1px solid #ccd2d8', borderRadius: 8 }}>
+              {['Talk', 'Music', 'Gaming', 'Education', 'Lifestyle', 'Entertainment', 'Sports', 'Other'].map((category) => <option key={category} value={category}>{category}</option>)}
+            </select>
+            <label style={{ display: 'block', margin: '4px 0 8px', fontWeight: 600 }}>Live cover picture (optional)</label>
+            <input type="file" accept="image/*" aria-label="Choose live cover picture" onChange={(event) => {
+              const file = event.target.files?.[0] || null;
+              if (file && (!file.type.startsWith('image/') || file.size > 5 * 1024 * 1024)) {
+                setError('Choose an image no larger than 5 MB.');
+                event.target.value = '';
+                setCoverFile(null);
+                return;
+              }
+              setError('');
+              setCoverFile(file);
+            }} style={{ display: 'block', width: '100%', marginBottom: 10 }} />
+            {coverPreview && <div style={{ marginBottom: 12 }}>
+              <img src={coverPreview} alt="Live cover preview" style={{ display: 'block', width: '100%', maxHeight: 220, objectFit: 'cover', borderRadius: 10 }} />
+              <button type="button" style={muted} onClick={() => setCoverFile(null)}>Remove cover</button>
+            </div>}
+            <button type="submit" style={button} disabled={busy || !liveReady}>{busy ? 'Uploading cover and connecting...' : '🔴 Go Live'}</button>
             <p style={{ color: '#687684', fontSize: 13, marginTop: 10 }}>Your browser will ask for camera and microphone permission.</p>
           </form>
           <div className="fb-live-discovery-card" style={card}>
             <h3>Live now</h3>
-            {streams.filter((stream) => stream.hostUid !== user.uid && stream.lastHeartbeat?.toMillis && now - stream.lastHeartbeat.toMillis() < 90000).length === 0 ? <p style={{ color: '#687684', marginTop: 10 }}>No members are live right now.</p> : streams.filter((stream) => stream.hostUid !== user.uid && stream.lastHeartbeat?.toMillis && now - stream.lastHeartbeat.toMillis() < 90000).map((stream) => <div key={stream.id} className="fb-live-discovery-row" style={{ borderTop: '1px solid #edf0f2', padding: '13px 0', display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}><div><strong style={{ color: '#d93025' }}>● LIVE</strong><h4>{stream.title}</h4><p style={{ color: '#687684', fontSize: 13 }}> {stream.hostName}</p></div><button type="button" style={button} disabled={busy || !liveReady} onClick={() => joinBroadcast(stream)}>Watch Live</button></div>)}
+            {streams.filter((stream) => stream.hostUid !== user.uid && stream.lastHeartbeat?.toMillis && now - stream.lastHeartbeat.toMillis() < 90000).length === 0 ? <p style={{ color: '#687684', marginTop: 10 }}>No members are live right now.</p> : streams.filter((stream) => stream.hostUid !== user.uid && stream.lastHeartbeat?.toMillis && now - stream.lastHeartbeat.toMillis() < 90000).map((stream) => <div key={stream.id} className="fb-live-discovery-row" style={{ borderTop: '1px solid #edf0f2', padding: '13px 0', display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}><div style={{ display: 'flex', gap: 12, alignItems: 'center', minWidth: 0 }}>
+            {stream.coverImageURL ? <img src={stream.coverImageURL} alt="" loading="lazy" style={{ width: 112, height: 72, objectFit: 'cover', borderRadius: 8, background: '#e9edf2', flexShrink: 0 }} /> : <div aria-hidden="true" style={{ width: 112, height: 72, borderRadius: 8, background: '#eef2f7', display: 'grid', placeItems: 'center', flexShrink: 0 }}>🔴</div>}
+            <div><strong style={{ color: '#d93025' }}>● LIVE</strong><h4>{stream.title}</h4><p style={{ color: '#687684', fontSize: 13, margin: '3px 0' }}>{stream.hostName}</p><small style={{ color: '#687684' }}>{stream.category || 'Live'}</small></div>
+          </div><button type="button" style={button} disabled={busy || !liveReady} onClick={() => joinBroadcast(stream)}>Watch Live</button></div>)}
           </div>
         </>
       )}
