@@ -1510,6 +1510,14 @@ service cloud.firestore {
         && getAfter(limiterPath).data.lastActionAt == request.time;
     }
 
+    function liveQuestionRateLimitMatches(streamId, questionId) {
+      let limiterPath = /databases/$(database)/documents/liveStreams/$(streamId)/questionRateLimits/$(request.auth.uid);
+      return existsAfter(limiterPath)
+        && getAfter(limiterPath).data.uid == request.auth.uid
+        && getAfter(limiterPath).data.questionId == questionId
+        && getAfter(limiterPath).data.lastQuestionAt == request.time;
+    }
+
     // LIVE BROADCASTS. Only active members can discover and participate.
     // The host owns the stream document; comments are append-only.
     match /liveStreams/{streamId} {
@@ -1526,8 +1534,9 @@ service cloud.firestore {
         && (!('coverImageURL' in request.resource.data) || (request.resource.data.coverImageURL is string && request.resource.data.coverImageURL.size() <= 2048 && request.resource.data.coverImageURL.matches('^https://res\\.cloudinary\\.com/.*')))
         && request.resource.data.createdAt == request.time
         && request.resource.data.lastHeartbeat == request.time
+        && (!('qnaEnabled' in request.resource.data) || request.resource.data.qnaEnabled is bool)
         && request.resource.data.keys().hasOnly([
-          'hostUid', 'hostName', 'title', 'category', 'coverImageURL', 'status', 'createdAt', 'lastHeartbeat'
+          'hostUid', 'hostName', 'title', 'category', 'coverImageURL', 'qnaEnabled', 'status', 'createdAt', 'lastHeartbeat'
         ]);
       allow update: if activeMember()
         && resource.data.hostUid == request.auth.uid
@@ -1540,6 +1549,10 @@ service cloud.firestore {
           (request.resource.data.status == 'live'
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastHeartbeat'])
             && request.resource.data.lastHeartbeat == request.time)
+          ||
+          (request.resource.data.status == 'live'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['qnaEnabled'])
+            && request.resource.data.qnaEnabled is bool)
           ||
           (request.resource.data.status == 'live'
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
@@ -1684,6 +1697,68 @@ service cloud.firestore {
             && request.resource.data.keys().hasOnly(['uid', 'option', 'createdAt']);
           allow update, delete: if false;
         }
+      }
+
+      // LIVE Q&A. Viewers can submit public questions only while the host has enabled Q&A.
+      match /questions/{questionId} {
+        allow get: if activeMember()
+          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live';
+        allow list: if activeMember()
+          && request.query.limit != null
+          && request.query.limit <= 30
+          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live';
+        allow create: if activeMember()
+          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live'
+          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.qnaEnabled == true
+          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid != request.auth.uid
+          && !blockedEither(get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid, request.auth.uid)
+          && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.senderName is string
+          && request.resource.data.senderName.size() > 0
+          && request.resource.data.senderName.size() <= 120
+          && request.resource.data.text is string
+          && request.resource.data.text.matches('.*\\S.*')
+          && request.resource.data.text.size() <= 300
+          && request.resource.data.status == 'open'
+          && request.resource.data.pinned == false
+          && request.resource.data.createdAt == request.time
+          && liveQuestionRateLimitMatches(streamId, questionId)
+          && request.resource.data.keys().hasOnly([
+            'senderUid', 'senderName', 'text', 'status', 'pinned', 'createdAt'
+          ]);
+        allow update: if activeMember()
+          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live'
+          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid == request.auth.uid
+          && resource.data.status == 'open'
+          && request.resource.data.status in ['open', 'answered', 'dismissed']
+          && request.resource.data.pinned is bool
+          && (request.resource.data.status == 'open' || request.resource.data.pinned == false)
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'pinned', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      // Q&A has its own cooldown so ordinary comments and gifts do not slow question submission.
+      match /questionRateLimits/{userId} {
+        allow get: if activeMember() && request.auth.uid == userId;
+        allow list: if false;
+        allow create: if activeMember()
+          && request.auth.uid == userId
+          && request.resource.data.uid == userId
+          && request.resource.data.questionId is string
+          && request.resource.data.questionId.size() > 0
+          && request.resource.data.lastQuestionAt == request.time
+          && request.resource.data.keys().hasOnly(['uid', 'questionId', 'lastQuestionAt']);
+        allow update: if activeMember()
+          && request.auth.uid == userId
+          && resource.data.uid == userId
+          && request.resource.data.uid == userId
+          && request.resource.data.questionId is string
+          && request.resource.data.questionId.size() > 0
+          && request.resource.data.lastQuestionAt == request.time
+          && request.time >= resource.data.lastQuestionAt + duration.value(10, 's')
+          && request.resource.data.keys().hasOnly(['uid', 'questionId', 'lastQuestionAt']);
+        allow delete: if false;
       }
 
       // Each live interaction must be paired atomically with a per-member limiter.

@@ -3774,6 +3774,81 @@ test('OBS overlay feeds expose only bounded sanitized alerts through the random 
   await assertFails(getDocs(eventQuery));
 });
 
+test('Live Q&A requires host enablement, limits viewer questions and lets only the host moderate them', async () => {
+  await seed('liveStreams/qna-live-room', {
+    hostUid: 'alice', hostName: 'Alice', title: 'Ask me anything',
+    category: 'Talk', coverImageURL: '', qnaEnabled: true, status: 'live',
+    createdAt: new Date(), lastHeartbeat: new Date(),
+  });
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const malloryDb = testEnv.authenticatedContext('mallory').firestore();
+  const streamRef = doc(aliceDb, 'liveStreams/qna-live-room');
+  const questionRef = doc(bobDb, 'liveStreams/qna-live-room/questions/bob-question');
+  const bobLimiter = doc(bobDb, 'liveStreams/qna-live-room/questionRateLimits/bob');
+
+  const questionBatch = writeBatch(bobDb);
+  questionBatch.set(questionRef, {
+    senderUid: 'bob', senderName: 'Bob', text: 'Can you explain this topic?',
+    status: 'open', pinned: false, createdAt: serverTimestamp(),
+  });
+  questionBatch.set(bobLimiter, {
+    uid: 'bob', questionId: 'bob-question', lastQuestionAt: serverTimestamp(),
+  });
+  await assertSucceeds(questionBatch.commit());
+
+  const visibleQuestions = await assertSucceeds(getDocs(query(
+    collection(bobDb, 'liveStreams', 'qna-live-room', 'questions'),
+    orderBy('createdAt', 'desc'),
+    limit(30)
+  )));
+  assert.equal(visibleQuestions.size, 1);
+  await assertFails(getDocs(collection(bobDb, 'liveStreams', 'qna-live-room', 'questions')));
+
+  await assertSucceeds(updateDoc(doc(aliceDb, 'liveStreams/qna-live-room/questions/bob-question'), {
+    pinned: true, updatedAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(malloryDb, 'liveStreams/qna-live-room/questions/bob-question'), {
+    pinned: false, updatedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(updateDoc(doc(aliceDb, 'liveStreams/qna-live-room/questions/bob-question'), {
+    status: 'answered', pinned: false, updatedAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(aliceDb, 'liveStreams/qna-live-room/questions/bob-question'), {
+    status: 'dismissed', pinned: false, updatedAt: serverTimestamp(),
+  }));
+
+  const tooSoonBatch = writeBatch(bobDb);
+  tooSoonBatch.set(doc(bobDb, 'liveStreams/qna-live-room/questions/bob-question-2'), {
+    senderUid: 'bob', senderName: 'Bob', text: 'A second question too soon',
+    status: 'open', pinned: false, createdAt: serverTimestamp(),
+  });
+  tooSoonBatch.set(bobLimiter, {
+    uid: 'bob', questionId: 'bob-question-2', lastQuestionAt: serverTimestamp(),
+  });
+  await assertFails(tooSoonBatch.commit());
+
+  await assertFails(setDoc(doc(aliceDb, 'liveStreams/qna-live-room/questions/host-question'), {
+    senderUid: 'alice', senderName: 'Alice', text: 'Host cannot submit viewer questions',
+    status: 'open', pinned: false, createdAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(malloryDb, 'liveStreams/qna-live-room/questions/forged-question'), {
+    senderUid: 'bob', senderName: 'Bob', text: 'Forged sender',
+    status: 'open', pinned: false, createdAt: serverTimestamp(),
+  }));
+
+  await assertSucceeds(updateDoc(streamRef, { qnaEnabled: false }));
+  const pausedQuestionBatch = writeBatch(malloryDb);
+  pausedQuestionBatch.set(doc(malloryDb, 'liveStreams/qna-live-room/questions/after-pause'), {
+    senderUid: 'mallory', senderName: 'Mallory', text: 'Q&A is paused',
+    status: 'open', pinned: false, createdAt: serverTimestamp(),
+  });
+  pausedQuestionBatch.set(doc(malloryDb, 'liveStreams/qna-live-room/questionRateLimits/mallory'), {
+    uid: 'mallory', questionId: 'after-pause', lastQuestionAt: serverTimestamp(),
+  });
+  await assertFails(pausedQuestionBatch.commit());
+});
+
 test('live hosts can publish and close polls while each viewer can cast only one valid vote', async () => {
   await seed('liveStreams/poll-live-room', {
     hostUid: 'alice', hostName: 'Alice', title: 'Community chat',
