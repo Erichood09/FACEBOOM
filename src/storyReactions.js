@@ -1,12 +1,12 @@
-export function summarizeStoryReactions(reactions, blockedIds = [], emojis = []) {
-  const hiddenIds = new Set(blockedIds);
-  const visibleReactions = (Array.isArray(reactions) ? reactions : [])
-    .filter((reaction) => !hiddenIds.has(reaction?.id) && !hiddenIds.has(reaction?.userId));
-  return {
-    visibleReactions,
-    counts: Object.fromEntries(emojis.map((emoji) => [
-      emoji,
-      visibleReactions.filter((reaction) => reaction.emoji === emoji).length
-    ]))
-  };
+export function summarizeStoryReactions(aggregateCounts, blockedReactions, emojis = []) {
+  const blockedCounts = Object.fromEntries(emojis.map((emoji) => [
+    emoji,
+    (Array.isArray(blockedReactions) ? blockedReactions : [])
+      .filter((reaction) => reaction?.emoji === emoji).length
+  ]));
+  return Object.fromEntries(emojis.map((emoji) => {
+    const total = (Array.isArray(aggregateCounts) ? aggregateCounts : [])
+      .find((item) => item?.emoji === emoji)?.count || 0;
+    return [emoji, Math.max(0, total - blockedCounts[emoji])];
+  }));
 }
