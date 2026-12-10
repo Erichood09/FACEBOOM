@@ -3592,3 +3592,28 @@ body { background: var(--fb-page); color: var(--fb-text); }
   -webkit-user-select: none;
   user-select: none;
 }
+
+
+/* Share control stays attached to the video in feeds and profile timelines. */
+.fb-video-share-container {
+  position: relative;
+  width: 100%;
+}
+.fb-video-share-overlay {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 2;
+}
+.fb-video-share-overlay button {
+  margin: 0;
+  border-color: rgba(255,255,255,.72) !important;
+  background: rgba(20, 24, 32, .82) !important;
+  color: #fff !important;
+  font-weight: 600;
+  box-shadow: 0 1px 5px rgba(0,0,0,.25);
+}
+.fb-video-share-overlay button:focus-visible {
+  outline: 3px solid #1877f2;
+  outline-offset: 2px;
+}
