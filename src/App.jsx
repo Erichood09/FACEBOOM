@@ -2783,7 +2783,7 @@ function App() {
               {sharedProfileTab === 'Posts' ? (
                 <SharedProfileTimeline user={user} profile={profile} profileUid={sharedProfile.uid} blockedUserIds={blockedUserIds} blockListsReady={blockListsLoadedUid === user.uid} onPostViewed={recordPostView} />
               ) : sharedProfileTab === 'Friends' ? (
-                <SharedProfileFriends user={user} profileUid={sharedProfile.uid} />
+                <SharedProfileFriends user={user} profileUid={sharedProfile.uid} onOpenProfile={openMemberProfile} />
               ) : (
                 <>
                   <div className="fb-profile-info-grid">
