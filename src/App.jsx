@@ -209,6 +209,20 @@ async function cropProfileImage(file, aspectRatio, x = 50, y = 50, zoom = 1) {
   }
 }
 
+const PAGE_STORAGE_KEY = 'faceboom:last-page';
+
+function getInitialAppPage() {
+  const params = new URLSearchParams(window.location.search);
+  // Explicit shared links and payment/auth return URLs take precedence.
+  if (['profile', 'post', 'live', 'wallet', 'invite'].some((key) => params.has(key))) return '';
+  try {
+    const savedPage = window.sessionStorage.getItem(PAGE_STORAGE_KEY);
+    return ['home', 'profile', 'guidelines', 'friends', 'messages', 'settings', 'moderator', 'live-page', 'notifications', 'saved-posts', 'wallet-page'].includes(savedPage) ? savedPage : '';
+  } catch {
+    return '';
+  }
+}
+
 function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -257,17 +271,17 @@ function App() {
   const [profileTab, setProfileTab] = useState('Posts');
   const profilePhotoPickerRef = useRef(null);
   const coverPhotoPickerRef = useRef(null);
-  const [showProfile, setShowProfile] = useState(false);
-  const [showGuidelines, setShowGuidelines] = useState(false);
-  const [showFriends, setShowFriends] = useState(false);
-  const [showMessages, setShowMessages] = useState(false);
+  const [showProfile, setShowProfile] = useState(() => getInitialAppPage() === 'profile');
+  const [showGuidelines, setShowGuidelines] = useState(() => getInitialAppPage() === 'guidelines');
+  const [showFriends, setShowFriends] = useState(() => getInitialAppPage() === 'friends');
+  const [showMessages, setShowMessages] = useState(() => getInitialAppPage() === 'messages');
   const [pendingConversationId, setPendingConversationId] = useState('');
-  const [showSettings, setShowSettings] = useState(false);
-  const [showModerator, setShowModerator] = useState(false);
-  const [showLive, setShowLive] = useState(() => Boolean(new URLSearchParams(window.location.search).get('live')));
-  const [showNotifications, setShowNotifications] = useState(false);
+  const [showSettings, setShowSettings] = useState(() => getInitialAppPage() === 'settings');
+  const [showModerator, setShowModerator] = useState(() => getInitialAppPage() === 'moderator');
+  const [showLive, setShowLive] = useState(() => Boolean(new URLSearchParams(window.location.search).get('live')) || getInitialAppPage() === 'live-page');
+  const [showNotifications, setShowNotifications] = useState(() => getInitialAppPage() === 'notifications');
   const [pendingStoryId, setPendingStoryId] = useState('');
-  const [showSavedPosts, setShowSavedPosts] = useState(false);
+  const [showSavedPosts, setShowSavedPosts] = useState(() => getInitialAppPage() === 'saved-posts');
   const [savedPostIds, setSavedPostIds] = useState([]);
   const [savedPostItems, setSavedPostItems] = useState([]);
   const [savedPostsLoading, setSavedPostsLoading] = useState(false);
@@ -275,7 +289,7 @@ function App() {
   const [repostMessage, setRepostMessage] = useState('');
   const [repostingPostId, setRepostingPostId] = useState('');
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
-  const [showWallet, setShowWallet] = useState(() => new URLSearchParams(window.location.search).get('wallet') === 'return');
+  const [showWallet, setShowWallet] = useState(() => new URLSearchParams(window.location.search).get('wallet') === 'return' || getInitialAppPage() === 'wallet-page');
   const [isModerator, setIsModerator] = useState(false);
   const [accountRestriction, setAccountRestriction] = useState(null);
   const [accountCheckComplete, setAccountCheckComplete] = useState(false);
@@ -290,6 +304,25 @@ function App() {
   const [sharedProfileError, setSharedProfileError] = useState('');
   const [sharedProfileTab, setSharedProfileTab] = useState('Posts');
   const [sharedPostId, setSharedPostId] = useState(() => new URLSearchParams(window.location.search).get('post') || '');
+  useEffect(() => {
+    const activePage = showGuidelines ? 'guidelines'
+      : showSettings ? 'settings'
+        : showProfile ? 'profile'
+          : showNotifications ? 'notifications'
+            : showWallet ? 'wallet-page'
+              : showFriends ? 'friends'
+                : showMessages ? 'messages'
+                  : showModerator ? 'moderator'
+                    : showLive ? 'live-page'
+                      : showSavedPosts ? 'saved-posts'
+                        : 'home';
+    try {
+      window.sessionStorage.setItem(PAGE_STORAGE_KEY, activePage);
+    } catch {
+      // The app remains usable when browser storage is unavailable.
+    }
+  }, [showGuidelines, showSettings, showProfile, showNotifications, showWallet, showFriends, showMessages, showModerator, showLive, showSavedPosts]);
+
   const [profileMessage, setProfileMessage] = useState('');
   const [profileError, setProfileError] = useState('');
 
