@@ -1569,7 +1569,7 @@ function App() {
   // reaction updates only the member's own reaction field.
   async function reactToPost(postId, reaction) {
     const allowedReactions = ['👍', '❤️', '🥰', '😂', '😮', '😢', '😡'];
-    if (!allowedReactions.includes(reaction)) return;
+    if (!user?.uid || !allowedReactions.includes(reaction)) return;
     try {
       const likeRef = doc(db, 'posts', postId, 'likes', user.uid);
       const existingLike = await getDoc(likeRef);
@@ -1587,6 +1587,7 @@ function App() {
       const likeData = { userId: user.uid, reaction, createdAt: serverTimestamp() };
       // Commit the reaction first. Alerts are best-effort and cannot block a like.
       await setDoc(likeRef, likeData);
+      setReactionMenuPostId('');
       if (postData.authorId && postData.authorId !== user.uid) {
         const notificationRef = doc(collection(db, 'users', postData.authorId, 'notifications'));
         try {
