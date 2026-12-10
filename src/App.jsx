@@ -2721,7 +2721,7 @@ function App() {
             <div id="shared-profile-tab-panel" className="fb-profile-tab-content" role="tabpanel"
               aria-labelledby={`shared-profile-tab-${sharedProfileTab.toLowerCase()}`}>
               {sharedProfileTab === 'Posts' ? (
-                <SharedProfileTimeline user={user} profileUid={sharedProfile.uid} onPostViewed={recordPostView} />
+                <SharedProfileTimeline user={user} profile={profile} profileUid={sharedProfile.uid} blockedUserIds={blockedUserIds} blockListsReady={blockListsLoadedUid === user.uid} onPostViewed={recordPostView} />
               ) : sharedProfileTab === 'Friends' ? (
                 <SharedProfileFriends user={user} profileUid={sharedProfile.uid} />
               ) : (

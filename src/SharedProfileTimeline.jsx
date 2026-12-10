@@ -1,18 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  collection, doc, getDoc, getDocs, limit, orderBy, query, where
+  collection, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, where, writeBatch
 } from 'firebase/firestore';
 import { db } from './firebase';
+import { filterBlockedActors } from './blockPrivacy';
 
 function postTime(value) {
   const date = value?.toDate ? value.toDate() : value ? new Date(value) : null;
   return date && !Number.isNaN(date.getTime()) ? date.toLocaleString() : '';
 }
 
-export default function SharedProfileTimeline({ user, profileUid, onPostViewed }) {
+export default function SharedProfileTimeline({ user, profile, profileUid, blockedUserIds = [], blockListsReady = false, onPostViewed }) {
   const [posts, setPosts] = useState([]);
   const [status, setStatus] = useState('loading');
   const [refreshVersion, setRefreshVersion] = useState(0);
+  const [likesByPost, setLikesByPost] = useState({});
+  const [commentsByPost, setCommentsByPost] = useState({});
+  const [expandedComments, setExpandedComments] = useState({});
+  const [commentInputs, setCommentInputs] = useState({});
+  const [commentErrors, setCommentErrors] = useState({});
+  const [busyPostId, setBusyPostId] = useState('');
   const postViewObserversRef = useRef(new Map());
   const viewedPostIdsRef = useRef(new Set());
   const onPostViewedRef = useRef(onPostViewed);
@@ -135,6 +142,129 @@ export default function SharedProfileTimeline({ user, profileUid, onPostViewed }
     return () => { active = false; };
   }, [user?.uid, profileUid, refreshVersion]);
 
+
+  useEffect(() => {
+    if (!user?.uid || !blockListsReady || posts.length === 0) {
+      setLikesByPost({});
+      return undefined;
+    }
+    const stops = posts.map((post) => onSnapshot(collection(db, 'posts', post.id, 'likes'), (snapshot) => {
+      const likes = filterBlockedActors(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })), new Set(blockedUserIds));
+      const mine = likes.find((item) => item.id === user.uid);
+      setLikesByPost((previous) => ({
+        ...previous,
+        [post.id]: {
+          count: likes.length,
+          likedByMe: Boolean(mine),
+          reactionCounts: likes.reduce((counts, item) => {
+            const reaction = item.reaction || '👍';
+            counts[reaction] = (counts[reaction] || 0) + 1;
+            return counts;
+          }, {})
+        }
+      }));
+    }, (error) => console.warn('Profile post likes unavailable:', error)));
+    return () => stops.forEach((stop) => stop());
+  }, [posts, user?.uid, blockedUserIds, blockListsReady]);
+
+  useEffect(() => {
+    if (!blockListsReady) { setCommentsByPost({}); return undefined; }
+    const expanded = posts.filter((post) => expandedComments[post.id]);
+    const stops = expanded.map((post) => onSnapshot(
+      query(collection(db, 'posts', post.id, 'comments'), orderBy('createdAt', 'desc'), limit(30)),
+      (snapshot) => {
+        setCommentsByPost((previous) => ({
+          ...previous,
+          [post.id]: filterBlockedActors(snapshot.docs.map((item) => ({ id: item.id, ...item.data(), actorUid: item.data().authorId })), new Set(blockedUserIds)).reverse()
+        }));
+        setCommentErrors((previous) => ({ ...previous, [post.id]: '' }));
+      },
+      () => setCommentErrors((previous) => ({ ...previous, [post.id]: 'Comments could not be loaded. Please try again.' }))
+    ));
+    return () => stops.forEach((stop) => stop());
+  }, [posts, expandedComments, blockedUserIds, blockListsReady]);
+
+  async function reactToPost(post) {
+    if (!user?.uid || !blockListsReady || busyPostId) return;
+    setBusyPostId(post.id);
+    try {
+      const likeRef = doc(db, 'posts', post.id, 'likes', user.uid);
+      const current = await getDoc(likeRef);
+      if (current.exists()) {
+        await deleteDoc(likeRef);
+        return;
+      }
+      const parent = await getDoc(doc(db, 'posts', post.id));
+      if (!parent.exists()) throw new Error('This post is no longer available.');
+      const source = parent.data();
+      const likeData = { userId: user.uid, reaction: '👍', createdAt: serverTimestamp() };
+      const batch = writeBatch(db);
+      batch.set(likeRef, likeData);
+      const notify = source.authorId && source.authorId !== user.uid;
+      if (notify) {
+        batch.set(doc(collection(db, 'users', source.authorId, 'notifications')), {
+          type: 'post_like', actorUid: user.uid, recipientUid: source.authorId,
+          actorName: profile?.fullName || user.displayName || 'FACEBOOM Member', actorUsername: profile?.username || '',
+          postId: post.id, createdAt: serverTimestamp(), readAt: null
+        });
+      }
+      try {
+        await batch.commit();
+      } catch (error) {
+        if (!notify || error?.code !== 'permission-denied') throw error;
+        await setDoc(likeRef, likeData);
+      }
+    } catch (error) {
+      console.warn('Profile post reaction failed:', error);
+      setCommentErrors((previous) => ({ ...previous, [post.id]: 'Your reaction could not be saved. Please try again.' }));
+    } finally {
+      setBusyPostId('');
+    }
+  }
+
+  async function addProfileComment(post) {
+    const value = (commentInputs[post.id] || '').trim();
+    if (!value) {
+      setCommentErrors((previous) => ({ ...previous, [post.id]: 'Write a comment first.' }));
+      return;
+    }
+    if (value.length > 2000 || !blockListsReady || busyPostId) return;
+    setBusyPostId(post.id);
+    setCommentErrors((previous) => ({ ...previous, [post.id]: '' }));
+    try {
+      const parent = await getDoc(doc(db, 'posts', post.id));
+      if (!parent.exists()) throw new Error('This post is no longer available.');
+      const source = parent.data();
+      const commentRef = doc(collection(db, 'posts', post.id, 'comments'));
+      const comment = {
+        authorId: user.uid, authorName: profile?.fullName || user.displayName || user.email || 'FACEBOOM Member',
+        authorUsername: profile?.username || '', text: value, createdAt: serverTimestamp()
+      };
+      const batch = writeBatch(db);
+      batch.set(commentRef, comment);
+      const notify = source.authorId && source.authorId !== user.uid;
+      if (notify) {
+        batch.set(doc(collection(db, 'users', source.authorId, 'notifications')), {
+          type: 'post_comment', actorUid: user.uid, recipientUid: source.authorId,
+          actorName: comment.authorName, actorUsername: profile?.username || '', postId: post.id,
+          commentId: commentRef.id, createdAt: serverTimestamp(), readAt: null
+        });
+      }
+      try {
+        await batch.commit();
+      } catch (error) {
+        if (!notify || error?.code !== 'permission-denied') throw error;
+        await setDoc(commentRef, comment);
+      }
+      setCommentInputs((previous) => ({ ...previous, [post.id]: '' }));
+    } catch (error) {
+      console.warn('Profile post comment failed:', error);
+      setCommentErrors((previous) => ({ ...previous, [post.id]: 'Your comment could not be published. Please try again.' }));
+    } finally {
+      setBusyPostId('');
+    }
+  }
+
   return (
     <section className="fb-shared-profile-timeline" aria-label="Profile posts">
       <div className="fb-profile-posts-heading">
@@ -161,6 +291,36 @@ export default function SharedProfileTimeline({ user, profileUid, onPostViewed }
                 {post.mediaType === 'video' ?
                   <video src={post.mediaUrl} controls preload="metadata">Your browser does not support video playback.</video> :
                   <img src={post.mediaUrl} alt="Post attachment" loading="lazy" />}
+              </div>
+            )}
+            <div className="fb-shared-post-actions" style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', padding: '10px 0', borderTop: '1px solid #e5e7eb' }}>
+              <button type="button" onClick={() => reactToPost(post)} disabled={!blockListsReady || busyPostId === post.id}
+                aria-pressed={Boolean(likesByPost[post.id]?.likedByMe)}>
+                {likesByPost[post.id]?.likedByMe ? '👍 Liked' : '👍 Like'} · {likesByPost[post.id]?.count || 0}
+              </button>
+              <button type="button" onClick={() => setExpandedComments((previous) => ({ ...previous, [post.id]: !previous[post.id] }))}
+                aria-expanded={Boolean(expandedComments[post.id])}>💬 Comments</button>
+            </div>
+            {commentErrors[post.id] && <p role="alert">{commentErrors[post.id]}</p>}
+            {expandedComments[post.id] && (
+              <div className="fb-shared-post-comments">
+                {(commentsByPost[post.id] || []).length === 0 ? <p>No comments yet. Be the first to comment.</p> :
+                  (commentsByPost[post.id] || []).map((comment) => (
+                    <div key={comment.id} style={{ padding: '8px 10px', margin: '8px 0', background: '#f0f2f5', borderRadius: 12 }}>
+                      <strong>{comment.authorName || 'FACEBOOM Member'}</strong>
+                      <p>{comment.text}</p>
+                    </div>
+                  ))}
+                <form onSubmit={(event) => { event.preventDefault(); addProfileComment(post); }}>
+                  <label htmlFor={`profile-comment-${post.id}`} style={{ position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clip: 'rect(0,0,0,0)', whiteSpace: 'nowrap', border: 0 }}>Write a comment</label>
+                  <input id={`profile-comment-${post.id}`} value={commentInputs[post.id] || ''} maxLength={2000}
+                    placeholder="Write a comment..." disabled={!blockListsReady || busyPostId === post.id}
+                    onChange={(event) => setCommentInputs((previous) => ({ ...previous, [post.id]: event.target.value }))} />
+                  <button type="submit" disabled={!blockListsReady || busyPostId === post.id || !(commentInputs[post.id] || '').trim()}>
+                    {busyPostId === post.id ? 'Posting…' : 'Comment'}
+                  </button>
+                </form>
+                {(commentsByPost[post.id] || []).length >= 30 && <small>Showing the latest 30 comments.</small>}
               </div>
             )}
           </article>
