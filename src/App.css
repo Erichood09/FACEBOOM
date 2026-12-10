@@ -3569,3 +3569,15 @@ body { background: var(--fb-page); color: var(--fb-text); }
   outline: 2px solid #ff6682;
   outline-offset: -2px;
 }
+
+
+/* Profile timeline refresh controls */
+.fb-profile-posts-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.fb-profile-posts-heading h3 { margin:0; }
+.fb-profile-posts-heading button,
+.fb-shared-profile-timeline [role="alert"] button {
+  min-height:36px; padding:7px 12px; border:1px solid var(--fb-line,#d7dce2);
+  border-radius:8px; background:var(--fb-surface,#fff); color:var(--fb-blue,#1877f2);
+  font-weight:700; cursor:pointer;
+}
+.fb-profile-posts-heading button:disabled { opacity:.55; cursor:wait; }
