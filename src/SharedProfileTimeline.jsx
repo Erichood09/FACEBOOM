@@ -3,13 +3,14 @@ import {
   collection, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, where, writeBatch
 } from 'firebase/firestore';
 import { db } from './firebase';
+import { filterBlockedActors } from './blockPrivacy';
 
 function postTime(value) {
   const date = value?.toDate ? value.toDate() : value ? new Date(value) : null;
   return date && !Number.isNaN(date.getTime()) ? date.toLocaleString() : '';
 }
 
-export default function SharedProfileTimeline({ user, profile, profileUid, onPostViewed }) {
+export default function SharedProfileTimeline({ user, profile, profileUid, blockedUserIds = [], onPostViewed }) {
   const [posts, setPosts] = useState([]);
   const [status, setStatus] = useState('loading');
   const [refreshVersion, setRefreshVersion] = useState(0);
@@ -148,7 +149,7 @@ export default function SharedProfileTimeline({ user, profile, profileUid, onPos
       return undefined;
     }
     const stops = posts.map((post) => onSnapshot(collection(db, 'posts', post.id, 'likes'), (snapshot) => {
-      const likes = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
+      const likes = filterBlockedActors(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })), new Set(blockedUserIds));
       const mine = likes.find((item) => item.id === user.uid);
       setLikesByPost((previous) => ({
         ...previous,
@@ -164,7 +165,7 @@ export default function SharedProfileTimeline({ user, profile, profileUid, onPos
       }));
     }, (error) => console.warn('Profile post likes unavailable:', error)));
     return () => stops.forEach((stop) => stop());
-  }, [posts, user?.uid]);
+  }, [posts, user?.uid, blockedUserIds]);
 
   useEffect(() => {
     const expanded = posts.filter((post) => expandedComments[post.id]);
@@ -173,14 +174,14 @@ export default function SharedProfileTimeline({ user, profile, profileUid, onPos
       (snapshot) => {
         setCommentsByPost((previous) => ({
           ...previous,
-          [post.id]: snapshot.docs.map((item) => ({ id: item.id, ...item.data() })).reverse()
+          [post.id]: filterBlockedActors(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })), new Set(blockedUserIds)).reverse()
         }));
         setCommentErrors((previous) => ({ ...previous, [post.id]: '' }));
       },
       () => setCommentErrors((previous) => ({ ...previous, [post.id]: 'Comments could not be loaded. Please try again.' }))
     ));
     return () => stops.forEach((stop) => stop());
-  }, [posts, expandedComments]);
+  }, [posts, expandedComments, blockedUserIds]);
 
   async function reactToPost(post) {
     if (!user?.uid || busyPostId) return;
