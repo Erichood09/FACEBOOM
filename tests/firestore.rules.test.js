@@ -4194,3 +4194,34 @@ test('disabled Story alerts still allow the private Story view receipt', async (
     userId: 'alice', userName: 'Alice', username: 'alice', photoURL: '', viewedAt: serverTimestamp(),
   }));
 });
+
+
+test('confirmed friends can load Friends and Friends of friends Stories with scoped listeners', async () => {
+  const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+  await seed('users/alice/friends/bob', { uid: 'bob' });
+  await seed('users/bob/friends/alice', { uid: 'alice' });
+  await seed('stories/alice-friends-story', {
+    authorId: 'alice',
+    audience: 'Friends',
+    expiresAt,
+  });
+  await seed('stories/alice-fof-story', {
+    authorId: 'alice',
+    audience: 'Friends of friends',
+    expiresAt,
+  });
+
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const friendStories = await assertSucceeds(getDocs(query(
+    collection(bobDb, 'stories'),
+    where('authorId', '==', 'alice'),
+    where('audience', 'in', ['Friends', 'Friends of friends']),
+    where('expiresAt', '>', new Date()),
+    orderBy('expiresAt', 'desc'),
+    limit(40)
+  )));
+  assert.deepEqual(
+    friendStories.docs.map((story) => story.id).sort(),
+    ['alice-friends-story', 'alice-fof-story']
+  );
+});
