@@ -2692,21 +2692,34 @@ function App() {
             />
 
             <nav className="fb-profile-tabs" role="tablist" aria-label="Profile sections">
-              {['Posts', 'About', 'Friends'].map((tab) => (
+              {['Posts', 'About', 'Friends'].map((tab, index) => (
                 <button
                   key={tab}
+                  id={`shared-profile-tab-${tab.toLowerCase()}`}
                   type="button"
                   role="tab"
                   aria-selected={sharedProfileTab === tab}
+                  aria-controls="shared-profile-tab-panel"
+                  tabIndex={sharedProfileTab === tab ? 0 : -1}
                   className={sharedProfileTab === tab ? 'is-active' : ''}
                   onClick={() => setSharedProfileTab(tab)}
+                  onKeyDown={(event) => {
+                    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+                    event.preventDefault();
+                    const tabs = Array.from(event.currentTarget.parentElement.querySelectorAll('[role="tab"]'));
+                    const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+                      : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+                    setSharedProfileTab(['Posts', 'About', 'Friends'][nextIndex]);
+                    tabs[nextIndex]?.focus();
+                  }}
                 >
                   {tab}
                 </button>
               ))}
             </nav>
 
-            <div className="fb-profile-tab-content" role="tabpanel" aria-label={sharedProfileTab}>
+            <div id="shared-profile-tab-panel" className="fb-profile-tab-content" role="tabpanel"
+              aria-labelledby={`shared-profile-tab-${sharedProfileTab.toLowerCase()}`}>
               {sharedProfileTab === 'Posts' ? (
                 <SharedProfileTimeline user={user} profileUid={sharedProfile.uid} onPostViewed={recordPostView} />
               ) : sharedProfileTab === 'Friends' ? (
@@ -3001,21 +3014,34 @@ function App() {
                 ) : (
                   <>
                     <nav className="fb-profile-tabs" role="tablist" aria-label="Profile sections">
-                      {['Posts', 'About', 'Friends'].map((tab) => (
+                      {['Posts', 'About', 'Friends'].map((tab, index) => (
                         <button
                           key={tab}
+                          id={`my-profile-tab-${tab.toLowerCase()}`}
                           type="button"
                           role="tab"
                           aria-selected={profileTab === tab}
+                          aria-controls="my-profile-tab-panel"
+                          tabIndex={profileTab === tab ? 0 : -1}
                           className={profileTab === tab ? 'is-active' : ''}
                           onClick={() => setProfileTab(tab)}
+                          onKeyDown={(event) => {
+                            if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+                            event.preventDefault();
+                            const tabs = Array.from(event.currentTarget.parentElement.querySelectorAll('[role="tab"]'));
+                            const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+                              : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+                            setProfileTab(['Posts', 'About', 'Friends'][nextIndex]);
+                            tabs[nextIndex]?.focus();
+                          }}
                         >
                           {tab}
                         </button>
                       ))}
                     </nav>
 
-                    <div className="fb-profile-tab-content" role="tabpanel" aria-label={profileTab}>
+                    <div id="my-profile-tab-panel" className="fb-profile-tab-content" role="tabpanel"
+                      aria-labelledby={`my-profile-tab-${profileTab.toLowerCase()}`}>
                       {profileTab === 'Posts' ? (
                         <SharedProfileTimeline user={user} profileUid={user.uid} />
                       ) : profileTab === 'Friends' ? (
