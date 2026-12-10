@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  collection, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, where, writeBatch
+  collection, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, where
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { filterBlockedActors } from './blockPrivacy';
@@ -198,21 +198,18 @@ export default function SharedProfileTimeline({ user, profile, profileUid, block
       if (!parent.exists()) throw new Error('This post is no longer available.');
       const source = parent.data();
       const likeData = { userId: user.uid, reaction: '👍', createdAt: serverTimestamp() };
-      const batch = writeBatch(db);
-      batch.set(likeRef, likeData);
-      const notify = source.authorId && source.authorId !== user.uid;
-      if (notify) {
-        batch.set(doc(collection(db, 'users', source.authorId, 'notifications')), {
-          type: 'post_like', actorUid: user.uid, recipientUid: source.authorId,
-          actorName: profile?.fullName || user.displayName || 'FACEBOOM Member', actorUsername: profile?.username || '',
-          postId: post.id, createdAt: serverTimestamp(), readAt: null
-        });
-      }
-      try {
-        await batch.commit();
-      } catch (error) {
-        if (!notify || error?.code !== 'permission-denied') throw error;
-        await setDoc(likeRef, likeData);
+      // Save the reaction first; a notification failure must not undo it.
+      await setDoc(likeRef, likeData);
+      if (source.authorId && source.authorId !== user.uid) {
+        try {
+          await setDoc(doc(collection(db, 'users', source.authorId, 'notifications')), {
+            type: 'post_like', actorUid: user.uid, recipientUid: source.authorId,
+            actorName: profile?.fullName || user.displayName || 'FACEBOOM Member', actorUsername: profile?.username || '',
+            postId: post.id, createdAt: serverTimestamp(), readAt: null
+          });
+        } catch (notificationError) {
+          console.info('Profile reaction saved; its notification was not delivered.', notificationError);
+        }
       }
     } catch (error) {
       console.warn('Profile post reaction failed:', error);
@@ -240,21 +237,18 @@ export default function SharedProfileTimeline({ user, profile, profileUid, block
         authorId: user.uid, authorName: profile?.fullName || user.displayName || user.email || 'FACEBOOM Member',
         authorUsername: profile?.username || '', text: value, createdAt: serverTimestamp()
       };
-      const batch = writeBatch(db);
-      batch.set(commentRef, comment);
-      const notify = source.authorId && source.authorId !== user.uid;
-      if (notify) {
-        batch.set(doc(collection(db, 'users', source.authorId, 'notifications')), {
-          type: 'post_comment', actorUid: user.uid, recipientUid: source.authorId,
-          actorName: comment.authorName, actorUsername: profile?.username || '', postId: post.id,
-          commentId: commentRef.id, createdAt: serverTimestamp(), readAt: null
-        });
-      }
-      try {
-        await batch.commit();
-      } catch (error) {
-        if (!notify || error?.code !== 'permission-denied') throw error;
-        await setDoc(commentRef, comment);
+      // Persist the comment independently of optional notification delivery.
+      await setDoc(commentRef, comment);
+      if (source.authorId && source.authorId !== user.uid) {
+        try {
+          await setDoc(doc(collection(db, 'users', source.authorId, 'notifications')), {
+            type: 'post_comment', actorUid: user.uid, recipientUid: source.authorId,
+            actorName: comment.authorName, actorUsername: profile?.username || '', postId: post.id,
+            commentId: commentRef.id, createdAt: serverTimestamp(), readAt: null
+          });
+        } catch (notificationError) {
+          console.info('Profile comment saved; its notification was not delivered.', notificationError);
+        }
       }
       setCommentInputs((previous) => ({ ...previous, [post.id]: '' }));
     } catch (error) {
