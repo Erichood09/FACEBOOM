@@ -545,6 +545,15 @@ service cloud.firestore {
     // Post visibility is captured at publish time. Until a trusted backend
     // supports mutual-friend expansion, Friends of friends is conservatively
     // limited to confirmed friends, matching the Stories privacy behavior.
+    function canInteractWithPost(postId) {
+      let postPath = /databases/$(database)/documents/posts/$(postId);
+      let postData = get(postPath).data;
+      return canViewPost(
+        postData.authorId,
+        ('audience' in postData) ? postData.audience : 'Friends'
+      );
+    }
+
     function canViewPost(authorUid, audience) {
       let authorFriendsPath = /databases/$(database)/documents/users/$(authorUid)/friends/$(request.auth.uid);
       let viewerFriendsPath = /databases/$(database)/documents/users/$(request.auth.uid)/friends/$(authorUid);
@@ -699,15 +708,6 @@ service cloud.firestore {
 
     // POSTS
     match /posts/{postId} {
-      function canInteractWithPost(postId) {
-        let postPath = /databases/$(database)/documents/posts/$(postId);
-        let postData = get(postPath).data;
-        return canViewPost(
-          postData.authorId,
-          ('audience' in postData) ? postData.audience : 'Friends'
-        );
-      }
-
       function validPublicRepost(data) {
         return data.sharedPost is map
           && data.sharedPost.keys().hasAll(['postId'])
