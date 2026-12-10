@@ -4222,6 +4222,6 @@ test('confirmed friends can load Friends and Friends of friends Stories with sco
   )));
   assert.deepEqual(
     friendStories.docs.map((story) => story.id).sort(),
-    ['alice-friends-story', 'alice-fof-story']
+    ['alice-fof-story', 'alice-friends-story']
   );
 });
