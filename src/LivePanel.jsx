@@ -818,16 +818,18 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
 
   async function switchCameraFacing() {
     if (!room || !cameraEnabled || cameraSwitchBusy || cameraControlLock.current) return;
-    const videoPublication = [...room.localParticipant.videoTrackPublications.values()].find((publication) => publication.track);
-    const videoTrack = videoPublication?.track;
-    if (!videoTrack || typeof videoTrack.restartTrack !== 'function') {
-      setError('Camera switching is not available in this browser.');
-      return;
-    }
-    const nextFacing = cameraFacing === 'user' ? 'environment' : 'user';
+    cameraControlLock.current = true;
+    setCameraControlBusy(true);
     setCameraSwitchBusy(true);
     setError('');
     try {
+      const videoPublication = [...room.localParticipant.videoTrackPublications.values()].find((publication) => publication.track);
+      const videoTrack = videoPublication?.track;
+      if (!videoTrack || typeof videoTrack.restartTrack !== 'function') {
+        setError('Camera switching is not available in this browser.');
+        return;
+      }
+      const nextFacing = cameraFacing === 'user' ? 'environment' : 'user';
       await videoTrack.restartTrack({ facingMode: nextFacing });
       setCameraFacing(nextFacing);
       setStatus(nextFacing === 'environment' ? 'Switched to the back camera.' : 'Switched to the front camera.');
@@ -835,6 +837,8 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       console.error('Switch live camera:', err);
       setError('Could not switch cameras. Check browser camera permissions and try again.');
     } finally {
+      cameraControlLock.current = false;
+      setCameraControlBusy(false);
       setCameraSwitchBusy(false);
     }
   }
