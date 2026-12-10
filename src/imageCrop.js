@@ -16,3 +16,14 @@ export function getImageCropRect(sourceWidth, sourceHeight, aspectRatio, x = 50,
   const safeY = Math.min(100, Math.max(0, Number(y) || 0));
   return { x: maxX * safeX / 100, y: maxY * safeY / 100, width, height };
 }
+
+
+export function getDraggedCropPosition(currentX, currentY, deltaX, deltaY) {
+  if (![currentX, currentY, deltaX, deltaY].every(Number.isFinite)) {
+    throw new RangeError('Crop positions and drag deltas must be finite numbers.');
+  }
+  return {
+    x: Math.min(100, Math.max(0, currentX - deltaX)),
+    y: Math.min(100, Math.max(0, currentY - deltaY))
+  };
+}

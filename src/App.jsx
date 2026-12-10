@@ -17,7 +17,7 @@ import WalletPanel from './WalletPanel';
 import { auth, db } from './firebase';
 import { uploadToCloudinary } from './cloudinary';
 import { mergeProfileMedia } from './profileMedia';
-import { getImageCropRect } from './imageCrop';
+import { getImageCropRect, getDraggedCropPosition } from './imageCrop';
 
 import {
   createUserWithEmailAndPassword,
@@ -1650,6 +1650,27 @@ function App() {
     }
   }
 
+  // Let members grab and move the image itself; sliders remain available for precise adjustments.
+  function updateImageCropFromPointer(event, imageType) {
+    if (event.type === 'pointerdown') {
+      event.currentTarget.setPointerCapture(event.pointerId);
+      return;
+    }
+    if (event.buttons !== 1) return;
+
+    const bounds = event.currentTarget.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return;
+    const deltaX = (event.movementX / bounds.width) * 100;
+    const deltaY = (event.movementY / bounds.height) * 100;
+    if (imageType === 'profile') {
+      setProfileCropX((currentX) => getDraggedCropPosition(currentX, 50, deltaX, 0).x);
+      setProfileCropY((currentY) => getDraggedCropPosition(50, currentY, 0, deltaY).y);
+    } else {
+      setCoverCropX((currentX) => getDraggedCropPosition(currentX, 50, deltaX, 0).x);
+      setCoverCropY((currentY) => getDraggedCropPosition(50, currentY, 0, deltaY).y);
+    }
+  }
+
   // SELECT PROFILE OR COVER IMAGE
   function handleProfileImageChange(event, imageType) {
     const file = event.target.files?.[0];
@@ -2621,10 +2642,15 @@ function App() {
                       accept="image/*"
                       onChange={(e) => handleProfileImageChange(e, 'profile')}
                     />
-                    <small style={helperTextStyle}>Choose an image up to 5MB. Adjust the square preview to choose exactly what appears inside your circular profile picture.</small>
+                    <small style={helperTextStyle}>Choose an image up to 5MB. Drag the preview or use the sliders to position your photo inside the circular profile picture.</small>
                     {profilePhotoPreview && (
                       <div className="fb-image-crop-editor">
-                        <div className="fb-profile-crop-preview">
+                        <div
+                          className="fb-profile-crop-preview fb-image-crop-draggable"
+                          onPointerDown={(event) => updateImageCropFromPointer(event, 'profile')}
+                          onPointerMove={(event) => updateImageCropFromPointer(event, 'profile')}
+                          aria-label="Drag to reposition your profile photo"
+                        >
                           <img src={profilePhotoPreview} alt="Profile picture crop preview" style={{ objectPosition: `${profileCropX}% ${profileCropY}%`, transform: `scale(${profileCropZoom})`, transformOrigin: `${profileCropX}% ${profileCropY}%` }} />
                         </div>
                         <div className="fb-image-crop-controls">
@@ -2642,10 +2668,15 @@ function App() {
                       accept="image/*"
                       onChange={(e) => handleProfileImageChange(e, 'cover')}
                     />
-                    <small style={helperTextStyle}>Choose an image up to 5MB. Adjust the wide preview to position the part of the image you want on your profile cover.</small>
+                    <small style={helperTextStyle}>Choose an image up to 5MB. Drag the wide preview or use the sliders to position your profile cover.</small>
                     {coverPhotoPreview && (
                       <div className="fb-image-crop-editor">
-                        <div className="fb-cover-crop-preview">
+                        <div
+                          className="fb-cover-crop-preview fb-image-crop-draggable"
+                          onPointerDown={(event) => updateImageCropFromPointer(event, 'cover')}
+                          onPointerMove={(event) => updateImageCropFromPointer(event, 'cover')}
+                          aria-label="Drag to reposition your cover photo"
+                        >
                           <img src={coverPhotoPreview} alt="Cover photo crop preview" style={{ objectPosition: `${coverCropX}% ${coverCropY}%`, transform: `scale(${coverCropZoom})`, transformOrigin: `${coverCropX}% ${coverCropY}%` }} />
                         </div>
                         <div className="fb-image-crop-controls">
