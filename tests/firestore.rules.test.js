@@ -2326,6 +2326,71 @@ test('active members can join live streams, comment while live, and only the hos
 });
 
 
+test('blocked viewers cannot send Live comments, hearts, or free gifts', async () => {
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  await seed('liveStreams/live-alice', {
+    hostUid: 'alice',
+    hostName: 'Alice',
+    title: 'Community update',
+    status: 'live',
+    createdAt: new Date(),
+    lastHeartbeat: new Date(),
+  });
+  await seed('users/alice/blocked/bob', { uid: 'bob' });
+
+  async function assertBlockedInteraction(eventType, collectionName, eventId, eventData) {
+    await seed('liveStreams/live-alice/liveRateLimits/bob', {
+      uid: 'bob',
+      eventType,
+      eventId: 'older-event',
+      lastActionAt: new Date(Date.now() - 5000),
+    });
+    const batch = writeBatch(bobDb);
+    batch.set(doc(bobDb, 'liveStreams/live-alice', collectionName, eventId), eventData);
+    batch.set(doc(bobDb, 'liveStreams/live-alice/liveRateLimits/bob'), {
+      uid: 'bob',
+      eventType,
+      eventId,
+      lastActionAt: serverTimestamp(),
+    });
+    await assertFails(batch.commit());
+  }
+
+  await assertBlockedInteraction('comment', 'comments', 'blocked-comment', {
+    senderId: 'bob',
+    senderName: 'Bob',
+    text: 'This should be blocked',
+    createdAt: serverTimestamp(),
+  });
+  await assertBlockedInteraction('heart', 'heartEvents', 'blocked-heart', {
+    senderId: 'bob',
+    senderName: 'Bob',
+    createdAt: serverTimestamp(),
+  });
+  await assertBlockedInteraction('gift', 'giftEvents', 'blocked-gift', {
+    senderId: 'bob',
+    senderName: 'Bob',
+    giftId: 'rose',
+    giftName: 'Rose',
+    emoji: '🌹',
+    kind: 'free',
+    createdAt: serverTimestamp(),
+  });
+
+  await seed('liveStreams/live-alice/polls/poll-1', {
+    hostUid: 'alice',
+    question: 'Which topic next?',
+    options: ['Music', 'Gaming'],
+    status: 'open',
+    createdAt: new Date(),
+  });
+  await assertFails(setDoc(doc(bobDb, 'liveStreams/live-alice/polls/poll-1/votes/bob'), {
+    uid: 'bob',
+    option: 'Music',
+    createdAt: serverTimestamp(),
+  }));
+});
+
 test('story audience is enforced for direct reads and scoped queries', async () => {
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
   const bobDb = testEnv.authenticatedContext('bob').firestore();
