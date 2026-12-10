@@ -186,11 +186,19 @@ jobs:
             "$api/projects/$project/releases" >/dev/null
 
           python -c 'import json,pathlib; print(json.dumps({"source":{"files":[{"name":"firestore.rules","content":pathlib.Path("firestore.rules").read_text()}]}}))' > "$rules_payload"
-          ruleset_name="$(curl --fail --silent --show-error \
+          ruleset_response="$RUNNER_TEMP/faceboom-ruleset-response.json"
+          ruleset_status="$(curl --silent --show-error \
+            -o "$ruleset_response" -w '%{http_code}' \
             -X POST "$api/projects/$project/rulesets" \
             -H "Authorization: Bearer $access_token" \
             -H "Content-Type: application/json" \
-            --data-binary "@$rules_payload" | python -c 'import json,sys; print(json.load(sys.stdin)["name"])')"
+            --data-binary "@$rules_payload")"
+          if [[ "$ruleset_status" != 2* ]]; then
+            echo "Firebase rejected the Firestore ruleset (HTTP $ruleset_status):"
+            cat "$ruleset_response"
+            exit 1
+          fi
+          ruleset_name="$(python -c 'import json,pathlib; print(json.loads(pathlib.Path("'"$ruleset_response"'").read_text())["name"])')"
 
           release_url="$api/$release_name"
           if curl --fail --silent --show-error \
