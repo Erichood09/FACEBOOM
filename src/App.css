@@ -3511,3 +3511,23 @@ body { background: var(--fb-page); color: var(--fb-text); }
     max-height: 190px;
   }
 }
+
+.fb-live-tiktok.is-live-room .fb-live-tools-drawer {
+  position: absolute !important;
+}
+.fb-live-tiktok.is-live-room .fb-live-tools-drawer::before {
+  position: absolute;
+  z-index: 2;
+  top: 3px;
+  right: 14px;
+  color: rgba(235,240,250,.68);
+  content: "SWIPE FOR MORE TOOLS →";
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  pointer-events: none;
+}
+.fb-live-tiktok.is-live-room .fb-live-tools-drawer:focus-visible {
+  outline: 2px solid #ff6682;
+  outline-offset: -2px;
+}
