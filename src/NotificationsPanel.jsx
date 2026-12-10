@@ -11,6 +11,7 @@ import {
   writeBatch
 } from 'firebase/firestore';
 import { db } from './firebase';
+import { filterBlockedActors } from './blockPrivacy';
 
 const FILTERS = [
   { id: 'all', label: 'All' },
@@ -48,6 +49,53 @@ export default function NotificationsPanel({ user, onBack, onOpenNotification })
   const [busyId, setBusyId] = useState('');
   const [activeFilter, setActiveFilter] = useState('all');
   const [markingAll, setMarkingAll] = useState(false);
+  const [blockedUserIds, setBlockedUserIds] = useState(null);
+
+  useEffect(() => {
+    if (!user?.uid) {
+      setBlockedUserIds(null);
+      return undefined;
+    }
+    let blockedLoaded = false;
+    let blockedByLoaded = false;
+    let blocked = new Set();
+    let blockedBy = new Set();
+    const publish = () => {
+      if (blockedLoaded && blockedByLoaded) {
+        setBlockedUserIds(new Set([...blocked, ...blockedBy]));
+      }
+    };
+    const stopBlocked = onSnapshot(
+      collection(db, 'users', user.uid, 'blocked'),
+      (snapshot) => {
+        blocked = new Set(snapshot.docs.map((item) => item.id));
+        blockedLoaded = true;
+        publish();
+      },
+      (err) => {
+        console.error('Load blocked members for notifications:', err);
+        setBlockedUserIds(null);
+        setError('Unable to verify blocked members. Notifications are hidden until this can be checked.');
+      }
+    );
+    const stopBlockedBy = onSnapshot(
+      collection(db, 'users', user.uid, 'blockedBy'),
+      (snapshot) => {
+        blockedBy = new Set(snapshot.docs.map((item) => item.id));
+        blockedByLoaded = true;
+        publish();
+      },
+      (err) => {
+        console.error('Load members who blocked this account:', err);
+        setBlockedUserIds(null);
+        setError('Unable to verify blocked members. Notifications are hidden until this can be checked.');
+      }
+    );
+    return () => {
+      stopBlocked();
+      stopBlockedBy();
+    };
+  }, [user?.uid]);
 
   useEffect(() => {
     if (!user) return undefined;
@@ -85,8 +133,11 @@ export default function NotificationsPanel({ user, onBack, onOpenNotification })
     }
   }
 
-  const unreadCount = notifications.filter((item) => !item.readAt).length;
-  const visibleNotifications = notifications.filter((item) => {
+  const safeNotifications = blockedUserIds === null
+    ? []
+    : filterBlockedActors(notifications, blockedUserIds);
+  const unreadCount = safeNotifications.filter((item) => !item.readAt).length;
+  const visibleNotifications = safeNotifications.filter((item) => {
     if (activeFilter === 'unread') return !item.readAt;
     if (activeFilter === 'all') return true;
     return notificationGroup(item.type) === activeFilter;
@@ -157,7 +208,7 @@ export default function NotificationsPanel({ user, onBack, onOpenNotification })
         ))}
       </div>
       {error && <p role="alert" style={{ color: '#b42318' }}>{error}</p>}
-      {loading ? <p>Loading notifications...</p> : visibleNotifications.length === 0 ? (
+      {blockedUserIds === null ? <p role="status">Checking privacy settings...</p> : loading ? <p>Loading notifications...</p> : visibleNotifications.length === 0 ? (
         <p className="fb-notification-empty">{emptyMessage}</p>
       ) : (
         <div className="fb-notification-list">
