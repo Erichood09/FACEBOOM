@@ -23,7 +23,7 @@ function Section({ title, children }) {
   return <section className="fb-settings-section"><h3>{title}</h3>{children}</section>;
 }
 
-export default function SettingsPanel({ user, onBack }) {
+export default function SettingsPanel({ user, onBack, onConnectFacebook, facebookLinking, facebookLinkMessage, facebookLinkError }) {
   const [settings, setSettings] = useState(defaults);
   const [loading, setLoading] = useState(true);
   const [settingsLoadFailed, setSettingsLoadFailed] = useState(false);
@@ -104,6 +104,25 @@ export default function SettingsPanel({ user, onBack }) {
   return <section className="fb-settings-panel">
     <div className="fb-settings-heading"><div><h2>Settings &amp; Privacy</h2><p>Choose who can see your information and contact you on FACEBOOM.</p></div><button type="button" className="fb-settings-back" onClick={onBack}>Back to Home</button></div>
     <form onSubmit={saveSettings}>
+      <Section title="Connected accounts">
+        <div className="fb-setting-row">
+          <div className="fb-setting-copy">
+            <strong>Facebook login</strong>
+            {user.providerData.some((item) => item.providerId === 'facebook.com') ? (
+              <p style={{ color: '#188038' }}>Your Facebook account is connected. You can use Facebook or your FACEBOOM login to access this same account.</p>
+            ) : (
+              <p>Connect Facebook to this existing FACEBOOM account so you can sign in using either method. This will not create a second FACEBOOM account.</p>
+            )}
+            {facebookLinkMessage && <p className="fb-settings-success" role="status">{facebookLinkMessage}</p>}
+            {facebookLinkError && <p className="fb-settings-error" role="alert">{facebookLinkError}</p>}
+          </div>
+          {!user.providerData.some((item) => item.providerId === 'facebook.com') && (
+            <button type="button" onClick={onConnectFacebook} disabled={facebookLinking}>
+              {facebookLinking ? 'Connecting Facebook...' : 'Connect Facebook to this account'}
+            </button>
+          )}
+        </div>
+      </Section>
       <Section title="Posts and Stories">
         <SelectSetting label="Who can see your future posts?" help="Friends can see the post; Public posts can be seen by anyone. Changing this does not change posts already published." value={settings.futurePosts} options={audiences} onChange={v => update('futurePosts', v)} />
         <SelectSetting label="Who can see your Stories?" help="Friends can see the Story; Public Stories can be seen by anyone." value={settings.storyAudience} options={audiences} onChange={v => update('storyAudience', v)} />
