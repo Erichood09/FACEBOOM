@@ -1338,9 +1338,14 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
             </>
           ) : (
             <div style={{ marginTop: 12 }}>
-              {!room && !myGuestRequest && <button type="button" style={muted} onClick={requestToJoinAsGuest}>🙋 Request to join on screen</button>}
+              {!room && (!myGuestRequest || ['rejected', 'revoked'].includes(myGuestRequest.status)) && (
+                <button type="button" style={muted} onClick={requestToJoinAsGuest}>
+                  🙋 {myGuestRequest ? 'Request to join again' : 'Request to join on screen'}
+                </button>
+              )}
               {!room && myGuestRequest?.status === 'pending' && <span style={{ color: '#8a5a20', fontSize: 13 }}>Your guest request is waiting for the host.</span>}
-              {!room && myGuestRequest?.status === 'rejected' && <span style={{ color: '#a52a2a', fontSize: 13 }}>The host declined your request.</span>}
+              {!room && myGuestRequest?.status === 'rejected' && <span style={{ color: '#a52a2a', fontSize: 13 }}>The host declined your request. You can send another request.</span>}
+              {!room && myGuestRequest?.status === 'revoked' && <span style={{ color: '#a52a2a', fontSize: 13 }}>Your previous guest approval was revoked. You can request to join again.</span>}
               {myGuestRequest?.status === 'approved' && roomMode !== 'guest' && !guestJoinFailed && <span role="status" style={{ color: '#8a5a20', fontSize: 13 }}>The host approved you. Connecting your guest camera and microphone…</span>}
               {guestJoinFailed && myGuestRequest?.status === 'approved' && <button type="button" style={muted} onClick={() => { guestConnectStarted.current = false; setGuestJoinFailed(false); }}>Retry joining as a guest</button>}
               {room && roomMode === 'guest' && <span style={{ color: '#187a3d', fontSize: 13 }}>You are connected as a guest.</span>}
