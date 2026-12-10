@@ -460,6 +460,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
     const attached = [];
     mediaTracks.forEach((track) => {
       const element = track.attach();
+      element.volume = viewerVolume;
       if (element.tagName === 'VIDEO') {
         element.autoplay = true;
         element.playsInline = true;
