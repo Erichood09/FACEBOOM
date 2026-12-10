@@ -1,24 +1,53 @@
 import { useEffect, useState } from 'react';
 import { collection, limit, onSnapshot, query } from 'firebase/firestore';
 import { db } from './firebase';
+import { filterBlockedActors } from './blockPrivacy';
 
 export default function SharedProfileFriends({ user, profileUid }) {
   const [friends, setFriends] = useState([]);
   const [status, setStatus] = useState('loading');
+  const [blockedUserIds, setBlockedUserIds] = useState(null);
 
   useEffect(() => {
     if (!user?.uid || !profileUid) {
       setFriends([]);
+      setBlockedUserIds(null);
       setStatus('private');
       return undefined;
     }
 
     setStatus('loading');
+    setBlockedUserIds(null);
+    let blockedLoaded = false;
+    let blockedByLoaded = false;
+    let blocked = new Set();
+    let blockedBy = new Set();
+    const publishBlocks = () => {
+      if (blockedLoaded && blockedByLoaded) {
+        setBlockedUserIds(new Set([...blocked, ...blockedBy]));
+      }
+    };
+    const stopBlocked = onSnapshot(collection(db, 'users', user.uid, 'blocked'), (snapshot) => {
+      blocked = new Set(snapshot.docs.map((item) => item.id));
+      blockedLoaded = true;
+      publishBlocks();
+    }, (error) => {
+      console.info('Unable to verify blocked members:', error.code || error.message);
+      setStatus('unavailable');
+    });
+    const stopBlockedBy = onSnapshot(collection(db, 'users', user.uid, 'blockedBy'), (snapshot) => {
+      blockedBy = new Set(snapshot.docs.map((item) => item.id));
+      blockedByLoaded = true;
+      publishBlocks();
+    }, (error) => {
+      console.info('Unable to verify members who blocked this account:', error.code || error.message);
+      setStatus('unavailable');
+    });
     const friendsQuery = query(
       collection(db, 'users', profileUid, 'friends'),
       limit(50)
     );
-    return onSnapshot(friendsQuery, (snapshot) => {
+    const stopFriends = onSnapshot(friendsQuery, (snapshot) => {
       setFriends(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
       setStatus('visible');
     }, (error) => {
@@ -26,22 +55,29 @@ export default function SharedProfileFriends({ user, profileUid }) {
       setFriends([]);
       setStatus(error.code === 'permission-denied' ? 'private' : 'unavailable');
     });
+    return () => {
+      stopBlocked();
+      stopBlockedBy();
+      stopFriends();
+    };
   }, [user?.uid, profileUid]);
+
+  const visibleFriends = blockedUserIds === null ? [] : filterBlockedActors(friends, blockedUserIds);
 
   return (
     <section className="fb-shared-friends" aria-label="Friends list">
       <h3>Friends</h3>
-      {status === 'loading' ? (
+      {status === 'loading' || blockedUserIds === null ? (
         <p>Loading friends...</p>
       ) : status === 'private' ? (
         <p>This member's friends list is private.</p>
       ) : status === 'unavailable' ? (
         <p>Friends could not be loaded right now.</p>
-      ) : friends.length === 0 ? (
+      ) : visibleFriends.length === 0 ? (
         <p>No friends to show yet.</p>
       ) : (
         <div className="fb-shared-friends-grid">
-          {friends.map((friend) => (
+          {visibleFriends.map((friend) => (
             <div className="fb-shared-friend" key={friend.id}>
               {friend.photoURL ? (
                 <img src={friend.photoURL} alt="" />
@@ -58,7 +94,7 @@ export default function SharedProfileFriends({ user, profileUid }) {
           ))}
         </div>
       )}
-      {status === 'visible' && friends.length >= 50 && (
+      {status === 'visible' && visibleFriends.length >= 50 && (
         <small>Showing the first 50 friends.</small>
       )}
     </section>
