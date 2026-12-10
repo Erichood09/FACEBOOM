@@ -2384,11 +2384,30 @@ test('blocked viewers cannot send Live comments, hearts, or free gifts', async (
     status: 'open',
     createdAt: new Date(),
   });
+  await seed('liveStreams/live-alice/polls/poll-1/votes/alice', {
+    uid: 'alice', option: 'Music', createdAt: new Date(),
+  });
+  await seed('liveStreams/live-alice/questions/alice-question', {
+    senderUid: 'alice', senderName: 'Alice', text: 'Welcome', status: 'open',
+    pinned: false, createdAt: new Date(),
+  });
   await assertFails(setDoc(doc(bobDb, 'liveStreams/live-alice/polls/poll-1/votes/bob'), {
     uid: 'bob',
     option: 'Music',
     createdAt: serverTimestamp(),
   }));
+
+  // A blocked viewer cannot read the host's Live interaction feeds or poll/Q&A data.
+  for (const path of [
+    'comments/blocked-comment',
+    'heartEvents/blocked-heart',
+    'giftEvents/blocked-gift',
+    'polls/poll-1',
+    'polls/poll-1/votes/alice',
+    'questions/alice-question',
+  ]) {
+    await assertFails(getDoc(doc(bobDb, 'liveStreams/live-alice', path)));
+  }
 });
 
 test('story audience is enforced for direct reads and scoped queries', async () => {

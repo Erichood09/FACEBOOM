@@ -1665,7 +1665,8 @@ service cloud.firestore {
       // LIVE POLLS. Hosts publish questions; viewers can create one immutable vote per poll.
       match /polls/{pollId} {
         allow read: if activeMember()
-          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live';
+          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live'
+          && !blockedEither(get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid, request.auth.uid);
         allow create: if activeMember()
           && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live'
           && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid == request.auth.uid
@@ -1699,7 +1700,8 @@ service cloud.firestore {
 
         match /votes/{voterUid} {
           allow read: if activeMember()
-            && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live';
+            && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live'
+          && !blockedEither(get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid, request.auth.uid);
           allow create: if activeMember()
             && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live'
             && !blockedEither(get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid, request.auth.uid)
@@ -1718,11 +1720,13 @@ service cloud.firestore {
       // LIVE Q&A. Viewers can submit public questions only while the host has enabled Q&A.
       match /questions/{questionId} {
         allow get: if activeMember()
-          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live';
+          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live'
+          && !blockedEither(get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid, request.auth.uid);
         allow list: if activeMember()
           && request.query.limit != null
           && request.query.limit <= 30
-          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live';
+          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live'
+          && !blockedEither(get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid, request.auth.uid);
         allow create: if activeMember()
           && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live'
           && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.qnaEnabled == true
@@ -1804,7 +1808,8 @@ service cloud.firestore {
 
       match /comments/{commentId} {
         allow read: if activeMember()
-          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live';
+          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live'
+          && !blockedEither(get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid, request.auth.uid);
         allow create: if activeMember()
           && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live'
           && !blockedEither(get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid, request.auth.uid)
@@ -1824,7 +1829,8 @@ service cloud.firestore {
       // enforces the minimum interval for every interaction type.
       match /heartEvents/{heartId} {
         allow read: if activeMember()
-          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live';
+          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live'
+          && !blockedEither(get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid, request.auth.uid);
         allow create: if activeMember()
           && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live'
           && !blockedEither(get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid, request.auth.uid)
@@ -1842,7 +1848,8 @@ service cloud.firestore {
       // by a trusted payment backend, never by client-side Firestore writes.
       match /giftEvents/{giftId} {
         allow read: if activeMember()
-          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live';
+          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live'
+          && !blockedEither(get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid, request.auth.uid);
         allow create: if activeMember()
           && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live'
           && !blockedEither(get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid, request.auth.uid)
