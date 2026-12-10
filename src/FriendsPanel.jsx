@@ -31,7 +31,7 @@ const publicProfile = (data, uid) => ({
   coverPhotoURL: data.coverPhotoURL || ''
 });
 
-export default function FriendsPanel({ user, profile, onBack }) {
+export default function FriendsPanel({ user, profile, onBack, onOpenProfile }) {
   const [activeTab, setActiveTab] = useState('discover');
   const [searchText, setSearchText] = useState('');
   const [people, setPeople] = useState([]);
@@ -293,6 +293,35 @@ export default function FriendsPanel({ user, profile, onBack }) {
       const requestId = `${user.uid}_${person.uid}`;
       const requestRef = doc(db, 'friendRequests', requestId);
       const reverseRequestRef = doc(db, 'friendRequests', `${person.uid}_${user.uid}`);
+
+      // Check the recipient's actual saved preference before attempting the write.
+      const recipientSettings = await getDoc(doc(db, 'users', person.uid, 'settings', 'privacy'));
+      const requestAudience = recipientSettings.exists()
+        ? (recipientSettings.data().whoCanSendRequests || 'Everyone')
+        : 'Everyone';
+      if (requestAudience !== 'Everyone') {
+        throw new Error(`${person.fullName || 'This member'} is not currently accepting friend requests.`);
+      }
+
+      // Older versions could leave a terminal request document behind after
+      // its button disappeared. Remove only this sender's non-pending record
+      // so a fresh request can be created with the canonical pair ID.
+      const priorRequest = await getDoc(requestRef);
+      if (priorRequest.exists()) {
+        const priorData = priorRequest.data();
+        if (priorData.status === 'pending') {
+          throw new Error('Your friend request is already pending.');
+        }
+        if (priorData.status === 'accepted') {
+          throw new Error('This friend request was already accepted. Refresh your friends list.');
+        }
+        if (priorData.fromUid === user.uid && priorData.toUid === person.uid) {
+          await deleteDoc(requestRef);
+        } else {
+          throw new Error('A previous friend request needs to be resolved before sending another.');
+        }
+      }
+
       await runTransaction(db, async (transaction) => {
         const [reverseRequest, existingRequest] = await Promise.all([
           transaction.get(reverseRequestRef),
@@ -302,7 +331,7 @@ export default function FriendsPanel({ user, profile, onBack }) {
           throw new Error('This person has already sent you a friend request. Accept it in your Requests tab.');
         }
         if (existingRequest.exists()) {
-          throw new Error('A friend request already exists for this member.');
+          throw new Error('A friend request is already on record. Refresh the Friends page and try again.');
         }
         transaction.set(requestRef, {
           fromUid: user.uid,
@@ -479,15 +508,24 @@ export default function FriendsPanel({ user, profile, onBack }) {
 
     return (
       <div className="fb-person-card" key={person.uid}>
-        {person.photoURL ? (
-          <img className="fb-person-avatar" src={person.photoURL} alt="" />
-        ) : (
-          <div className="fb-person-avatar fb-person-avatar-placeholder">
-            {(person.fullName || 'F').charAt(0).toUpperCase()}
-          </div>
-        )}
+        <button type="button" className="fb-member-profile-link"
+          aria-label={`Open ${person.fullName || 'member'} profile`}
+          onClick={() => onOpenProfile?.(person.uid)}
+          style={{ border: 0, padding: 0, background: 'none', cursor: 'pointer', flexShrink: 0 }}>
+          {person.photoURL ? (
+            <img className="fb-person-avatar" src={person.photoURL} alt="" />
+          ) : (
+            <div className="fb-person-avatar fb-person-avatar-placeholder">
+              {(person.fullName || 'F').charAt(0).toUpperCase()}
+            </div>
+          )}
+        </button>
         <div className="fb-person-info">
-          <strong>{person.fullName || 'FACEBOOM User'}</strong>
+          <button type="button" className="fb-member-profile-link"
+            onClick={() => onOpenProfile?.(person.uid)}
+            style={{ border: 0, padding: 0, background: 'none', cursor: 'pointer', color: 'inherit', font: 'inherit', fontWeight: 700, textAlign: 'left' }}>
+            {person.fullName || 'FACEBOOM User'}
+          </button>
           {person.username && <span>@{person.username}</span>}
           {person.country && <small>{person.country}</small>}
           {person.bio && <p>{person.bio}</p>}
