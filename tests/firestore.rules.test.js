@@ -3275,6 +3275,63 @@ test('comment authors can edit only their own comment text', async () => {
 });
 
 
+test('post likes and comments save even when the recipient disables activity alerts', async () => {
+  await seed('posts/interaction-post', {
+    authorId: 'alice', audience: 'Public', text: 'A public post', createdAt: new Date(),
+  });
+  await seed('users/alice/settings/privacy', {
+    notifyLikes: false, notifyComments: false,
+  });
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+
+  // Primary interactions are independent writes and must succeed.
+  await assertSucceeds(setDoc(doc(bobDb, 'posts/interaction-post/likes/bob'), {
+    userId: 'bob', reaction: '👍', createdAt: serverTimestamp(),
+  }));
+  await assertSucceeds(setDoc(doc(bobDb, 'posts/interaction-post/comments/comment-1'), {
+    authorId: 'bob', authorName: 'Bob', authorUsername: 'bob',
+    text: 'A real comment', createdAt: serverTimestamp(),
+  }));
+
+  // Disabled alert preferences suppress only the secondary notifications.
+  await assertFails(setDoc(doc(bobDb, 'users/alice/notifications/like-alert'), {
+    type: 'post_like', actorUid: 'bob', recipientUid: 'alice',
+    actorName: 'Bob', actorUsername: 'bob', postId: 'interaction-post',
+    createdAt: serverTimestamp(), readAt: null,
+  }));
+  await assertFails(setDoc(doc(bobDb, 'users/alice/notifications/comment-alert'), {
+    type: 'post_comment', actorUid: 'bob', recipientUid: 'alice',
+    actorName: 'Bob', actorUsername: 'bob', postId: 'interaction-post',
+    commentId: 'comment-1', createdAt: serverTimestamp(), readAt: null,
+  }));
+});
+
+test('post activity notifications can be written after their like or comment is saved', async () => {
+  await seed('posts/notify-post', {
+    authorId: 'alice', audience: 'Public', text: 'Notify me about activity', createdAt: new Date(),
+  });
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+
+  await assertSucceeds(setDoc(doc(bobDb, 'posts/notify-post/likes/bob'), {
+    userId: 'bob', reaction: '❤️', createdAt: serverTimestamp(),
+  }));
+  await assertSucceeds(setDoc(doc(bobDb, 'users/alice/notifications/like-alert'), {
+    type: 'post_like', actorUid: 'bob', recipientUid: 'alice',
+    actorName: 'Bob', actorUsername: 'bob', postId: 'notify-post',
+    createdAt: serverTimestamp(), readAt: null,
+  }));
+
+  await assertSucceeds(setDoc(doc(bobDb, 'posts/notify-post/comments/comment-1'), {
+    authorId: 'bob', authorName: 'Bob', authorUsername: 'bob',
+    text: 'A separate comment write', createdAt: serverTimestamp(),
+  }));
+  await assertSucceeds(setDoc(doc(bobDb, 'users/alice/notifications/comment-alert'), {
+    type: 'post_comment', actorUid: 'bob', recipientUid: 'alice',
+    actorName: 'Bob', actorUsername: 'bob', postId: 'notify-post',
+    commentId: 'comment-1', createdAt: serverTimestamp(), readAt: null,
+  }));
+});
+
 test('members can change only their own post reaction to an allowed reaction', async () => {
   await seed('posts/reaction-post', { authorId: 'alice', audience: 'Public' });
   await seed('posts/reaction-post/likes/bob', {
