@@ -254,6 +254,7 @@ function App() {
   const [profileLoading, setProfileLoading] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
   const [profileImageViewer, setProfileImageViewer] = useState(null);
+  const [profileTab, setProfileTab] = useState('Posts');
   const profilePhotoPickerRef = useRef(null);
   const coverPhotoPickerRef = useRef(null);
   const [showProfile, setShowProfile] = useState(false);
@@ -2824,45 +2825,68 @@ function App() {
                   </form>
                 ) : (
                   <>
-                    <div className="fb-profile-info-grid">
-                      <div><span>Country</span><strong>{profile.country || 'Not added'}</strong></div>
-                      <div><span>Email</span><strong>{user.email || 'Not available'}</strong></div>
-                    </div>
+                    <nav className="fb-profile-tabs" role="tablist" aria-label="Profile sections">
+                      {['Posts', 'About', 'Friends'].map((tab) => (
+                        <button
+                          key={tab}
+                          type="button"
+                          role="tab"
+                          aria-selected={profileTab === tab}
+                          className={profileTab === tab ? 'is-active' : ''}
+                          onClick={() => setProfileTab(tab)}
+                        >
+                          {tab}
+                        </button>
+                      ))}
+                    </nav>
 
-                    <div style={bioStyle}>
-                      <strong>About Me</strong>
-                      <p>
-                        {profile.bio || 'You have not added a biography yet.'}
-                      </p>
-                    </div>
+                    <div className="fb-profile-tab-content" role="tabpanel" aria-label={profileTab}>
+                      {profileTab === 'Posts' ? (
+                        <SharedProfileTimeline user={user} profileUid={user.uid} />
+                      ) : profileTab === 'Friends' ? (
+                        <SharedProfileFriends user={user} profileUid={user.uid} />
+                      ) : (
+                        <>
+                          <div className="fb-profile-info-grid">
+                            <div><span>Country</span><strong>{profile.country || 'Not added'}</strong></div>
+                            <div><span>Email</span><strong>{user.email || 'Not available'}</strong></div>
+                          </div>
 
-                    <button
-                      className="fb-profile-edit-button"
-                      style={primaryButtonStyle}
-                      onClick={() => {
-                        setProfileMessage('');
-                        setProfileError('');
-                        setEditingProfile(true);
-                      }}
-                    >
-                      Edit Profile
-                    </button>
-                    <div className="fb-profile-share-section" style={{ marginTop: 14 }}>
-                      <h3 style={{ marginBottom: 8 }}>Share your profile</h3>
-                      <ShareActions
-                        title={`${profile.fullName || 'A FACEBOOM member'} on FACEBOOM`}
-                        text={`Connect with ${profile.fullName || 'me'} on FACEBOOM.`}
-                        url={`${window.location.origin}${window.location.pathname}?profile=${user.uid}`}
-                      />
-                    </div>
-                    <div className="fb-profile-share-section" style={{ marginTop: 18 }}>
-                      <h3 style={{ marginBottom: 8 }}>Invite friends to FACEBOOM</h3>
-                      <p style={{ marginBottom: 8, color: '#606770' }}>Share your personal invitation link with friends.</p>
-                      <ShareActions
-                        title="Join me on FACEBOOM"
-                        text={`Join me on FACEBOOM and connect with friends. Sign up using my invitation link.`}
-                        url={`${window.location.origin}${window.location.pathname}?invite=${user.uid}`}
-                      />
+                          <div style={bioStyle}>
+                            <strong>About Me</strong>
+                            <p>{profile.bio || 'You have not added a biography yet.'}</p>
+                          </div>
+
+                          <button
+                            className="fb-profile-edit-button"
+                            style={primaryButtonStyle}
+                            onClick={() => {
+                              setProfileMessage('');
+                              setProfileError('');
+                              setEditingProfile(true);
+                            }}
+                          >
+                            Edit Profile
+                          </button>
+                          <div className="fb-profile-share-section" style={{ marginTop: 14 }}>
+                            <h3 style={{ marginBottom: 8 }}>Share your profile</h3>
+                            <ShareActions
+                              title={`${profile.fullName || 'A FACEBOOM member'} on FACEBOOM`}
+                              text={`Connect with ${profile.fullName || 'me'} on FACEBOOM.`}
+                              url={`${window.location.origin}${window.location.pathname}?profile=${user.uid}`}
+                            />
+                          </div>
+                          <div className="fb-profile-share-section" style={{ marginTop: 18 }}>
+                            <h3 style={{ marginBottom: 8 }}>Invite friends to FACEBOOM</h3>
+                            <p style={{ marginBottom: 8, color: '#606770' }}>Share your personal invitation link with friends.</p>
+                            <ShareActions
+                              title="Join me on FACEBOOM"
+                              text="Join me on FACEBOOM and connect with friends. Sign up using my invitation link."
+                              url={`${window.location.origin}${window.location.pathname}?invite=${user.uid}`}
+                            />
+                          </div>
+                        </>
+                      )}
                     </div>
                   </>
                 )}
