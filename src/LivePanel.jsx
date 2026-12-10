@@ -164,9 +164,10 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       setCameraFacing(getLiveCameraFacing(videoSettings));
       setSelectedCameraId(actualCameraId);
       setSelectedMicrophoneId(actualMicrophoneId);
+      const acceptedPreview = nextPreview;
       setPreviewStream((previous) => {
         stopMediaStreamTracks(previous);
-        return nextPreview;
+        return acceptedPreview;
       });
       setPreviewReady(true);
       setStatus('Camera and microphone are ready. Check your framing and sound before going live.');
