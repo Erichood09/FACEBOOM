@@ -41,6 +41,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   const [previewStream, setPreviewStream] = useState(null);
   const [previewReady, setPreviewReady] = useState(false);
   const [previewBusy, setPreviewBusy] = useState(false);
+  const previewRequestId = useRef(0);
   const [cameraInputs, setCameraInputs] = useState([]);
   const [microphoneInputs, setMicrophoneInputs] = useState([]);
   const [selectedCameraId, setSelectedCameraId] = useState('');
@@ -133,16 +134,26 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       setError('Camera and microphone access is not supported in this browser. Use an updated browser with camera permissions enabled.');
       return;
     }
+    const requestId = ++previewRequestId.current;
     setPreviewBusy(true);
     setError('');
     setStatus('');
+    let nextPreview = null;
     try {
       const constraints = {
         video: cameraId ? { deviceId: { exact: cameraId } } : { facingMode: 'user' },
         audio: microphoneId ? { deviceId: { exact: microphoneId } } : true
       };
-      const nextPreview = await navigator.mediaDevices.getUserMedia(constraints);
+      nextPreview = await navigator.mediaDevices.getUserMedia(constraints);
+      if (requestId !== previewRequestId.current) {
+        stopMediaStreamTracks(nextPreview);
+        return;
+      }
       const devices = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+      if (requestId !== previewRequestId.current) {
+        stopMediaStreamTracks(nextPreview);
+        return;
+      }
       const cameras = devices.filter((device) => device.kind === 'videoinput');
       const microphones = devices.filter((device) => device.kind === 'audioinput');
       setCameraInputs(cameras);
@@ -153,13 +164,19 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       setCameraFacing(getLiveCameraFacing(videoSettings));
       setSelectedCameraId(actualCameraId);
       setSelectedMicrophoneId(actualMicrophoneId);
+      const acceptedPreview = nextPreview;
       setPreviewStream((previous) => {
         stopMediaStreamTracks(previous);
-        return nextPreview;
+        return acceptedPreview;
       });
       setPreviewReady(true);
       setStatus('Camera and microphone are ready. Check your framing and sound before going live.');
+      nextPreview = null;
     } catch (err) {
+      if (requestId !== previewRequestId.current) {
+        stopMediaStreamTracks(nextPreview);
+        return;
+      }
       console.error('Pre-live camera setup:', err);
       setPreviewReady(false);
       const messages = {
@@ -170,19 +187,25 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       };
       setError(messages[err?.name] || 'Could not start your camera and microphone preview.');
     } finally {
-      setPreviewBusy(false);
+      if (requestId === previewRequestId.current) setPreviewBusy(false);
+      stopMediaStreamTracks(nextPreview);
     }
   }
-
   useEffect(() => () => {
     stopMediaStreamTracks(previewStream);
   }, [previewStream]);
 
   function stopPreLivePreview() {
+    previewRequestId.current += 1;
     previewStream?.getTracks().forEach((track) => track.stop());
     setPreviewStream(null);
     setPreviewReady(false);
+    setPreviewBusy(false);
   }
+
+  useEffect(() => () => {
+    previewRequestId.current += 1;
+  }, []);
 
   async function toggleLiveFullscreen() {
     try {
