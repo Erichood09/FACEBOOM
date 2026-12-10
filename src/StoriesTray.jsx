@@ -335,8 +335,11 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
 
   useEffect(() => {
     let active = true;
+    let hasInitializedViewPage = false;
     setStoryViews([]);
     setStoryViewCount(0);
+    setStoryViewCursor(null);
+    setHasMoreStoryViews(false);
     if (!selectedStory?.id || !user?.uid) return () => { active = false; };
 
     if (selectedStory.authorId === user.uid) {
@@ -369,6 +372,14 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
         (snapshot) => {
           if (!active) return;
           setStoryViews(summarizeStoryViews(0, [], blockedUserIds, snapshot.docs.map((item) => ({ id: item.id, ...item.data() }))).visibleViews);
+          // Use the first server-backed snapshot as the stable pagination
+          // boundary. Later live updates must not move the cursor, or a new
+          // view could shift the page and cause an older viewer to be skipped.
+          if (!hasInitializedViewPage && !snapshot.metadata.fromCache) {
+            hasInitializedViewPage = true;
+            setStoryViewCursor(snapshot.docs.at(-1) || null);
+            setHasMoreStoryViews(snapshot.size === STORY_VIEWER_PREVIEW_LIMIT);
+          }
           refreshViewCount();
         },
         (loadError) => {
