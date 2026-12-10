@@ -572,24 +572,26 @@ service cloud.firestore {
     // Story visibility is captured at publish time. Friends of friends is
     // conservatively restricted to confirmed friends until mutual-friend
     // discovery can be performed by a trusted backend.
+    // Story visibility is shared with report validation, so keep this helper
+    // at database scope rather than nesting it inside the Stories match.
+    function canViewStory(authorUid, audience) {
+      let authorFriendsPath = /databases/$(database)/documents/users/$(authorUid)/friends/$(request.auth.uid);
+      let viewerFriendsPath = /databases/$(database)/documents/users/$(request.auth.uid)/friends/$(authorUid);
+      return !blockedEither(request.auth.uid, authorUid)
+        && (
+          authorUid == request.auth.uid
+          || audience == 'Public'
+          || (
+            audience in ['Friends', 'Friends of friends']
+            && exists(authorFriendsPath)
+            && exists(viewerFriendsPath)
+          )
+        );
+    }
+
     // Stories expire automatically after 24 hours. Queries must be scoped to
     // Public stories, the viewer's own stories, or a specific confirmed friend.
     match /stories/{storyId} {
-      function canViewStory(authorUid, audience) {
-        let authorFriendsPath = /databases/$(database)/documents/users/$(authorUid)/friends/$(request.auth.uid);
-        let viewerFriendsPath = /databases/$(database)/documents/users/$(request.auth.uid)/friends/$(authorUid);
-        return !blockedEither(request.auth.uid, authorUid)
-          && (
-            authorUid == request.auth.uid
-            || audience == 'Public'
-            || (
-              audience in ['Friends', 'Friends of friends']
-              && exists(authorFriendsPath)
-              && exists(viewerFriendsPath)
-            )
-          );
-      }
-
       // Expired Stories are unavailable at the database boundary, not
       // merely hidden by the client-side 24-hour filter.
       allow get: if activeMember()
