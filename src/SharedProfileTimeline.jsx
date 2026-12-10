@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  collection, doc, getDoc, getDocs, limit, orderBy, query, where
+  addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch
 } from 'firebase/firestore';
 import { db } from './firebase';
 
@@ -13,6 +13,12 @@ export default function SharedProfileTimeline({ user, profileUid, onPostViewed }
   const [posts, setPosts] = useState([]);
   const [status, setStatus] = useState('loading');
   const [refreshVersion, setRefreshVersion] = useState(0);
+  const [likesByPost, setLikesByPost] = useState({});
+  const [commentsByPost, setCommentsByPost] = useState({});
+  const [expandedComments, setExpandedComments] = useState({});
+  const [commentInputs, setCommentInputs] = useState({});
+  const [commentErrors, setCommentErrors] = useState({});
+  const [busyPostId, setBusyPostId] = useState('');
   const postViewObserversRef = useRef(new Map());
   const viewedPostIdsRef = useRef(new Set());
   const onPostViewedRef = useRef(onPostViewed);
