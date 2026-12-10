@@ -354,7 +354,9 @@ export default function FriendsPanel({ user, profile, onBack, onOpenProfile }) {
       setMessage(`Friend request sent to ${person.fullName}.`);
     } catch (err) {
       console.error('Send request error:', err);
-      setError(err.message || 'Unable to send this friend request.');
+      setError(err.code === 'permission-denied'
+        ? 'This request could not be sent. The member may have turned off friend requests, or a block/privacy restriction is active.'
+        : (err.message || 'Unable to send this friend request.'));
     } finally {
       setBusyId('');
     }
