@@ -3328,8 +3328,9 @@ function App() {
 
                   {/* DISPLAY POST PHOTO OR VIDEO */}
                   {item.mediaUrl && (
-                    <div style={postMediaContainerStyle}>
+                    <div className={item.mediaType === 'video' ? 'fb-video-share-container' : undefined} style={postMediaContainerStyle}>
                       {item.mediaType === 'video' ? (
+                        <>
                         <video
                           src={item.mediaUrl}
                           controls
@@ -3338,6 +3339,12 @@ function App() {
                         >
                           Your browser does not support video playback.
                         </video>
+                        <div className="fb-video-share-overlay">
+                          <ShareActions compact title={`FACEBOOM video by ${item.authorName || 'a member'}`}
+                            text={item.text || 'Watch this video on FACEBOOM.'}
+                            url={`${window.location.origin}${window.location.pathname}?post=${item.id}`} />
+                        </div>
+                        </>
                       ) : (
                         <img
                           src={item.mediaUrl}
