@@ -10,7 +10,7 @@ function postTime(value) {
   return date && !Number.isNaN(date.getTime()) ? date.toLocaleString() : '';
 }
 
-export default function SharedProfileTimeline({ user, profile, profileUid, blockedUserIds = [], onPostViewed }) {
+export default function SharedProfileTimeline({ user, profile, profileUid, blockedUserIds = [], blockListsReady = false, onPostViewed }) {
   const [posts, setPosts] = useState([]);
   const [status, setStatus] = useState('loading');
   const [refreshVersion, setRefreshVersion] = useState(0);
@@ -144,7 +144,7 @@ export default function SharedProfileTimeline({ user, profile, profileUid, block
 
 
   useEffect(() => {
-    if (!user?.uid || posts.length === 0) {
+    if (!user?.uid || !blockListsReady || posts.length === 0) {
       setLikesByPost({});
       return undefined;
     }
@@ -165,9 +165,10 @@ export default function SharedProfileTimeline({ user, profile, profileUid, block
       }));
     }, (error) => console.warn('Profile post likes unavailable:', error)));
     return () => stops.forEach((stop) => stop());
-  }, [posts, user?.uid, blockedUserIds]);
+  }, [posts, user?.uid, blockedUserIds, blockListsReady]);
 
   useEffect(() => {
+    if (!blockListsReady) { setCommentsByPost({}); return undefined; }
     const expanded = posts.filter((post) => expandedComments[post.id]);
     const stops = expanded.map((post) => onSnapshot(
       query(collection(db, 'posts', post.id, 'comments'), orderBy('createdAt', 'desc'), limit(30)),
@@ -181,10 +182,10 @@ export default function SharedProfileTimeline({ user, profile, profileUid, block
       () => setCommentErrors((previous) => ({ ...previous, [post.id]: 'Comments could not be loaded. Please try again.' }))
     ));
     return () => stops.forEach((stop) => stop());
-  }, [posts, expandedComments, blockedUserIds]);
+  }, [posts, expandedComments, blockedUserIds, blockListsReady]);
 
   async function reactToPost(post) {
-    if (!user?.uid || busyPostId) return;
+    if (!user?.uid || !blockListsReady || busyPostId) return;
     setBusyPostId(post.id);
     try {
       const likeRef = doc(db, 'posts', post.id, 'likes', user.uid);
@@ -227,7 +228,7 @@ export default function SharedProfileTimeline({ user, profile, profileUid, block
       setCommentErrors((previous) => ({ ...previous, [post.id]: 'Write a comment first.' }));
       return;
     }
-    if (value.length > 2000 || busyPostId) return;
+    if (value.length > 2000 || !blockListsReady || busyPostId) return;
     setBusyPostId(post.id);
     setCommentErrors((previous) => ({ ...previous, [post.id]: '' }));
     try {
@@ -293,7 +294,7 @@ export default function SharedProfileTimeline({ user, profile, profileUid, block
               </div>
             )}
             <div className="fb-shared-post-actions" style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', padding: '10px 0', borderTop: '1px solid #e5e7eb' }}>
-              <button type="button" onClick={() => reactToPost(post)} disabled={busyPostId === post.id}
+              <button type="button" onClick={() => reactToPost(post)} disabled={!blockListsReady || busyPostId === post.id}
                 aria-pressed={Boolean(likesByPost[post.id]?.likedByMe)}>
                 {likesByPost[post.id]?.likedByMe ? '👍 Liked' : '👍 Like'} · {likesByPost[post.id]?.count || 0}
               </button>
@@ -313,9 +314,9 @@ export default function SharedProfileTimeline({ user, profile, profileUid, block
                 <form onSubmit={(event) => { event.preventDefault(); addProfileComment(post); }}>
                   <label htmlFor={`profile-comment-${post.id}`} style={{ position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clip: 'rect(0,0,0,0)', whiteSpace: 'nowrap', border: 0 }}>Write a comment</label>
                   <input id={`profile-comment-${post.id}`} value={commentInputs[post.id] || ''} maxLength={2000}
-                    placeholder="Write a comment..." disabled={busyPostId === post.id}
+                    placeholder="Write a comment..." disabled={!blockListsReady || busyPostId === post.id}
                     onChange={(event) => setCommentInputs((previous) => ({ ...previous, [post.id]: event.target.value }))} />
-                  <button type="submit" disabled={busyPostId === post.id || !(commentInputs[post.id] || '').trim()}>
+                  <button type="submit" disabled={!blockListsReady || busyPostId === post.id || !(commentInputs[post.id] || '').trim()}>
                     {busyPostId === post.id ? 'Posting…' : 'Comment'}
                   </button>
                 </form>
