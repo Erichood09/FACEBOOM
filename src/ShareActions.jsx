@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-export default function ShareActions({ title, text, url }) {
+export default function ShareActions({ title, text, url, compact = false }) {
   const [copied, setCopied] = useState(false);
 
   function openShareWindow(target) {
@@ -45,13 +45,15 @@ export default function ShareActions({ title, text, url }) {
   };
 
   return (
-    <div aria-label="Share FACEBOOM content" style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-      <button type="button" style={buttonStyle} onClick={shareMore}>Share</button>
-      <button type="button" style={buttonStyle} onClick={() => openShareWindow(`https://wa.me/?text=${message}`)}>WhatsApp</button>
-      <button type="button" style={buttonStyle} onClick={() => openShareWindow(`https://t.me/share/url?url=${encodedUrl}&text=${encodeURIComponent(text)}`)}>Telegram</button>
-      <button type="button" style={buttonStyle} onClick={() => openShareWindow(`https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`)}>Facebook</button>
-      <button type="button" style={buttonStyle} onClick={() => openShareWindow(`https://twitter.com/intent/tweet?text=${message}`)}>X</button>
-      <button type="button" style={buttonStyle} onClick={copyLink}>{copied ? 'Link copied' : 'Copy link'}</button>
+    <div aria-label="Share FACEBOOM content" className={compact ? 'fb-share-actions-compact' : undefined} style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+      <button type="button" style={buttonStyle} onClick={shareMore} aria-label={compact ? 'Share this video' : 'Share'}>{compact ? '↗ Share video' : 'Share'}</button>
+      {!compact && <>
+        <button type="button" style={buttonStyle} onClick={() => openShareWindow(`https://wa.me/?text=${message}`)}>WhatsApp</button>
+        <button type="button" style={buttonStyle} onClick={() => openShareWindow(`https://t.me/share/url?url=${encodedUrl}&text=${encodeURIComponent(text)}`)}>Telegram</button>
+        <button type="button" style={buttonStyle} onClick={() => openShareWindow(`https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`)}>Facebook</button>
+        <button type="button" style={buttonStyle} onClick={() => openShareWindow(`https://twitter.com/intent/tweet?text=${message}`)}>X</button>
+        <button type="button" style={buttonStyle} onClick={copyLink}>{copied ? 'Link copied' : 'Copy link'}</button>
+      </>}
     </div>
   );
 }
