@@ -332,6 +332,8 @@ function App() {
   const [editingPostText, setEditingPostText] = useState('');
   const [savingPostEdit, setSavingPostEdit] = useState(false);
   const [posts, setPosts] = useState([]);
+  const postViewObserversRef = useRef(new Map());
+  const viewedPostIdsRef = useRef(new Set());
   const [blockedUserIds, setBlockedUserIds] = useState([]);
   const [blockListsLoadedUid, setBlockListsLoadedUid] = useState('');
   const [postLikes, setPostLikes] = useState({});
@@ -1494,7 +1496,75 @@ function App() {
     }
   }
 
-  // Add, change, or remove a Facebook-style reaction. The first reaction
+  // Record a post impression only after its card is actually visible on screen.
+  // One receipt per member/post prevents refreshes and repeat scrolling from
+  // generating duplicate view alerts.
+  async function recordPostView(postItem) {
+    if (!user?.uid || !postItem?.id || !postItem.authorId || postItem.authorId === user.uid) return;
+    const viewRef = doc(db, 'posts', postItem.id, 'views', user.uid);
+    const notificationRef = doc(collection(db, 'users', postItem.authorId, 'notifications'));
+    const viewData = {
+      userId: user.uid,
+      userName: profile.fullName || user.displayName || 'FACEBOOM member',
+      username: profile.username || '',
+      photoURL: profile.photoURL || user.photoURL || '',
+      viewedAt: serverTimestamp()
+    };
+    try {
+      await runTransaction(db, async (transaction) => {
+        const existingView = await transaction.get(viewRef);
+        if (existingView.exists()) return;
+        transaction.set(viewRef, viewData);
+        transaction.set(notificationRef, {
+          type: 'post_view', actorUid: user.uid, recipientUid: postItem.authorId,
+          actorName: profile.fullName || 'FACEBOOM Member', actorUsername: profile.username || '',
+          postId: postItem.id, createdAt: serverTimestamp(), readAt: null
+        });
+      });
+    } catch (notificationError) {
+      // A disabled notification preference must not prevent a view receipt.
+      if (notificationError?.code !== 'permission-denied') {
+        console.error('Record post view:', notificationError);
+        return;
+      }
+      try {
+        await runTransaction(db, async (transaction) => {
+          const existingView = await transaction.get(viewRef);
+          if (!existingView.exists()) transaction.set(viewRef, viewData);
+        });
+      } catch (viewError) {
+        console.error('Record post view without alert:', viewError);
+      }
+    }
+  }
+
+  function observePostCard(node, postItem) {
+    const postId = postItem?.id;
+    if (!postId) return;
+    const existingObserver = postViewObserversRef.current.get(postId);
+    if (!node) {
+      existingObserver?.disconnect();
+      postViewObserversRef.current.delete(postId);
+      return;
+    }
+    if (viewedPostIdsRef.current.has(postId) || existingObserver) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      viewedPostIdsRef.current.add(postId);
+      recordPostView(postItem);
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting && entry.intersectionRatio >= 0.5)) return;
+      viewedPostIdsRef.current.add(postId);
+      observer.disconnect();
+      postViewObserversRef.current.delete(postId);
+      recordPostView(postItem);
+    }, { threshold: [0.5] });
+    postViewObserversRef.current.set(postId, observer);
+    observer.observe(node);
+  }
+
+  // Add, change, or remove a Facebook-style reaction.
   // and its notification are committed together; changing an existing
   // reaction updates only the member's own reaction field.
   async function reactToPost(postId, reaction) {
@@ -2017,12 +2087,12 @@ function App() {
     setShowSavedPosts(false); setSharedProfile(null); setSharedProfileError('');
     setSharedPostId(''); setPendingStoryId('');
 
-    if ((item.type === 'post_like' || item.type === 'post_comment') && item.postId) {
+    if ((item.type === 'post_like' || item.type === 'post_comment' || item.type === 'post_view') && item.postId) {
       setSharedPostId(item.postId); setFeedFilter('all'); setFeedSearch('');
       window.history.replaceState({}, '', `${window.location.pathname}?post=${encodeURIComponent(item.postId)}`);
       return;
     }
-    if ((item.type === 'story_reaction' || item.type === 'story_reply' || item.type === 'story') && item.storyId) {
+    if ((item.type === 'story_reaction' || item.type === 'story_reply' || item.type === 'story_view' || item.type === 'story') && item.storyId) {
       setPendingStoryId(item.storyId);
       window.history.replaceState({}, '', window.location.pathname);
       return;
@@ -3192,7 +3262,7 @@ function App() {
               const comments = (commentsByPost[item.id] || []).filter((comment) => !blockedUserIds.includes(comment.authorId));
 
               return (
-                <article key={item.id} className="fb-post-card" style={cardStyle}>
+                <article key={item.id} ref={(node) => observePostCard(node, item)} className="fb-post-card" style={cardStyle}>
                   <div className="fb-post-header">
                     {item.authorPhotoURL ? (
                       <img

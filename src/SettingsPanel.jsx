@@ -8,7 +8,7 @@ const defaults = {
   whoCanSendRequests: 'Everyone', whoCanMessage: 'Friends', emailLookup: 'Friends',
   phoneLookup: 'Only me', searchEngineLink: false, timelineReview: true, tagReview: true,
   activeStatus: true, readReceipts: true, notifyFriendRequests: true,
-  notifyMessages: true, notifyComments: true, notifyLikes: true, notifyStories: true
+  notifyMessages: true, notifyComments: true, notifyLikes: true, notifyStories: true, notifyPostViews: true
 };
 const audiences = ['Public', 'Friends', 'Only me'];
 const contactOptions = ['Everyone', 'Friends'];
@@ -154,7 +154,8 @@ export default function SettingsPanel({ user, onBack }) {
         <ToggleSetting label="Private messages" help="Choose whether to receive in-app alerts when someone sends you a private message." checked={settings.notifyMessages} onChange={v => update('notifyMessages', v)} />
         <ToggleSetting label="Comments on your posts" checked={settings.notifyComments} onChange={v => update('notifyComments', v)} />
         <ToggleSetting label="Likes on your posts" checked={settings.notifyLikes} onChange={v => update('notifyLikes', v)} />
-        <ToggleSetting label="Story activity" help="Choose whether to receive in-app alerts when someone reacts to your Story." checked={settings.notifyStories} onChange={v => update('notifyStories', v)} />
+        <ToggleSetting label="Story activity" help="Choose whether to receive in-app alerts when someone views or reacts to your Story." checked={settings.notifyStories} onChange={v => update('notifyStories', v)} />
+        <ToggleSetting label="Post and picture views" help="Choose whether to receive in-app alerts when someone views your posts or pictures." checked={settings.notifyPostViews} onChange={v => update('notifyPostViews', v)} />
       </Section>
       {message && <p className="fb-settings-success" role="status">{message}</p>}
       {error && <p className="fb-settings-error" role="alert">{error}</p>}

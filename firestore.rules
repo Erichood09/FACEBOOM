@@ -60,7 +60,11 @@ service cloud.firestore {
           && (!exists(settingsPath)
             || !('notifyComments' in get(settingsPath).data)
             || get(settingsPath).data.notifyComments == true))
-        || (notificationType in ['story', 'story_reaction']
+        || (notificationType == 'post_view'
+          && (!exists(settingsPath)
+            || !('notifyPostViews' in get(settingsPath).data)
+            || get(settingsPath).data.notifyPostViews == true))
+        || (notificationType in ['story', 'story_reaction', 'story_view']
           && (!exists(settingsPath)
             || !('notifyStories' in get(settingsPath).data)
             || get(settingsPath).data.notifyStories == true))
@@ -389,6 +393,13 @@ service cloud.firestore {
               && existsAfter(/databases/$(database)/documents/posts/$(request.resource.data.postId)/likes/$(request.auth.uid))
               && getAfter(/databases/$(database)/documents/posts/$(request.resource.data.postId)/likes/$(request.auth.uid)).data.userId == request.auth.uid)
             ||
+            (request.resource.data.type == 'post_view'
+              && request.resource.data.postId is string
+              && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)).data.authorId == userId
+              && userId != request.auth.uid
+              && existsAfter(/databases/$(database)/documents/posts/$(request.resource.data.postId)/views/$(request.auth.uid))
+              && getAfter(/databases/$(database)/documents/posts/$(request.resource.data.postId)/views/$(request.auth.uid)).data.userId == request.auth.uid)
+            ||
             (request.resource.data.type == 'post_comment'
               && request.resource.data.postId is string
               && request.resource.data.commentId is string
@@ -405,6 +416,15 @@ service cloud.firestore {
               && existsAfter(/databases/$(database)/documents/stories/$(request.resource.data.storyId)/reactions/$(request.auth.uid))
               && getAfter(/databases/$(database)/documents/stories/$(request.resource.data.storyId)/reactions/$(request.auth.uid)).data.userId == request.auth.uid
               && getAfter(/databases/$(database)/documents/stories/$(request.resource.data.storyId)/reactions/$(request.auth.uid)).data.emoji in ['❤️', '😂', '😮', '😢', '👍'])
+            ||
+            (request.resource.data.type == 'story_view'
+              && request.resource.data.storyId is string
+              && get(/databases/$(database)/documents/stories/$(request.resource.data.storyId)).data.authorId == userId
+              && userId != request.auth.uid
+              && get(/databases/$(database)/documents/stories/$(request.resource.data.storyId)).data.expiresAt is timestamp
+              && get(/databases/$(database)/documents/stories/$(request.resource.data.storyId)).data.expiresAt > request.time
+              && existsAfter(/databases/$(database)/documents/stories/$(request.resource.data.storyId)/views/$(request.auth.uid))
+              && getAfter(/databases/$(database)/documents/stories/$(request.resource.data.storyId)/views/$(request.auth.uid)).data.userId == request.auth.uid)
             ||
             (request.resource.data.type == 'message'
               && request.resource.data.conversationId is string
@@ -794,6 +814,30 @@ service cloud.firestore {
 
       allow delete: if activeMember()
         && resource.data.authorId == request.auth.uid;
+
+      // Post and picture view receipts are visible only to the post owner.
+      // A viewer may create only their own receipt for content they can access.
+      match /views/{viewerUid} {
+        allow get: if activeMember()
+          && (viewerUid == request.auth.uid
+            || get(/databases/$(database)/documents/posts/$(postId)).data.authorId == request.auth.uid);
+        allow list: if activeMember()
+          && get(/databases/$(database)/documents/posts/$(postId)).data.authorId == request.auth.uid;
+        allow create: if activeMember()
+          && viewerUid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['userId', 'userName', 'username', 'photoURL', 'viewedAt'])
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.userName is string
+          && request.resource.data.userName.size() <= 120
+          && request.resource.data.username is string
+          && request.resource.data.username.size() <= 40
+          && request.resource.data.photoURL is string
+          && request.resource.data.photoURL.size() <= 2048
+          && request.resource.data.viewedAt == request.time
+          && canInteractWithPost(postId)
+          && get(/databases/$(database)/documents/posts/$(postId)).data.authorId != request.auth.uid;
+        allow update, delete: if false;
+      }
 
       // LIKES
       match /likes/{likeId} {
