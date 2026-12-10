@@ -16,8 +16,7 @@ import {
   setDoc,
   startAfter,
   Timestamp,
-  where,
-  writeBatch
+  where
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { uploadToCloudinary } from './cloudinary';
