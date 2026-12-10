@@ -1518,30 +1518,31 @@ function App() {
       viewedAt: serverTimestamp()
     };
     try {
+      let createdView = false;
       await runTransaction(db, async (transaction) => {
         const existingView = await transaction.get(viewRef);
-        if (existingView.exists()) return;
+        if (existingView.exists()) {
+          createdView = false;
+          return;
+        }
         transaction.set(viewRef, viewData);
-        transaction.set(notificationRef, {
-          type: 'post_view', actorUid: user.uid, recipientUid: postItem.authorId,
-          actorName: profile.fullName || 'FACEBOOM Member', actorUsername: profile.username || '',
-          postId: postItem.id, createdAt: serverTimestamp(), readAt: null
-        });
+        createdView = true;
       });
-    } catch (notificationError) {
-      // A disabled notification preference must not prevent a view receipt.
-      if (notificationError?.code !== 'permission-denied') {
-        console.error('Record post view:', notificationError);
-        return;
+      // The view receipt is the primary record. Notification delivery is
+      // independent and best-effort, so transient alert failures cannot erase it.
+      if (createdView) {
+        try {
+          await setDoc(notificationRef, {
+            type: 'post_view', actorUid: user.uid, recipientUid: postItem.authorId,
+            actorName: profile.fullName || 'FACEBOOM Member', actorUsername: profile.username || '',
+            postId: postItem.id, createdAt: serverTimestamp(), readAt: null
+          });
+        } catch (notificationError) {
+          console.info('Post view saved; its notification was not delivered.', notificationError);
+        }
       }
-      try {
-        await runTransaction(db, async (transaction) => {
-          const existingView = await transaction.get(viewRef);
-          if (!existingView.exists()) transaction.set(viewRef, viewData);
-        });
-      } catch (viewError) {
-        console.error('Record post view without alert:', viewError);
-      }
+    } catch (viewError) {
+      console.error('Record post view:', viewError);
     }
   }
 

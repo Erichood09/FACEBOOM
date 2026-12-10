@@ -16,8 +16,7 @@ import {
   setDoc,
   startAfter,
   Timestamp,
-  where,
-  writeBatch
+  where
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { uploadToCloudinary } from './cloudinary';
@@ -398,39 +397,36 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
     const notificationRef = selectedStory.authorId !== user.uid
       ? doc(collection(db, 'users', selectedStory.authorId, 'notifications'))
       : null;
+    const viewData = {
+      userId: user.uid,
+      userName: profile?.fullName || user.displayName || 'FACEBOOM member',
+      username: profile?.username || '',
+      photoURL: profile?.photoURL || user.photoURL || '',
+      viewedAt: serverTimestamp()
+    };
+    let viewRecorded = false;
     runTransaction(db, async (transaction) => {
       const existingView = await transaction.get(viewRef);
-      transaction.set(viewRef, {
-        userId: user.uid,
-        userName: profile?.fullName || user.displayName || 'FACEBOOM member',
-        username: profile?.username || '',
-        photoURL: profile?.photoURL || user.photoURL || '',
-        viewedAt: serverTimestamp()
-      });
-      if (!existingView.exists() && notificationRef) {
-        transaction.set(notificationRef, {
+      if (existingView.exists()) {
+        viewRecorded = false;
+        return;
+      }
+      transaction.set(viewRef, viewData);
+      viewRecorded = true;
+    }).then(async () => {
+      if (!active || !viewRecorded || !notificationRef) return;
+      // Do not couple the view receipt to the owner's optional alert setting.
+      try {
+        await setDoc(notificationRef, {
           type: 'story_view', actorUid: user.uid, recipientUid: selectedStory.authorId,
           actorName: profile?.fullName || 'FACEBOOM Member', actorUsername: profile?.username || '',
           storyId: selectedStory.id, createdAt: serverTimestamp(), readAt: null
         });
+      } catch (notificationError) {
+        console.info('Story view saved; its notification was not delivered.', notificationError);
       }
-    }).catch(async (viewError) => {
-      // Keep the private viewer receipt even when the owner has disabled alerts.
-      if (viewError?.code === 'permission-denied' && notificationRef) {
-        try {
-          await setDoc(viewRef, {
-            userId: user.uid,
-            userName: profile?.fullName || user.displayName || 'FACEBOOM member',
-            username: profile?.username || '',
-            photoURL: profile?.photoURL || user.photoURL || '',
-            viewedAt: serverTimestamp()
-          });
-          return;
-        } catch (receiptError) {
-          console.error('Record Story view without alert:', receiptError);
-        }
-      }
-      console.error('Record Story view and notification:', viewError);
+    }).catch((viewError) => {
+      console.error('Record Story view:', viewError);
     });
     return undefined;
   }, [selectedStory?.id, selectedStory?.authorId, user?.uid, user?.displayName, user?.photoURL, profile?.fullName, profile?.username, profile?.photoURL, blockedUserIds]);
@@ -477,13 +473,12 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
           emoji,
           createdAt: serverTimestamp()
         };
-        if (!existing) {
-          // A first reaction and its alert are committed together. If the
-          // recipient disabled Story alerts, keep the reaction without an alert.
-          const batch = writeBatch(db);
-          batch.set(reactionRef, reactionData);
-          const notificationRef = doc(collection(db, 'users', selectedStory.authorId, 'notifications'));
-          batch.set(notificationRef, {
+        await setDoc(reactionRef, reactionData);
+      if (!existing) {
+        // Save the first reaction independently; alert delivery is secondary.
+        const notificationRef = doc(collection(db, 'users', selectedStory.authorId, 'notifications'));
+        try {
+          await setDoc(notificationRef, {
             type: 'story_reaction',
             actorUid: user.uid,
             recipientUid: selectedStory.authorId,
@@ -493,15 +488,10 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
             createdAt: serverTimestamp(),
             readAt: null
           });
-          try {
-            await batch.commit();
-          } catch (batchError) {
-            if (batchError?.code !== 'permission-denied') throw batchError;
-            await setDoc(reactionRef, reactionData);
-          }
-        } else {
-          await setDoc(reactionRef, reactionData);
+        } catch (notificationError) {
+          console.info('Story reaction saved; its notification was not delivered.', notificationError);
         }
+      }
       }
       const summary = await loadStoryReactionSummary(selectedStory.id, user.uid);
       if (selectedStoryIdRef.current === selectedStory.id) {
