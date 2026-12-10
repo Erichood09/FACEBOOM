@@ -2754,7 +2754,14 @@ function App() {
         ) : showLive ? (
           <LivePanel user={user} profile={profile} initialStreamId={new URLSearchParams(window.location.search).get('live') || ''} onBack={() => { setShowLive(false); const url = new URL(window.location.href); url.searchParams.delete('live'); window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`); }} />
         ) : showSettings ? (
-          <SettingsPanel user={user} onBack={() => setShowSettings(false)} />
+          <SettingsPanel
+            user={user}
+            onBack={() => setShowSettings(false)}
+            onConnectFacebook={handleLinkFacebook}
+            facebookLinking={facebookLinking}
+            facebookLinkMessage={facebookLinkMessage}
+            facebookLinkError={facebookLinkError}
+          />
         ) : showMessages ? (
           <MessagesPanel
             user={user}
@@ -2779,27 +2786,6 @@ function App() {
                 <h2>My Profile</h2>
                 <p>Manage your profile and how people connect with you</p>
               </div>
-            </div>
-
-            <div className="fb-profile-facebook-status" style={{ margin: '14px 0', padding: 12, background: '#f7f8fa', borderRadius: 8, textAlign: 'left' }}>
-              <strong>Facebook login</strong>
-              {user.providerData.some((item) => item.providerId === 'facebook.com') ? (
-                <p style={{ color: '#188038', marginTop: 6 }}>Your Facebook account is connected to this FACEBOOM account.</p>
-              ) : (
-                <>
-                  <p style={{ color: '#687684', margin: '6px 0' }}>Connect your Facebook account so you can use Facebook or your existing FACEBOOM login to access this same account.</p>
-                  <button
-                    type="button"
-                    onClick={handleLinkFacebook}
-                    disabled={facebookLinking}
-                    style={{ ...primaryButtonStyle, marginTop: 4, opacity: facebookLinking ? 0.7 : 1 }}
-                  >
-                    {facebookLinking ? 'Connecting Facebook...' : 'Connect Facebook to this account'}
-                  </button>
-                </>
-              )}
-              {facebookLinkMessage && <p style={{ color: '#188038', marginTop: 8 }}>{facebookLinkMessage}</p>}
-              {facebookLinkError && <p style={errorStyle}>{facebookLinkError}</p>}
             </div>
 
             {profileLoading ? (
