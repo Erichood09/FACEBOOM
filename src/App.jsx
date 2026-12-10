@@ -1650,6 +1650,28 @@ function App() {
     }
   }
 
+  // Let members drag the crop preview directly; range controls remain available for precise adjustments.
+  function updateImageCropFromPointer(event, imageType) {
+    if (event.type === 'pointerdown') {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } else if (event.buttons !== 1) {
+      return;
+    }
+
+    const bounds = event.currentTarget.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return;
+    const x = Math.min(100, Math.max(0, ((event.clientX - bounds.left) / bounds.width) * 100));
+    const y = Math.min(100, Math.max(0, ((event.clientY - bounds.top) / bounds.height) * 100));
+
+    if (imageType === 'profile') {
+      setProfileCropX(x);
+      setProfileCropY(y);
+    } else {
+      setCoverCropX(x);
+      setCoverCropY(y);
+    }
+  }
+
   // SELECT PROFILE OR COVER IMAGE
   function handleProfileImageChange(event, imageType) {
     const file = event.target.files?.[0];
@@ -2621,10 +2643,15 @@ function App() {
                       accept="image/*"
                       onChange={(e) => handleProfileImageChange(e, 'profile')}
                     />
-                    <small style={helperTextStyle}>Choose an image up to 5MB. Adjust the square preview to choose exactly what appears inside your circular profile picture.</small>
+                    <small style={helperTextStyle}>Choose an image up to 5MB. Drag the preview or use the sliders to position your photo inside the circular profile picture.</small>
                     {profilePhotoPreview && (
                       <div className="fb-image-crop-editor">
-                        <div className="fb-profile-crop-preview">
+                        <div
+                          className="fb-profile-crop-preview fb-image-crop-draggable"
+                          onPointerDown={(event) => updateImageCropFromPointer(event, 'profile')}
+                          onPointerMove={(event) => updateImageCropFromPointer(event, 'profile')}
+                          aria-label="Drag to reposition your profile photo"
+                        >
                           <img src={profilePhotoPreview} alt="Profile picture crop preview" style={{ objectPosition: `${profileCropX}% ${profileCropY}%`, transform: `scale(${profileCropZoom})`, transformOrigin: `${profileCropX}% ${profileCropY}%` }} />
                         </div>
                         <div className="fb-image-crop-controls">
@@ -2642,10 +2669,15 @@ function App() {
                       accept="image/*"
                       onChange={(e) => handleProfileImageChange(e, 'cover')}
                     />
-                    <small style={helperTextStyle}>Choose an image up to 5MB. Adjust the wide preview to position the part of the image you want on your profile cover.</small>
+                    <small style={helperTextStyle}>Choose an image up to 5MB. Drag the wide preview or use the sliders to position your profile cover.</small>
                     {coverPhotoPreview && (
                       <div className="fb-image-crop-editor">
-                        <div className="fb-cover-crop-preview">
+                        <div
+                          className="fb-cover-crop-preview fb-image-crop-draggable"
+                          onPointerDown={(event) => updateImageCropFromPointer(event, 'cover')}
+                          onPointerMove={(event) => updateImageCropFromPointer(event, 'cover')}
+                          aria-label="Drag to reposition your cover photo"
+                        >
                           <img src={coverPhotoPreview} alt="Cover photo crop preview" style={{ objectPosition: `${coverCropX}% ${coverCropY}%`, transform: `scale(${coverCropZoom})`, transformOrigin: `${coverCropX}% ${coverCropY}%` }} />
                         </div>
                         <div className="fb-image-crop-controls">
