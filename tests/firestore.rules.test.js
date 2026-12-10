@@ -4076,3 +4076,19 @@ test('Story view notifications are tied to an unexpired visible Story view recei
   await assertSucceeds(batch.commit());
   await assertSucceeds(getDocs(collection(bobDb, 'stories/story-view-1/views')));
 });
+
+
+test('members can save the post and picture view notification preference', async () => {
+  await seed('users/alice', { accountStatus: 'active', email: 'alice@example.com' });
+  const aliceDb = testEnv.authenticatedContext('alice', { email: 'alice@example.com' }).firestore();
+  await assertSucceeds(setDoc(doc(aliceDb, 'users/alice/settings/privacy'), {
+    futurePosts: 'Friends', storyAudience: 'Friends', friendsList: 'Only me',
+    profileDetails: 'Public', taggedPosts: 'Friends', whoCanPostOnTimeline: 'Friends',
+    whoCanSendRequests: 'Everyone', whoCanMessage: 'Friends', emailLookup: 'Friends',
+    phoneLookup: 'Only me', searchEngineLink: false, timelineReview: true,
+    tagReview: true, activeStatus: true, readReceipts: true,
+    notifyFriendRequests: true, notifyMessages: true, notifyComments: true,
+    notifyLikes: true, notifyStories: true, notifyPostViews: false,
+    updatedAt: serverTimestamp(),
+  }));
+});
