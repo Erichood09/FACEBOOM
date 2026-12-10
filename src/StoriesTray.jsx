@@ -472,13 +472,12 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
           emoji,
           createdAt: serverTimestamp()
         };
-        if (!existing) {
-          // A first reaction and its alert are committed together. If the
-          // recipient disabled Story alerts, keep the reaction without an alert.
-          const batch = writeBatch(db);
-          batch.set(reactionRef, reactionData);
-          const notificationRef = doc(collection(db, 'users', selectedStory.authorId, 'notifications'));
-          batch.set(notificationRef, {
+        await setDoc(reactionRef, reactionData);
+      if (!existing) {
+        // Save the first reaction independently; alert delivery is secondary.
+        const notificationRef = doc(collection(db, 'users', selectedStory.authorId, 'notifications'));
+        try {
+          await setDoc(notificationRef, {
             type: 'story_reaction',
             actorUid: user.uid,
             recipientUid: selectedStory.authorId,
@@ -488,15 +487,10 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
             createdAt: serverTimestamp(),
             readAt: null
           });
-          try {
-            await batch.commit();
-          } catch (batchError) {
-            if (batchError?.code !== 'permission-denied') throw batchError;
-            await setDoc(reactionRef, reactionData);
-          }
-        } else {
-          await setDoc(reactionRef, reactionData);
+        } catch (notificationError) {
+          console.info('Story reaction saved; its notification was not delivered.', notificationError);
         }
+      }
       }
       const summary = await loadStoryReactionSummary(selectedStory.id, user.uid);
       if (selectedStoryIdRef.current === selectedStory.id) {
