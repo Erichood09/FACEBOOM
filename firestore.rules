@@ -74,7 +74,8 @@ service cloud.firestore {
       return signedIn()
         && exists(userPath)
         && (
-          get(userPath).data.accountStatus == 'active'
+          !('accountStatus' in get(userPath).data)
+          || get(userPath).data.accountStatus == 'active'
           || (
             get(userPath).data.accountStatus == 'suspended'
             && get(userPath).data.suspensionUntil is timestamp
