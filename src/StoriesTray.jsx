@@ -394,7 +394,9 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
     }
 
     const viewRef = doc(db, 'stories', selectedStory.id, 'views', user.uid);
-    const notificationRef = doc(collection(db, 'users', selectedStory.authorId, 'notifications'));
+    const notificationRef = selectedStory.authorId !== user.uid
+      ? doc(collection(db, 'users', selectedStory.authorId, 'notifications'))
+      : null;
     const viewData = {
       userId: user.uid,
       userName: profile?.fullName || user.displayName || 'FACEBOOM member',
@@ -412,7 +414,7 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
       transaction.set(viewRef, viewData);
       viewRecorded = true;
     }).then(async () => {
-      if (!active || !viewRecorded) return;
+      if (!active || !viewRecorded || !notificationRef) return;
       // Do not couple the view receipt to the owner's optional alert setting.
       try {
         await setDoc(notificationRef, {
