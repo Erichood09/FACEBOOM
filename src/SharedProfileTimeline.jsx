@@ -174,7 +174,7 @@ export default function SharedProfileTimeline({ user, profile, profileUid, block
       (snapshot) => {
         setCommentsByPost((previous) => ({
           ...previous,
-          [post.id]: filterBlockedActors(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })), new Set(blockedUserIds)).reverse()
+          [post.id]: filterBlockedActors(snapshot.docs.map((item) => ({ id: item.id, ...item.data(), actorUid: item.data().authorId })), new Set(blockedUserIds)).reverse()
         }));
         setCommentErrors((previous) => ({ ...previous, [post.id]: '' }));
       },
