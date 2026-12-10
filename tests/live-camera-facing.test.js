@@ -15,3 +15,8 @@ test('uses the fallback for missing or unsupported facing modes', () => {
   assert.equal(getLiveCameraFacing(null), 'user');
   assert.equal(getLiveCameraFacing(null, 'environment'), 'environment');
 });
+
+test('preserves the requested facing mode when the browser omits track settings', () => {
+  assert.equal(getLiveCameraFacing(undefined, 'environment'), 'environment');
+  assert.equal(getLiveCameraFacing({ facingMode: 'unknown' }, 'environment'), 'environment');
+});
