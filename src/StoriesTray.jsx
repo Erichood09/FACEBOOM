@@ -20,6 +20,7 @@ import {
 import { db } from './firebase';
 import { uploadToCloudinary } from './cloudinary';
 import SafetyActions from './SafetyActions';
+import { summarizeStoryReactions } from './storyReactions';
 
 const STORY_LIFETIME_MS = 24 * 60 * 60 * 1000;
 const STORY_REACTION_EMOJIS = ['❤️', '😂', '😮', '😢', '👍'];
@@ -31,14 +32,11 @@ async function loadStoryReactionSummary(storyId, viewerUid, blockedIds = []) {
     getDoc(doc(reactionsRef, viewerUid)),
     getDocs(reactionsRef)
   ]);
-  const hiddenIds = new Set(blockedIds);
-  const visibleReactions = snapshot.docs
-    .filter((item) => !hiddenIds.has(item.id) && !hiddenIds.has(item.data().userId))
-    .map((item) => ({ id: item.id, ...item.data() }));
-  const counts = Object.fromEntries(STORY_REACTION_EMOJIS.map((emoji) => [
-    emoji,
-    visibleReactions.filter((reaction) => reaction.emoji === emoji).length
-  ]));
+  const { counts } = summarizeStoryReactions(
+    snapshot.docs.map((item) => ({ id: item.id, ...item.data() })),
+    blockedIds,
+    STORY_REACTION_EMOJIS
+  );
   return {
     viewerReaction: viewerReaction.exists()
       ? [{ id: viewerReaction.id, ...viewerReaction.data() }]
