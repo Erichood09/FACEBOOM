@@ -12,5 +12,6 @@ test('detects the rear-facing camera from media track settings', () => {
 
 test('uses the fallback for missing or unsupported facing modes', () => {
   assert.equal(getLiveCameraFacing({ facingMode: 'left' }), 'user');
-  assert.equal(getLiveCameraFacing(null), 'environment');
+  assert.equal(getLiveCameraFacing(null), 'user');
+  assert.equal(getLiveCameraFacing(null, 'environment'), 'environment');
 });
