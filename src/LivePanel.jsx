@@ -53,6 +53,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   const [pollQuestion, setPollQuestion] = useState('');
   const [pollOptionDraft, setPollOptionDraft] = useState('Yes, No');
   const [pollBusy, setPollBusy] = useState(false);
+  const pollActionLock = useRef(false);
   const [liveQuestions, setLiveQuestions] = useState([]);
   const [questionDraft, setQuestionDraft] = useState('');
   const [questionBusy, setQuestionBusy] = useState(false);
@@ -1055,7 +1056,8 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
 
   async function createLivePoll(event) {
     event.preventDefault();
-    if (!activeStream || activeStream.hostUid !== user.uid || pollBusy || livePoll?.status === 'open') return;
+    if (!activeStream || activeStream.hostUid !== user.uid || pollBusy || pollActionLock.current || livePoll?.status === 'open') return;
+    pollActionLock.current = true;
     const question = pollQuestion.trim();
     const options = pollOptionDraft.split(',').map((option) => option.trim()).filter(Boolean);
     if (!question || question.length > 120 || options.length < 2 || options.length > 4
@@ -1082,12 +1084,14 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       console.error('Create live poll:', err);
       setError('Could not create the live poll.');
     } finally {
+      pollActionLock.current = false;
       setPollBusy(false);
     }
   }
 
   async function closeLivePoll() {
-    if (!activeStream || activeStream.hostUid !== user.uid || !livePoll || livePoll.status !== 'open' || pollBusy) return;
+    if (!activeStream || activeStream.hostUid !== user.uid || !livePoll || livePoll.status !== 'open' || pollBusy || pollActionLock.current) return;
+    pollActionLock.current = true;
     setPollBusy(true);
     try {
       await updateDoc(doc(db, 'liveStreams', activeStream.id, 'polls', livePoll.id), {
@@ -1099,13 +1103,16 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       console.error('Close live poll:', err);
       setError('Could not close the live poll.');
     } finally {
+      pollActionLock.current = false;
       setPollBusy(false);
     }
   }
 
   async function castLivePollVote(option) {
     if (!activeStream || !livePoll || livePoll.status !== 'open' || pollBusy
-      || activeStream.hostUid === user.uid || pollVotes.some((vote) => vote.id === user.uid)) return;
+      || activeStream.hostUid === user.uid || pollVotes.some((vote) => vote.id === user.uid)
+      || pollActionLock.current) return;
+    pollActionLock.current = true;
     setPollBusy(true);
     try {
       await setDoc(doc(db, 'liveStreams', activeStream.id, 'polls', livePoll.id, 'votes', user.uid), {
@@ -1118,6 +1125,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       console.error('Vote in live poll:', err);
       setError('Your vote could not be submitted. You may already have voted.');
     } finally {
+      pollActionLock.current = false;
       setPollBusy(false);
     }
   }
