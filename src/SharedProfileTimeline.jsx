@@ -15,7 +15,10 @@ export default function SharedProfileTimeline({ user, profileUid, onPostViewed }
   const postViewObserversRef = useRef(new Map());
   const viewedPostIdsRef = useRef(new Set());
   const onPostViewedRef = useRef(onPostViewed);
-  onPostViewedRef.current = onPostViewed;
+
+  useEffect(() => {
+    onPostViewedRef.current = onPostViewed;
+  }, [onPostViewed]);
 
   function observePost(node, post) {
     if (!post?.id) return;
