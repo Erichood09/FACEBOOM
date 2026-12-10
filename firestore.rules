@@ -232,6 +232,25 @@ service cloud.firestore {
 
       // FRIENDS SUBCOLLECTION
       match /friends/{friendUid} {
+      function canViewFriendsList(ownerUid) {
+        let settingsPath = /databases/$(database)/documents/users/$(ownerUid)/settings/privacy;
+        let ownerFriendsPath = /databases/$(database)/documents/users/$(ownerUid)/friends/$(request.auth.uid);
+        let viewerFriendsPath = /databases/$(database)/documents/users/$(request.auth.uid)/friends/$(ownerUid);
+        let audience = exists(settingsPath)
+          ? (('friendsList' in get(settingsPath).data)
+            ? get(settingsPath).data.friendsList
+            : 'Only me')
+          : 'Only me';
+        return !blockedEither(request.auth.uid, ownerUid)
+          && (
+            request.auth.uid == ownerUid
+            || audience == 'Public'
+            || (audience in ['Friends', 'Friends of friends']
+              && exists(ownerFriendsPath)
+              && exists(viewerFriendsPath))
+          );
+      }
+
         allow read: if activeMember() && canViewFriendsList(userId);
 
         // Either participant may create the mirrored records atomically when
@@ -498,48 +517,29 @@ service cloud.firestore {
     // Friends-list visibility is enforced on every friend document read.
     // Friends of friends is conservatively limited to confirmed friends until
     // a trusted mutual-friend lookup is available.
-    function canViewFriendsList(ownerUid) {
-      let settingsPath = /databases/$(database)/documents/users/$(ownerUid)/settings/privacy;
-      let ownerFriendsPath = /databases/$(database)/documents/users/$(ownerUid)/friends/$(request.auth.uid);
-      let viewerFriendsPath = /databases/$(database)/documents/users/$(request.auth.uid)/friends/$(ownerUid);
-      let audience = exists(settingsPath)
-        ? (('friendsList' in get(settingsPath).data)
-          ? get(settingsPath).data.friendsList
-          : 'Only me')
-        : 'Only me';
-      return !blockedEither(request.auth.uid, ownerUid)
-        && (
-          request.auth.uid == ownerUid
-          || audience == 'Public'
-          || (audience in ['Friends', 'Friends of friends']
-            && exists(ownerFriendsPath)
-            && exists(viewerFriendsPath))
-        );
-    }
-
     // Profile details are stored separately from the searchable public directory.
     // Friends-of-friends remains restricted to confirmed friends until a trusted
     // mutual-friend lookup is available.
-    function canViewProfileDetails(ownerUid) {
-      let settingsPath = /databases/$(database)/documents/users/$(ownerUid)/settings/privacy;
-      let ownerFriendsPath = /databases/$(database)/documents/users/$(ownerUid)/friends/$(request.auth.uid);
-      let viewerFriendsPath = /databases/$(database)/documents/users/$(request.auth.uid)/friends/$(ownerUid);
-      let audience = exists(settingsPath)
-        ? (('profileDetails' in get(settingsPath).data)
-          ? get(settingsPath).data.profileDetails
-          : 'Public')
-        : 'Public';
-      return !blockedEither(request.auth.uid, ownerUid)
-        && (
-          request.auth.uid == ownerUid
-          || audience == 'Public'
-          || (audience in ['Friends', 'Friends of friends']
-            && exists(ownerFriendsPath)
-            && exists(viewerFriendsPath))
-        );
-    }
-
     match /profileDetails/{userId} {
+      function canViewProfileDetails(ownerUid) {
+        let settingsPath = /databases/$(database)/documents/users/$(ownerUid)/settings/privacy;
+        let ownerFriendsPath = /databases/$(database)/documents/users/$(ownerUid)/friends/$(request.auth.uid);
+        let viewerFriendsPath = /databases/$(database)/documents/users/$(request.auth.uid)/friends/$(ownerUid);
+        let audience = exists(settingsPath)
+          ? (('profileDetails' in get(settingsPath).data)
+            ? get(settingsPath).data.profileDetails
+            : 'Public')
+          : 'Public';
+        return !blockedEither(request.auth.uid, ownerUid)
+          && (
+            request.auth.uid == ownerUid
+            || audience == 'Public'
+            || (audience in ['Friends', 'Friends of friends']
+              && exists(ownerFriendsPath)
+              && exists(viewerFriendsPath))
+          );
+      }
+
       allow get: if activeMember() && canViewProfileDetails(userId);
       allow list: if false;
       allow create, update: if ownsUser(userId) && activeMember()
@@ -592,46 +592,27 @@ service cloud.firestore {
         );
     }
 
-    function validPublicRepost(data) {
-      return data.sharedPost is map
-        && data.sharedPost.keys().hasAll(['postId'])
-        && data.sharedPost.keys().hasOnly(['postId'])
-        && data.sharedPost.postId is string
-        && data.sharedPost.postId.size() > 0
-        && exists(/databases/$(database)/documents/posts/$(data.sharedPost.postId))
-        && get(/databases/$(database)/documents/posts/$(data.sharedPost.postId)).data.audience == 'Public';
-    }
-
-    function canInteractWithPost(postId) {
-      let postPath = /databases/$(database)/documents/posts/$(postId);
-      let postData = get(postPath).data;
-      return canViewPost(
-        postData.authorId,
-        ('audience' in postData) ? postData.audience : 'Friends'
-      );
-    }
-
     // Story visibility is captured at publish time. Friends of friends is
     // conservatively restricted to confirmed friends until mutual-friend
     // discovery can be performed by a trusted backend.
-    function canViewStory(authorUid, audience) {
-      let authorFriendsPath = /databases/$(database)/documents/users/$(authorUid)/friends/$(request.auth.uid);
-      let viewerFriendsPath = /databases/$(database)/documents/users/$(request.auth.uid)/friends/$(authorUid);
-      return !blockedEither(request.auth.uid, authorUid)
-        && (
-          authorUid == request.auth.uid
-          || audience == 'Public'
-          || (
-            audience in ['Friends', 'Friends of friends']
-            && exists(authorFriendsPath)
-            && exists(viewerFriendsPath)
-          )
-        );
-    }
-
     // Stories expire automatically after 24 hours. Queries must be scoped to
     // Public stories, the viewer's own stories, or a specific confirmed friend.
     match /stories/{storyId} {
+      function canViewStory(authorUid, audience) {
+        let authorFriendsPath = /databases/$(database)/documents/users/$(authorUid)/friends/$(request.auth.uid);
+        let viewerFriendsPath = /databases/$(database)/documents/users/$(request.auth.uid)/friends/$(authorUid);
+        return !blockedEither(request.auth.uid, authorUid)
+          && (
+            authorUid == request.auth.uid
+            || audience == 'Public'
+            || (
+              audience in ['Friends', 'Friends of friends']
+              && exists(authorFriendsPath)
+              && exists(viewerFriendsPath)
+            )
+          );
+      }
+
       // Expired Stories are unavailable at the database boundary, not
       // merely hidden by the client-side 24-hour filter.
       allow get: if activeMember()
@@ -750,6 +731,25 @@ service cloud.firestore {
 
     // POSTS
     match /posts/{postId} {
+      function canInteractWithPost(postId) {
+        let postPath = /databases/$(database)/documents/posts/$(postId);
+        let postData = get(postPath).data;
+        return canViewPost(
+          postData.authorId,
+          ('audience' in postData) ? postData.audience : 'Friends'
+        );
+      }
+
+      function validPublicRepost(data) {
+        return data.sharedPost is map
+          && data.sharedPost.keys().hasAll(['postId'])
+          && data.sharedPost.keys().hasOnly(['postId'])
+          && data.sharedPost.postId is string
+          && data.sharedPost.postId.size() > 0
+          && exists(/databases/$(database)/documents/posts/$(data.sharedPost.postId))
+          && get(/databases/$(database)/documents/posts/$(data.sharedPost.postId)).data.audience == 'Public';
+      }
+
       // Direct reads enforce blocking and the full audience relationship.
       // Feed queries are scoped to Public, the viewer's own posts, or a
       // specific confirmed friend. Public feed queries cannot safely evaluate
@@ -1497,30 +1497,30 @@ service cloud.firestore {
           resource.data.toUid == request.auth.uid
         );
     }
-    function liveRateLimitPath(streamId, userId) {
-      return /databases/$(database)/documents/liveStreams/$(streamId)/liveRateLimits/$(userId);
-    }
-
-    function liveRateLimitMatches(streamId, eventType, eventId) {
-      let limiterPath = liveRateLimitPath(streamId, request.auth.uid);
-      return existsAfter(limiterPath)
-        && getAfter(limiterPath).data.uid == request.auth.uid
-        && getAfter(limiterPath).data.eventType == eventType
-        && getAfter(limiterPath).data.eventId == eventId
-        && getAfter(limiterPath).data.lastActionAt == request.time;
-    }
-
-    function liveQuestionRateLimitMatches(streamId, questionId) {
-      let limiterPath = /databases/$(database)/documents/liveStreams/$(streamId)/questionRateLimits/$(request.auth.uid);
-      return existsAfter(limiterPath)
-        && getAfter(limiterPath).data.uid == request.auth.uid
-        && getAfter(limiterPath).data.questionId == questionId
-        && getAfter(limiterPath).data.lastQuestionAt == request.time;
-    }
-
     // LIVE BROADCASTS. Only active members can discover and participate.
     // The host owns the stream document; comments are append-only.
     match /liveStreams/{streamId} {
+      function liveQuestionRateLimitMatches(streamId, questionId) {
+        let limiterPath = /databases/$(database)/documents/liveStreams/$(streamId)/questionRateLimits/$(request.auth.uid);
+        return existsAfter(limiterPath)
+          && getAfter(limiterPath).data.uid == request.auth.uid
+          && getAfter(limiterPath).data.questionId == questionId
+          && getAfter(limiterPath).data.lastQuestionAt == request.time;
+      }
+
+      function liveRateLimitMatches(streamId, eventType, eventId) {
+        let limiterPath = liveRateLimitPath(streamId, request.auth.uid);
+        return existsAfter(limiterPath)
+          && getAfter(limiterPath).data.uid == request.auth.uid
+          && getAfter(limiterPath).data.eventType == eventType
+          && getAfter(limiterPath).data.eventId == eventId
+          && getAfter(limiterPath).data.lastActionAt == request.time;
+      }
+
+      function liveRateLimitPath(streamId, userId) {
+        return /databases/$(database)/documents/liveStreams/$(streamId)/liveRateLimits/$(userId);
+      }
+
       allow get, list: if activeMember();
       allow create: if activeMember()
         && request.resource.data.hostUid == request.auth.uid
