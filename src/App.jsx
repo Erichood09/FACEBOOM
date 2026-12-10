@@ -18,6 +18,7 @@ import { auth, db } from './firebase';
 import { uploadToCloudinary } from './cloudinary';
 import { mergeProfileMedia } from './profileMedia';
 import { getImageCropRect, getDraggedCropPosition } from './imageCrop';
+import { filterBlockedActors } from './blockPrivacy';
 
 import {
   createUserWithEmailAndPassword,
@@ -825,23 +826,34 @@ function App() {
   }, [posts, savedPostItems]);
 
   // LOAD LIKES
+  // Keep blocked members out of visible reaction identities and aggregates.
+  // Firestore still delivers the underlying documents; this is a UI privacy filter.
   useEffect(() => {
-    if (!user) return;
+    if (!user || blockListsLoadedUid !== user.uid) {
+      setPostLikes({});
+      return undefined;
+    }
 
+    const blockedIds = new Set(blockedUserIds);
     const unsubscribers = observedPosts.map((item) => {
       const likesRef = collection(db, 'posts', item.id, 'likes');
 
       return onSnapshot(
         likesRef,
         (snapshot) => {
+          const visibleLikes = filterBlockedActors(
+            snapshot.docs.map((like) => ({ ...like.data(), id: like.id })),
+            blockedIds
+          );
+          const myLike = visibleLikes.find((like) => like.id === user.uid);
           setPostLikes((previous) => ({
             ...previous,
             [item.id]: {
-              count: snapshot.size,
-              likedByMe: snapshot.docs.some((like) => like.id === user.uid),
-              myReaction: snapshot.docs.find((like) => like.id === user.uid)?.data()?.reaction || '👍',
-              reactionCounts: snapshot.docs.reduce((counts, like) => {
-                const reaction = like.data()?.reaction || '👍';
+              count: visibleLikes.length,
+              likedByMe: Boolean(myLike),
+              myReaction: myLike?.reaction || '👍',
+              reactionCounts: visibleLikes.reduce((counts, like) => {
+                const reaction = like.reaction || '👍';
                 counts[reaction] = (counts[reaction] || 0) + 1;
                 return counts;
               }, {})
@@ -853,7 +865,7 @@ function App() {
     });
 
     return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
-  }, [observedPosts, user]);
+  }, [observedPosts, user, blockedUserIds, blockListsLoadedUid]);
 
   useEffect(() => {
     commentHasLoadedOlderRef.current = {};

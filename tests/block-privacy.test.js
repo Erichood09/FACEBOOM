@@ -29,3 +29,14 @@ test('filters notification actors and preserves items without an actor UID', () 
 test('fails closed until both block directions are available', () => {
   assert.deepEqual(filterBlockedActors([{ id: 'a' }], null), []);
 });
+
+test('filters blocked post reaction authors before calculating visible counts', () => {
+  const postLikes = [
+    { id: 'member-a', userId: 'member-a', reaction: '❤️' },
+    { id: 'member-b', userId: 'member-b', reaction: '👍' },
+    { id: 'member-c', userId: 'member-c', reaction: '❤️' }
+  ];
+  const visibleLikes = filterBlockedActors(postLikes, new Set(['member-b']));
+  assert.deepEqual(visibleLikes, [postLikes[0], postLikes[2]]);
+  assert.equal(visibleLikes.length, 2);
+});
