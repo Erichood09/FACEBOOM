@@ -2376,6 +2376,19 @@ test('blocked viewers cannot send Live comments, hearts, or free gifts', async (
     kind: 'free',
     createdAt: serverTimestamp(),
   });
+
+  await seed('liveStreams/live-alice/polls/poll-1', {
+    hostUid: 'alice',
+    question: 'Which topic next?',
+    options: ['Music', 'Gaming'],
+    status: 'open',
+    createdAt: new Date(),
+  });
+  await assertFails(setDoc(doc(bobDb, 'liveStreams/live-alice/polls/poll-1/votes/bob'), {
+    uid: 'bob',
+    option: 'Music',
+    createdAt: serverTimestamp(),
+  }));
 });
 
 test('story audience is enforced for direct reads and scoped queries', async () => {
