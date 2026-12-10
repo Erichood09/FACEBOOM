@@ -1585,39 +1585,30 @@ function App() {
       if (!postSnapshot.exists()) throw new Error('This post is no longer available.');
       const postData = postSnapshot.data();
       const likeData = { userId: user.uid, reaction, createdAt: serverTimestamp() };
-      const batch = writeBatch(db);
-      batch.set(likeRef, likeData);
-      let notificationAdded = false;
-
+      // Commit the reaction first. Alerts are best-effort and cannot block a like.
+      await setDoc(likeRef, likeData);
       if (postData.authorId && postData.authorId !== user.uid) {
         const notificationRef = doc(collection(db, 'users', postData.authorId, 'notifications'));
-        batch.set(notificationRef, {
-          type: 'post_like',
-          actorUid: user.uid,
-          recipientUid: postData.authorId,
-          actorName: profile.fullName || 'FACEBOOM Member',
-          actorUsername: profile.username || '',
-          postId,
-          createdAt: serverTimestamp(),
-          readAt: null
-        });
-        notificationAdded = true;
-      }
-
-      try {
-        await batch.commit();
-      } catch (batchError) {
-        // A recipient may have disabled like alerts. Preserve the like without
-        // an alert rather than failing the member's primary action.
-        if (!notificationAdded || batchError?.code !== 'permission-denied') throw batchError;
-        const likeOnlyBatch = writeBatch(db);
-        likeOnlyBatch.set(likeRef, likeData);
-        await likeOnlyBatch.commit();
-        console.info('Like saved without a notification because the recipient settings did not allow the alert.');
+        try {
+          await setDoc(notificationRef, {
+            type: 'post_like',
+            actorUid: user.uid,
+            recipientUid: postData.authorId,
+            actorName: profile.fullName || 'FACEBOOM Member',
+            actorUsername: profile.username || '',
+            postId,
+            createdAt: serverTimestamp(),
+            readAt: null
+          });
+        } catch (notificationError) {
+          console.info('Reaction saved; its notification was not delivered.', notificationError);
+        }
       }
     } catch (err) {
       console.error('Like error:', err);
-      setFeedError('Unable to update your reaction. Please try again.');
+      setFeedError(err?.code === 'permission-denied'
+        ? 'FACEBOOM could not save this reaction because access was denied. Check the post audience and your account status.'
+        : 'Unable to update your reaction. ' + (err?.message || 'Please check your connection and try again.'));
     }
   }
 
@@ -1697,10 +1688,15 @@ function App() {
       return;
     }
 
+    if (!user?.uid) {
+      setCommentErrors((previous) => ({ ...previous, [postId]: 'Please sign in to comment.' }));
+      return;
+    }
     setCommentErrors((previous) => ({ ...previous, [postId]: '' }));
     try {
-      const commentedPost = posts.find((item) => item.id === postId);
-      if (!commentedPost) throw new Error('This post is no longer available.');
+      const postSnapshot = await getDoc(doc(db, 'posts', postId));
+      if (!postSnapshot.exists()) throw new Error('This post is no longer available.');
+      const commentedPost = { id: postSnapshot.id, ...postSnapshot.data() };
       if (parentCommentId) {
         const parent = (commentsByPost[postId] || []).find((comment) => comment.id === parentCommentId);
         if (!parent || parent.parentCommentId) throw new Error('Replies can only be added to a top-level comment.');
@@ -1714,32 +1710,27 @@ function App() {
         createdAt: serverTimestamp(),
         ...(parentCommentId ? { parentCommentId } : {})
       };
-      const batch = writeBatch(db);
-      batch.set(commentRef, commentData);
-      const notificationAdded = Boolean(commentedPost.authorId && commentedPost.authorId !== user.uid);
-      if (notificationAdded) {
+      // Save the comment independently so notification permissions or a
+      // recipient's disabled alert setting can never block the comment itself.
+      await setDoc(commentRef, commentData);
+      if (commentedPost.authorId && commentedPost.authorId !== user.uid) {
         const notificationRef = doc(collection(db, 'users', commentedPost.authorId, 'notifications'));
-        batch.set(notificationRef, {
-          type: 'post_comment',
-          actorUid: user.uid,
-          recipientUid: commentedPost.authorId,
-          actorName: profile.fullName || 'FACEBOOM Member',
-          actorUsername: profile.username || '',
-          postId,
-          commentId: commentRef.id,
-          createdAt: serverTimestamp(),
-          readAt: null
-        });
-      }
-
-      try {
-        await batch.commit();
-      } catch (batchError) {
-        if (!notificationAdded || batchError?.code !== 'permission-denied') throw batchError;
-        const commentOnlyBatch = writeBatch(db);
-        commentOnlyBatch.set(commentRef, commentData);
-        await commentOnlyBatch.commit();
-        console.info('Comment saved without a notification because the recipient settings did not allow the alert.');
+        try {
+          await setDoc(notificationRef, {
+            type: 'post_comment',
+            actorUid: user.uid,
+            recipientUid: commentedPost.authorId,
+            actorName: profile.fullName || 'FACEBOOM Member',
+            actorUsername: profile.username || '',
+            postId,
+            commentId: commentRef.id,
+            createdAt: serverTimestamp(),
+            readAt: null
+          });
+        } catch (notificationError) {
+          // A notification is secondary; keep the successfully saved comment.
+          console.info('Comment saved; its notification was not delivered.', notificationError);
+        }
       }
 
       if (parentCommentId) {
@@ -1755,7 +1746,9 @@ function App() {
       console.error('Comment error:', err);
       setCommentErrors((previous) => ({
         ...previous,
-        [postId]: 'Unable to publish your comment. Please try again.'
+        [postId]: err?.code === 'permission-denied'
+          ? 'FACEBOOM could not save this comment because access was denied. Check the post audience and your account status.'
+          : 'Unable to publish your comment. ' + (err?.message || 'Please check your connection and try again.')
       }));
     }
   }
@@ -3363,9 +3356,10 @@ function App() {
 
                     <div className="fb-post-action-row" aria-label="Post actions">
                       <div className="fb-reaction-control">
-                        <button type="button" className="fb-post-action" style={likeButtonStyle} onClick={() => setReactionMenuPostId((current) => current === item.id ? '' : item.id)} aria-expanded={reactionMenuPostId === item.id} aria-label="Choose a reaction">
-                          {likes.likedByMe ? `${likes.myReaction || '👍'} Reacted` : '👍 Like'}
+                        <button type="button" className="fb-post-action" style={likeButtonStyle} onClick={() => reactToPost(item.id, '👍')} aria-pressed={likes.likedByMe}>
+                          {likes.likedByMe ? (likes.myReaction === '👍' ? '👍 Liked' : `${likes.myReaction} Reacted`) : '👍 Like'}
                         </button>
+                        <button type="button" className="fb-post-action fb-post-more-reactions" onClick={() => setReactionMenuPostId((current) => current === item.id ? '' : item.id)} aria-expanded={reactionMenuPostId === item.id} aria-label="More reactions">More</button>
                         {reactionMenuPostId === item.id && (
                           <div className="fb-reaction-picker" role="group" aria-label="Choose your reaction">
                             {[
@@ -3652,6 +3646,7 @@ function App() {
                     )}
 
                     <button
+                      type="button"
                       style={commentButtonStyle}
                       onClick={() => addComment(item.id)}
                     >
