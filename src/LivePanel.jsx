@@ -8,6 +8,7 @@ import { getLiveConnectionQualityLabel } from './liveConnectionQuality';
 import { filterLiveStreams } from './liveDiscovery';
 import { filterLiveQuestions } from './liveQuestions';
 import { uploadToCloudinary } from './cloudinary';
+import { stopMediaStreamTracks } from './liveMediaCleanup';
 
 const tokenEndpoint = import.meta.env.VITE_LIVEKIT_TOKEN_URL || '';
 const livekitUrl = import.meta.env.VITE_LIVEKIT_WS_URL || '';
@@ -99,7 +100,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   }, [previewStream]);
 
   useEffect(() => () => {
-    previewStream?.getTracks().forEach((track) => track.stop());
+    stopMediaStreamTracks(previewStream);
   }, [previewStream]);
 
   useEffect(() => {
@@ -139,7 +140,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       setSelectedCameraId(actualCameraId);
       setSelectedMicrophoneId(actualMicrophoneId);
       setPreviewStream((previous) => {
-        previous?.getTracks().forEach((track) => track.stop());
+        stopMediaStreamTracks(previous);
         return nextPreview;
       });
       setPreviewReady(true);
@@ -158,6 +159,10 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       setPreviewBusy(false);
     }
   }
+
+  useEffect(() => () => {
+    stopMediaStreamTracks(previewStream);
+  }, [previewStream]);
 
   function stopPreLivePreview() {
     previewStream?.getTracks().forEach((track) => track.stop());
