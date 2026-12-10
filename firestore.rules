@@ -1459,10 +1459,13 @@ service cloud.firestore {
 
       allow list: if activeMember()
         && (
-          resource.data.fromUid == request.auth.uid
-          || resource.data.toUid == request.auth.uid
+          resource.data.get('fromUid', '') == request.auth.uid
+          || resource.data.get('toUid', '') == request.auth.uid
         )
-        && !blockedEither(resource.data.fromUid, resource.data.toUid);
+        && !blockedEither(
+          resource.data.get('fromUid', ''),
+          resource.data.get('toUid', '')
+        );
 
       allow create: if activeMember()
         && request.resource.data.fromUid == request.auth.uid
