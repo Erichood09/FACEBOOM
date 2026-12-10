@@ -36,3 +36,19 @@ test('rejects invalid image dimensions and aspect ratios', () => {
   assert.throws(() => getImageCropRect(0, 800, 1), RangeError);
   assert.throws(() => getImageCropRect(1200, 800, Number.NaN), RangeError);
 });
+
+
+test('dragging moves the crop focal point opposite the pointer movement', async () => {
+  const { getDraggedCropPosition } = await import('../src/imageCrop.js');
+  assert.deepEqual(getDraggedCropPosition(50, 50, 10, -5), { x: 40, y: 55 });
+});
+
+test('dragging clamps the crop focal point to image bounds', async () => {
+  const { getDraggedCropPosition } = await import('../src/imageCrop.js');
+  assert.deepEqual(getDraggedCropPosition(2, 98, 20, -20), { x: 0, y: 100 });
+});
+
+test('dragging rejects non-finite pointer deltas', async () => {
+  const { getDraggedCropPosition } = await import('../src/imageCrop.js');
+  assert.throws(() => getDraggedCropPosition(50, 50, Number.NaN, 0), RangeError);
+});
