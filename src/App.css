@@ -3581,3 +3581,14 @@ body { background: var(--fb-page); color: var(--fb-text); }
   font-weight:700; cursor:pointer;
 }
 .fb-profile-posts-heading button:disabled { opacity:.55; cursor:wait; }
+
+
+/* Embedded videos must still allow vertical page scrolling when swiped. */
+.fb-post-card video,
+.fb-repost-media video,
+.fb-shared-timeline-media video,
+.fb-shared-timeline-post video {
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+}
