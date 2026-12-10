@@ -3148,3 +3148,151 @@ body { background: var(--fb-page); color: var(--fb-text); }
 .fb-live-qna-actions { display:flex; flex-wrap:wrap; gap:5px; }.fb-live-qna-actions button { padding:6px 8px; background:#eaf1fb; color:#234d83; }
 .fb-live-qna-empty { margin:0; color:#687684; font-size:12px; }
 @media (max-width:560px) { .fb-live-qna-form { grid-template-columns:1fr; }.fb-live-qna-form small { grid-column:auto; }.fb-live-qna-question { align-items:flex-start; flex-direction:column; } }
+
+
+/* Immersive Live room: keep the broadcast fixed while tools scroll independently. */
+.fb-live-stage-card:fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2147483000 !important;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.45fr) minmax(300px, .75fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 12px !important;
+  overflow: hidden !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #090b12 !important;
+  color: #f5f6fa !important;
+  box-shadow: none !important;
+}
+.fb-live-stage-card:fullscreen .fb-live-stage-heading {
+  grid-column: 1 / -1;
+  min-width: 0;
+  flex-wrap: nowrap !important;
+  overflow: hidden;
+}
+.fb-live-stage-card:fullscreen .fb-live-stage-heading > div:first-child {
+  min-width: 0;
+  overflow: hidden;
+}
+.fb-live-stage-card:fullscreen .fb-live-stage-heading h3,
+.fb-live-stage-card:fullscreen .fb-live-stage-heading p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fb-live-stage-card:fullscreen .fb-live-stage-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+.fb-live-stage-card:fullscreen .fb-live-stage-actions button {
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 1px solid #3a4050;
+  border-radius: 9px;
+  background: #1b2130;
+  color: #fff;
+  white-space: nowrap;
+}
+.fb-live-stage-card:fullscreen .fb-live-video-stage {
+  grid-column: 1;
+  grid-row: 2;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 8px;
+  align-self: stretch;
+}
+.fb-live-stage-card:fullscreen .fb-live-video-host {
+  width: auto !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-height: 100% !important;
+  aspect-ratio: 9 / 16;
+}
+.fb-live-stage-card:fullscreen .fb-live-tools-drawer {
+  grid-column: 2;
+  grid-row: 2;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 4px 6px 18px 2px;
+  color: #f5f6fa;
+}
+.fb-live-stage-card:fullscreen .fb-live-tools-drawer > * {
+  min-width: 0;
+  margin-top: 0 !important;
+}
+.fb-live-stage-card:fullscreen .fb-live-tools-drawer .fb-live-guest-requests,
+.fb-live-stage-card:fullscreen .fb-live-tools-drawer .fb-live-qna-panel,
+.fb-live-stage-card:fullscreen .fb-live-tools-drawer .fb-live-poll-panel,
+.fb-live-stage-card:fullscreen .fb-live-tools-drawer .fb-live-gift-panel,
+.fb-live-stage-card:fullscreen .fb-live-tools-drawer .fb-live-moderation-tools {
+  border-color: #343b4b !important;
+  background: #171d29 !important;
+  color: #f5f6fa !important;
+}
+.fb-live-stage-card:fullscreen .fb-live-tools-drawer button {
+  max-width: 100%;
+}
+.fb-live-stage-card:fullscreen .fb-live-overlay {
+  inset: 12px max(12px, calc((100% - 440px)/2 + 12px));
+}
+@media (max-width: 760px) {
+  .fb-live-stage-card:fullscreen {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(180px, 43dvh) minmax(0, 1fr);
+    gap: 8px;
+    padding: max(6px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)) !important;
+  }
+  .fb-live-stage-card:fullscreen .fb-live-stage-heading {
+    grid-column: 1;
+    gap: 6px !important;
+  }
+  .fb-live-stage-card:fullscreen .fb-live-stage-heading h3 { font-size: 14px; }
+  .fb-live-stage-card:fullscreen .fb-live-stage-heading p { font-size: 10px; }
+  .fb-live-stage-card:fullscreen .fb-live-stage-actions {
+    gap: 4px;
+  }
+  .fb-live-stage-card:fullscreen .fb-live-stage-actions button {
+    min-height: 34px;
+    padding: 5px 7px;
+    font-size: 11px;
+  }
+  .fb-live-stage-card:fullscreen .fb-live-video-stage {
+    grid-column: 1;
+    grid-row: 2;
+    min-height: 0;
+    height: 100%;
+    padding: 3px;
+  }
+  .fb-live-stage-card:fullscreen .fb-live-video-host {
+    width: auto !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    min-height: 0 !important;
+  }
+  .fb-live-stage-card:fullscreen .fb-live-tools-drawer {
+    grid-column: 1;
+    grid-row: 3;
+    padding: 2px 3px max(14px, env(safe-area-inset-bottom));
+  }
+}
