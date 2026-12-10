@@ -294,15 +294,6 @@ export default function FriendsPanel({ user, profile, onBack, onOpenProfile }) {
       const requestRef = doc(db, 'friendRequests', requestId);
       const reverseRequestRef = doc(db, 'friendRequests', `${person.uid}_${user.uid}`);
 
-      // Check the recipient's actual saved preference before attempting the write.
-      const recipientSettings = await getDoc(doc(db, 'users', person.uid, 'settings', 'privacy'));
-      const requestAudience = recipientSettings.exists()
-        ? (recipientSettings.data().whoCanSendRequests || 'Everyone')
-        : 'Everyone';
-      if (requestAudience !== 'Everyone') {
-        throw new Error(`${person.fullName || 'This member'} is not currently accepting friend requests.`);
-      }
-
       // Older versions could leave a terminal request document behind after
       // its button disappeared. Remove only this sender's non-pending record
       // so a fresh request can be created with the canonical pair ID.
@@ -689,7 +680,11 @@ export default function FriendsPanel({ user, profile, onBack, onOpenProfile }) {
                 </div>
               )}
               <div className="fb-person-info">
-                <strong>{friend.fullName || 'FACEBOOM User'}</strong>
+                <button type="button" className="fb-member-profile-link"
+                  onClick={() => onOpenProfile?.(friend.uid || friend.id)}
+                  style={{ border: 0, padding: 0, background: 'none', cursor: 'pointer', color: 'inherit', font: 'inherit', fontWeight: 700, textAlign: 'left' }}>
+                  {friend.fullName || 'FACEBOOM User'}
+                </button>
                 {friend.username && <span>@{friend.username}</span>}
                 {friend.country && <small>{friend.country}</small>}
               </div>
