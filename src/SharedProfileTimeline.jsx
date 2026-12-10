@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   collection, doc, getDoc, getDocs, limit, orderBy, query, where
 } from 'firebase/firestore';
@@ -9,9 +9,46 @@ function postTime(value) {
   return date && !Number.isNaN(date.getTime()) ? date.toLocaleString() : '';
 }
 
-export default function SharedProfileTimeline({ user, profileUid }) {
+export default function SharedProfileTimeline({ user, profileUid, onPostViewed }) {
   const [posts, setPosts] = useState([]);
   const [status, setStatus] = useState('loading');
+  const postViewObserversRef = useRef(new Map());
+  const viewedPostIdsRef = useRef(new Set());
+  const onPostViewedRef = useRef(onPostViewed);
+
+  useEffect(() => {
+    onPostViewedRef.current = onPostViewed;
+  }, [onPostViewed]);
+
+  function observePost(node, post) {
+    if (!post?.id) return;
+    const existingObserver = postViewObserversRef.current.get(post.id);
+    if (!node) {
+      existingObserver?.disconnect();
+      postViewObserversRef.current.delete(post.id);
+      return;
+    }
+    if (viewedPostIdsRef.current.has(post.id) || existingObserver) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      viewedPostIdsRef.current.add(post.id);
+      onPostViewedRef.current?.(post);
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting && entry.intersectionRatio >= 0.5)) return;
+      viewedPostIdsRef.current.add(post.id);
+      observer.disconnect();
+      postViewObserversRef.current.delete(post.id);
+      onPostViewedRef.current?.(post);
+    }, { threshold: [0.5] });
+    postViewObserversRef.current.set(post.id, observer);
+    observer.observe(node);
+  }
+
+  useEffect(() => () => {
+    postViewObserversRef.current.forEach((observer) => observer.disconnect());
+    postViewObserversRef.current.clear();
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -106,7 +143,7 @@ export default function SharedProfileTimeline({ user, profileUid }) {
         status === 'error' ? <p>Posts could not be loaded right now. Please try again later.</p> :
         posts.length === 0 ? <p>No posts to show yet.</p> :
         posts.map(post => (
-          <article className="fb-shared-timeline-post" key={post.id}>
+          <article className="fb-shared-timeline-post" key={post.id} ref={(node) => observePost(node, post)}>
             <header>
               <strong>{post.authorName || 'FACEBOOM Member'}</strong>
               <small>{postTime(post.createdAt)}</small>

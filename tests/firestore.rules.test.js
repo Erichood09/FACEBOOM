@@ -4092,3 +4092,48 @@ test('members can save the post and picture view notification preference', async
     updatedAt: serverTimestamp(),
   }));
 });
+
+
+test('disabled post-view alerts still allow the private view receipt', async () => {
+  await seed('users/bob/settings/privacy', { notifyPostViews: false });
+  await seed('posts/post-view-disabled', {
+    authorId: 'bob', audience: 'Public', createdAt: new Date(),
+  });
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const batch = writeBatch(aliceDb);
+  batch.set(doc(aliceDb, 'posts/post-view-disabled/views/alice'), {
+    userId: 'alice', userName: 'Alice', username: 'alice', photoURL: '', viewedAt: serverTimestamp(),
+  });
+  batch.set(doc(aliceDb, 'users/bob/notifications/post-view-disabled-alert'), {
+    type: 'post_view', actorUid: 'alice', recipientUid: 'bob',
+    actorName: 'Alice', actorUsername: 'alice', postId: 'post-view-disabled',
+    createdAt: serverTimestamp(), readAt: null,
+  });
+  await assertFails(batch.commit());
+  await assertSucceeds(setDoc(doc(aliceDb, 'posts/post-view-disabled/views/alice'), {
+    userId: 'alice', userName: 'Alice', username: 'alice', photoURL: '', viewedAt: serverTimestamp(),
+  }));
+});
+
+test('disabled Story alerts still allow the private Story view receipt', async () => {
+  await seed('users/bob/settings/privacy', { notifyStories: false });
+  await seed('stories/story-view-disabled', {
+    authorId: 'bob', audience: 'Public', mediaUrl: 'https://example.com/story.jpg',
+    mediaType: 'image', caption: '', createdAt: new Date(),
+    expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+  });
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const batch = writeBatch(aliceDb);
+  batch.set(doc(aliceDb, 'stories/story-view-disabled/views/alice'), {
+    userId: 'alice', userName: 'Alice', username: 'alice', photoURL: '', viewedAt: serverTimestamp(),
+  });
+  batch.set(doc(aliceDb, 'users/bob/notifications/story-view-disabled-alert'), {
+    type: 'story_view', actorUid: 'alice', recipientUid: 'bob',
+    actorName: 'Alice', actorUsername: 'alice', storyId: 'story-view-disabled',
+    createdAt: serverTimestamp(), readAt: null,
+  });
+  await assertFails(batch.commit());
+  await assertSucceeds(setDoc(doc(aliceDb, 'stories/story-view-disabled/views/alice'), {
+    userId: 'alice', userName: 'Alice', username: 'alice', photoURL: '', viewedAt: serverTimestamp(),
+  }));
+});
