@@ -300,6 +300,7 @@ export default function SharedProfileTimeline({ user, profile, profileUid, block
               <button type="button" onClick={() => setExpandedComments((previous) => ({ ...previous, [post.id]: !previous[post.id] }))}
                 aria-expanded={Boolean(expandedComments[post.id])}>💬 Comments</button>
             </div>
+            {commentErrors[post.id] && <p role="alert">{commentErrors[post.id]}</p>}
             {expandedComments[post.id] && (
               <div className="fb-shared-post-comments">
                 {(commentsByPost[post.id] || []).length === 0 ? <p>No comments yet. Be the first to comment.</p> :
@@ -318,7 +319,6 @@ export default function SharedProfileTimeline({ user, profile, profileUid, block
                     {busyPostId === post.id ? 'Posting…' : 'Comment'}
                   </button>
                 </form>
-                {commentErrors[post.id] && <p role="alert">{commentErrors[post.id]}</p>}
                 {(commentsByPost[post.id] || []).length >= 30 && <small>Showing the latest 30 comments.</small>}
               </div>
             )}
