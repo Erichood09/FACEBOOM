@@ -29,6 +29,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   const [overlayTitle, setOverlayTitle] = useState('Live on FACEBOOM');
   const [overlayAccessKey, setOverlayAccessKey] = useState('');
   const [overlaySound, setOverlaySound] = useState(false);
+  const [overlaySoundStyle, setOverlaySoundStyle] = useState('chime');
   const [overlayTestNonce, setOverlayTestNonce] = useState(0);
   const [overlayTestType, setOverlayTestType] = useState('comment');
   const overlayEventRefs = useRef([]);
@@ -1150,6 +1151,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
     url.searchParams.set('name', overlayName.trim() || 'FACEBOOM Creator');
     url.searchParams.set('title', overlayTitle.trim() || title.trim() || 'Live on FACEBOOM');
     if (overlaySound) url.searchParams.set('sound', '1');
+    if (overlaySound) url.searchParams.set('soundStyle', overlaySoundStyle);
     if (activeStream?.hostUid === user.uid && overlayAccessKey) {
       url.searchParams.set('stream', activeStream.id);
       url.searchParams.set('key', overlayAccessKey);
@@ -1463,6 +1465,13 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
                 <label className="fb-live-obs-sound-toggle">
                   <input type="checkbox" checked={overlaySound} onChange={(event) => setOverlaySound(event.target.checked)} />
                   Play a free sound effect for each OBS alert
+                </label>
+                <label className="fb-live-obs-sound-style">Alert sound style
+                  <select value={overlaySoundStyle} onChange={(event) => setOverlaySoundStyle(event.target.value)} disabled={!overlaySound}>
+                    <option value="classic">Classic tone</option>
+                    <option value="chime">Bright chime</option>
+                    <option value="arcade">Arcade double-tone</option>
+                  </select>
                 </label>
               </div>
               <div className="fb-live-obs-preview-wrap">
