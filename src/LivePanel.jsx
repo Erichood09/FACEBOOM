@@ -1243,6 +1243,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
               </form>
             </div>
           </div>
+          <div className="fb-live-tools-drawer" aria-label="Live controls and creator tools">
           {activeStream.hostUid === user.uid ? (
             <>
             <div className="fb-live-guest-requests" style={{ marginTop: 14, padding: 12, border: '1px solid #d7e3f5', borderRadius: 9, background: '#f5f9ff' }}>
@@ -1430,6 +1431,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
               ))}</div>
             </div>
           )}
+          </div>
         </div>
       ) : (
         <>
