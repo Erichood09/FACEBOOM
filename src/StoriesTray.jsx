@@ -6,6 +6,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  getCountFromServer,
   limit,
   onSnapshot,
   orderBy,
@@ -28,15 +29,24 @@ const STORY_VIEWER_PREVIEW_LIMIT = 50;
 
 async function loadStoryReactionSummary(storyId, viewerUid, blockedIds = []) {
   const reactionsRef = collection(db, 'stories', storyId, 'reactions');
-  const [viewerReaction, snapshot] = await Promise.all([
+  const hiddenIds = [...new Set(blockedIds.filter((id) => id && id !== viewerUid))];
+  const [viewerReaction, ...results] = await Promise.all([
     getDoc(doc(reactionsRef, viewerUid)),
-    getDocs(reactionsRef)
+    ...STORY_REACTION_EMOJIS.map((emoji) => getCountFromServer(
+      query(reactionsRef, where('emoji', '==', emoji))
+    )),
+    ...hiddenIds.map((id) => getDoc(doc(reactionsRef, id)))
   ]);
-  const { counts } = summarizeStoryReactions(
-    snapshot.docs.map((item) => ({ id: item.id, ...item.data() })),
-    blockedIds,
-    STORY_REACTION_EMOJIS
-  );
+  const aggregateCounts = results.slice(0, STORY_REACTION_EMOJIS.length);
+  const hiddenReactions = results.slice(STORY_REACTION_EMOJIS.length);
+  const hiddenCounts = Object.fromEntries(STORY_REACTION_EMOJIS.map((emoji) => [
+    emoji,
+    hiddenReactions.filter((item) => item.exists() && item.data().emoji === emoji).length
+  ]));
+  const counts = Object.fromEntries(STORY_REACTION_EMOJIS.map((emoji, index) => [
+    emoji,
+    Math.max(0, aggregateCounts[index].data().count - hiddenCounts[emoji])
+  ]));
   return {
     viewerReaction: viewerReaction.exists()
       ? [{ id: viewerReaction.id, ...viewerReaction.data() }]
