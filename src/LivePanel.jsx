@@ -191,10 +191,6 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       stopMediaStreamTracks(nextPreview);
     }
   }
-  useEffect(() => () => {
-    stopMediaStreamTracks(previewStream);
-  }, [previewStream]);
-
   function stopPreLivePreview() {
     previewRequestId.current += 1;
     previewStream?.getTracks().forEach((track) => track.stop());
@@ -857,8 +853,12 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       }
       const nextFacing = cameraFacing === 'user' ? 'environment' : 'user';
       await videoTrack.restartTrack({ facingMode: nextFacing });
-      setCameraFacing(nextFacing);
-      setStatus(nextFacing === 'environment' ? 'Switched to the back camera.' : 'Switched to the front camera.');
+      const actualFacing = getLiveCameraFacing(
+        videoTrack.mediaStreamTrack?.getSettings?.(),
+        nextFacing
+      );
+      setCameraFacing(actualFacing);
+      setStatus(actualFacing === 'environment' ? 'Switched to the back camera.' : 'Switched to the front camera.');
     } catch (err) {
       console.error('Switch live camera:', err);
       setError('Could not switch cameras. Check browser camera permissions and try again.');
