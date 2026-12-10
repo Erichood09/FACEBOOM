@@ -67,7 +67,7 @@ export default function SharedProfileFriends({ user, profileUid }) {
   return (
     <section className="fb-shared-friends" aria-label="Friends list">
       <h3>Friends</h3>
-      {status === 'loading' || blockedUserIds === null ? (
+      {status === 'loading' || (blockedUserIds === null && status !== 'unavailable') ? (
         <p>Loading friends...</p>
       ) : status === 'private' ? (
         <p>This member's friends list is private.</p>
