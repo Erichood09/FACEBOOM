@@ -1588,15 +1588,30 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['uid', 'displayName', 'status', 'createdAt']);
         allow update: if activeMember()
           && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live'
-          && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid == request.auth.uid
-          && !blockedEither(request.auth.uid, guestUid)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'respondedAt'])
-          && request.resource.data.respondedAt == request.time
           && (
-            (resource.data.status == 'pending'
-              && request.resource.data.status in ['approved', 'rejected'])
-            || (resource.data.status == 'approved'
-              && request.resource.data.status == 'revoked')
+            (get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid == request.auth.uid
+              && !blockedEither(request.auth.uid, guestUid)
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'respondedAt'])
+              && request.resource.data.respondedAt == request.time
+              && (
+                (resource.data.status == 'pending'
+                  && request.resource.data.status in ['approved', 'rejected'])
+                || (resource.data.status == 'approved'
+                  && request.resource.data.status == 'revoked')
+              ))
+            || (request.auth.uid == guestUid
+              && resource.data.uid == request.auth.uid
+              && !blockedEither(
+                get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid,
+                request.auth.uid
+              )
+              && resource.data.status in ['rejected', 'revoked']
+              && request.resource.data.uid == request.auth.uid
+              && request.resource.data.status == 'pending'
+              && request.resource.data.displayName is string
+              && request.resource.data.displayName.size() <= 120
+              && request.resource.data.createdAt == request.time
+              && request.resource.data.keys().hasOnly(['uid', 'displayName', 'status', 'createdAt']))
           );
         allow delete: if false;
       }
