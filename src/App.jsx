@@ -1757,6 +1757,17 @@ function App() {
     let profileSaveStage = 'preparing profile data';
 
     try {
+      // Check username availability before uploading media so a known
+      // username conflict does not create unused Cloudinary assets.
+      profileSaveStage = 'checking username availability';
+      const matchingProfiles = await getDocs(
+        query(collection(db, 'publicProfiles'), where('username', '==', cleanedUsername))
+      );
+      const otherProfile = matchingProfiles.docs.find((item) => item.id !== user.uid);
+      if (otherProfile) {
+        throw new Error('That username is already taken. Please choose another one.');
+      }
+
       let uploadedPhoto = null;
       let uploadedCover = null;
 
@@ -1790,17 +1801,8 @@ function App() {
         updatedAt: new Date().toISOString()
       };
 
-      // Firestore transactions accept document references, not queries.
-      // Check existing public profiles before starting the atomic claim transaction.
-      profileSaveStage = 'checking username availability';
-      const matchingProfiles = await getDocs(
-        query(collection(db, 'publicProfiles'), where('username', '==', updatedProfile.username))
-      );
-      const otherProfile = matchingProfiles.docs.find((item) => item.id !== user.uid);
-      if (otherProfile) {
-        throw new Error('That username is already taken. Please choose another one.');
-      }
-
+      // The transaction below rechecks the authoritative username claim
+      // atomically, protecting against another member claiming it meanwhile.
       profileSaveStage = 'saving username and profile records';
       await runTransaction(db, async (transaction) => {
         profileSaveStage = 'checking username claim';
