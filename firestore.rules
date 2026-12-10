@@ -1411,7 +1411,7 @@ service cloud.firestore {
         let senderPath = /databases/$(database)/documents/users/$(senderUid);
         return exists(senderPath)
           && (
-            get(senderPath).data.accountStatus == 'active'
+            get(senderPath).data.get('accountStatus', 'active') == 'active'
             || (
               get(senderPath).data.accountStatus == 'suspended'
               && get(senderPath).data.suspensionUntil is timestamp
@@ -1425,7 +1425,7 @@ service cloud.firestore {
         let settingsPath = /databases/$(database)/documents/users/$(recipientUid)/settings/privacy;
         return exists(recipientPath)
           && (
-            get(recipientPath).data.accountStatus == 'active'
+            get(recipientPath).data.get('accountStatus', 'active') == 'active'
             || (
               get(recipientPath).data.accountStatus == 'suspended'
               && get(recipientPath).data.suspensionUntil is timestamp
@@ -1439,10 +1439,28 @@ service cloud.firestore {
           );
       }
 
-      allow read: if activeMember()
+      // Transaction preflight checks read deterministic request IDs before
+      // creating a request. Permit a participant to check a missing pair ID,
+      // while existing records remain readable only to their participants and
+      // only when neither side has blocked the other.
+      allow get: if activeMember()
         && (
-          resource.data.get('fromUid', '') == request.auth.uid ||
-          resource.data.get('toUid', '') == request.auth.uid
+          requestId.matches('^' + request.auth.uid + '_.*')
+          || requestId.matches('.*_' + request.auth.uid)
+        )
+        && (
+          !exists(/databases/$(database)/documents/friendRequests/$(requestId))
+          || (
+            (resource.data.fromUid == request.auth.uid
+              || resource.data.toUid == request.auth.uid)
+            && !blockedEither(resource.data.fromUid, resource.data.toUid)
+          )
+        );
+
+      allow list: if activeMember()
+        && (
+          resource.data.get('fromUid', '') == request.auth.uid
+          || resource.data.get('toUid', '') == request.auth.uid
         )
         && !blockedEither(
           resource.data.get('fromUid', ''),
