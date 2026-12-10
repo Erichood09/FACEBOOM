@@ -22,6 +22,7 @@ import { db } from './firebase';
 import { uploadToCloudinary } from './cloudinary';
 import SafetyActions from './SafetyActions';
 import { summarizeStoryReactions } from './storyReactions';
+import { summarizeStoryViews } from './storyViews';
 
 const STORY_LIFETIME_MS = 24 * 60 * 60 * 1000;
 const STORY_REACTION_EMOJIS = ['❤️', '😂', '😮', '😢', '👍'];
@@ -345,21 +346,29 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
         orderBy('viewedAt', 'desc'),
         limit(STORY_VIEWER_PREVIEW_LIMIT)
       );
-      const refreshViewCount = () => {
-        getCountFromServer(viewsRef)
-          .then((snapshot) => {
-            if (active) setStoryViewCount(snapshot.data().count);
-          })
-          .catch((loadError) => {
-            console.error('Count story views:', loadError);
-            if (active) setError('Story viewer count could not be loaded.');
-          });
+      const refreshViewCount = async () => {
+        try {
+          const hiddenIds = [...new Set(blockedUserIds.filter((id) => id && id !== user.uid))];
+          const [countSnapshot, hiddenSnapshots] = await Promise.all([
+            getCountFromServer(viewsRef),
+            Promise.all(hiddenIds.map((id) => getDoc(doc(viewsRef, id))))
+          ]);
+          const visibleCount = summarizeStoryViews(
+            countSnapshot.data().count,
+            hiddenSnapshots.filter((item) => item.exists()).map((item) => item.id),
+            hiddenIds
+          ).count;
+          if (active) setStoryViewCount(visibleCount);
+        } catch (loadError) {
+          console.error('Count story views:', loadError);
+          if (active) setError('Story viewer count could not be loaded.');
+        }
       };
       const unsubscribe = onSnapshot(
         recentViewsQuery,
         (snapshot) => {
           if (!active) return;
-          setStoryViews(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
+          setStoryViews(summarizeStoryViews(0, [], blockedUserIds, snapshot.docs.map((item) => ({ id: item.id, ...item.data() }))).visibleViews);
           refreshViewCount();
         },
         (loadError) => {
@@ -384,7 +393,7 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
       console.error('Record story view:', viewError);
     });
     return undefined;
-  }, [selectedStory?.id, selectedStory?.authorId, user?.uid, user?.displayName, user?.photoURL, profile?.fullName, profile?.username, profile?.photoURL]);
+  }, [selectedStory?.id, selectedStory?.authorId, user?.uid, user?.displayName, user?.photoURL, profile?.fullName, profile?.username, profile?.photoURL, blockedUserIds]);
 
   async function loadMoreStoryViews() {
     if (!selectedStory?.id || !storyViewCursor || loadingMoreStoryViews) return;
@@ -398,7 +407,7 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
         limit(STORY_VIEWER_PREVIEW_LIMIT)
       ));
       if (selectedStoryIdRef.current !== storyId) return;
-      const nextViewers = nextPage.docs.map((item) => ({ id: item.id, ...item.data() }));
+      const nextViewers = summarizeStoryViews(0, [], blockedUserIds, nextPage.docs.map((item) => ({ id: item.id, ...item.data() }))).visibleViews;
       setStoryViews((current) => {
         const existingIds = new Set(current.map((item) => item.id));
         return [...current, ...nextViewers.filter((item) => !existingIds.has(item.id))];
