@@ -56,6 +56,92 @@ import {
   limit
 } from 'firebase/firestore';
 
+const COUNTRY_CODES = 'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW'.split(' ');
+const COUNTRY_NAMES = new Intl.DisplayNames(['en'], { type: 'region' });
+
+function CountrySearchSelect({ value, onChange, style = inputStyle, id = 'country-search' }) {
+  const [search, setSearch] = useState('');
+  const [open, setOpen] = useState(false);
+  const countries = useMemo(() => COUNTRY_CODES
+    .map((code) => COUNTRY_NAMES.of(code))
+    .filter((name) => name && name !== name.toUpperCase())
+    .sort((a, b) => a.localeCompare(b)), []);
+  const filteredCountries = useMemo(() => {
+    const term = search.trim().toLocaleLowerCase();
+    return term ? countries.filter((name) => name.toLocaleLowerCase().includes(term)) : countries;
+  }, [countries, search]);
+
+  return (
+    <div className="fb-country-picker">
+      <input
+        id={id}
+        type="text"
+        role="combobox"
+        aria-label="Search and select your country"
+        aria-autocomplete="list"
+        aria-expanded={open}
+        aria-controls={id + '-options'}
+        autoComplete="off"
+        style={style}
+        value={open ? search : (value || '')}
+        placeholder="Search all countries..."
+        onFocus={() => { setSearch(''); setOpen(true); }}
+        onChange={(event) => { setSearch(event.target.value); setOpen(true); }}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') { setOpen(false); setSearch(''); }
+          if (event.key === 'Enter' && filteredCountries.length === 1) {
+            event.preventDefault(); onChange(filteredCountries[0]); setOpen(false); setSearch('');
+          }
+        }}
+      />
+      {open && (
+        <div className="fb-country-options" id={id + '-options'} role="listbox" aria-label="Countries">
+          {filteredCountries.length ? filteredCountries.map((name) => (
+            <button key={name} type="button" role="option" aria-selected={value === name}
+              className={value === name ? 'is-selected' : ''}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => { onChange(name); setOpen(false); setSearch(''); }}>
+              {name}{value === name ? ' ✓' : ''}
+            </button>
+          )) : <p className="fb-country-empty">No matching country found.</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ProfileImageViewer({ image, label, onClose }) {
+  const [zoom, setZoom] = useState(1);
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const handleKeyDown = (event) => { if (event.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [onClose]);
+  return (
+    <div className="fb-profile-image-lightbox" role="dialog" aria-modal="true" aria-label={label}
+      onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <button type="button" className="fb-profile-image-close" onClick={onClose} aria-label="Close image viewer">×</button>
+      <div className="fb-profile-image-viewer-content">
+        <div className="fb-profile-image-canvas">
+          <img src={image} alt={label} style={{ transform: 'scale(' + zoom + ')' }} />
+        </div>
+        <div className="fb-profile-image-zoom-controls">
+          <button type="button" onClick={() => setZoom((current) => Math.max(1, Number((current - 0.25).toFixed(2))))} disabled={zoom <= 1} aria-label="Zoom out">−</button>
+          <input type="range" min="1" max="4" step="0.1" value={zoom} onChange={(event) => setZoom(Number(event.target.value))} aria-label="Image zoom" />
+          <button type="button" onClick={() => setZoom((current) => Math.min(4, Number((current + 0.25).toFixed(2))))} disabled={zoom >= 4} aria-label="Zoom in">+</button>
+          <button type="button" onClick={() => setZoom(1)}>Reset</button>
+          <span>{Math.round(zoom * 100)}%</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function SharedPostPreview({ postId }) {
   const [source, setSource] = useState(null);
   const [unavailable, setUnavailable] = useState(false);
@@ -167,6 +253,7 @@ function App() {
 
   const [profileLoading, setProfileLoading] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
+  const [profileImageViewer, setProfileImageViewer] = useState(null);
   const [showProfile, setShowProfile] = useState(false);
   const [showGuidelines, setShowGuidelines] = useState(false);
   const [showFriends, setShowFriends] = useState(false);
@@ -1985,13 +2072,7 @@ function App() {
                   onChange={(e) => setFullName(e.target.value)}
                 />
 
-                <input
-                  style={inputStyle}
-                  type="text"
-                  placeholder="Country"
-                  value={country}
-                  onChange={(e) => setCountry(e.target.value)}
-                />
+                <CountrySearchSelect id="registration-country" value={country} onChange={setCountry} />
               </>
             )}
 
@@ -2447,7 +2528,7 @@ function App() {
               {!sharedProfile.coverPhotoURL && <span style={coverPlaceholderStyle}>FACEBOOM cover photo</span>}
             </div>
             {sharedProfile.photoURL ? (
-              <img src={sharedProfile.photoURL} alt="Profile" style={profileImageStyle} />
+              <img src={sharedProfile.photoURL} alt="Profile" style={{ ...profileImageStyle, cursor: 'zoom-in' }} onClick={() => setProfileImageViewer({ image: sharedProfile.photoURL, label: 'Profile picture' })} />
             ) : (
               <div style={avatarStyle}>{(sharedProfile.fullName || 'F').charAt(0).toUpperCase()}</div>
             )}
@@ -2536,11 +2617,16 @@ function App() {
               <>
                 <section className="fb-profile-hero" aria-label="Profile header">
                   <div
-                    className="fb-profile-cover"
+                    className={'fb-profile-cover' + (profile.coverPhotoURL || coverPhotoPreview ? ' is-zoomable' : '')}
                     style={{
                       ...coverPhotoStyle,
                       backgroundImage: `url(${coverPhotoPreview || profile.coverPhotoURL || ''})`
                     }}
+                    role={profile.coverPhotoURL || coverPhotoPreview ? 'button' : undefined}
+                    tabIndex={profile.coverPhotoURL || coverPhotoPreview ? 0 : undefined}
+                    aria-label={profile.coverPhotoURL || coverPhotoPreview ? 'Open cover photo to zoom' : undefined}
+                    onClick={() => { const image = coverPhotoPreview || profile.coverPhotoURL; if (image) setProfileImageViewer({ image, label: 'Cover photo' }); }}
+                    onKeyDown={(event) => { if ((event.key === 'Enter' || event.key === ' ') && (profile.coverPhotoURL || coverPhotoPreview)) { event.preventDefault(); setProfileImageViewer({ image: coverPhotoPreview || profile.coverPhotoURL, label: 'Cover photo' }); } }}
                   >
                     {!coverPhotoPreview && !profile.coverPhotoURL && (
                       <span style={coverPlaceholderStyle}>Add a cover photo to personalize your profile</span>
@@ -2548,7 +2634,8 @@ function App() {
                     <button
                       type="button"
                       className="fb-profile-cover-edit"
-                      onClick={() => {
+                      onClick={(event) => {
+                        event.stopPropagation();
                         setProfileMessage('');
                         setProfileError('');
                         setEditingProfile(true);
@@ -2559,7 +2646,7 @@ function App() {
                     </button>
                   </div>
                   <div className="fb-profile-identity">
-                    <div className="fb-profile-avatar-wrap">
+                    <div className="fb-profile-avatar-wrap" onClick={() => { const image = profilePhotoPreview || profile.photoURL; if (image) setProfileImageViewer({ image, label: 'Profile picture' }); }} role={profile.photoURL || profilePhotoPreview ? 'button' : undefined} tabIndex={profile.photoURL || profilePhotoPreview ? 0 : undefined} aria-label={profile.photoURL || profilePhotoPreview ? 'Open profile picture to zoom' : undefined} onKeyDown={(event) => { if ((event.key === 'Enter' || event.key === ' ') && (profile.photoURL || profilePhotoPreview)) { event.preventDefault(); setProfileImageViewer({ image: profilePhotoPreview || profile.photoURL, label: 'Profile picture' }); } }}>
                       {profilePhotoPreview || profile.photoURL ? (
                         <img
                           className="fb-profile-avatar-image"
@@ -2575,7 +2662,8 @@ function App() {
                       <button
                         type="button"
                         className="fb-profile-avatar-edit"
-                        onClick={() => {
+                        onClick={(event) => {
+                          event.stopPropagation();
                           setProfileMessage('');
                           setProfileError('');
                           setEditingProfile(true);
@@ -2624,16 +2712,7 @@ function App() {
 
                     <label style={labelStyle}>Country</label>
 
-                    <input
-                      style={inputStyle}
-                      value={profile.country}
-                      onChange={(e) =>
-                        setProfile({
-                          ...profile,
-                          country: e.target.value
-                        })
-                      }
-                    />
+                    <CountrySearchSelect id="profile-country" value={profile.country} onChange={(nextCountry) => setProfile((current) => ({ ...current, country: nextCountry }))} />
 
                     <label style={labelStyle}>About Me</label>
 
@@ -3374,6 +3453,8 @@ function App() {
           </>
         )}
       </main>
+
+      {profileImageViewer && <ProfileImageViewer image={profileImageViewer.image} label={profileImageViewer.label} onClose={() => setProfileImageViewer(null)} />}
 
       <nav className="fb-mobile-bottom-nav" aria-label="Quick navigation">
         <button type="button" className={!(showGuidelines || showSettings || showProfile || showNotifications || showWallet || showFriends || showMessages || showModerator || showLive || showSavedPosts) ? "active" : ""} aria-current={!(showGuidelines || showSettings || showProfile || showNotifications || showWallet || showFriends || showMessages || showModerator || showLive || showSavedPosts) ? "page" : undefined} onClick={() => {
