@@ -1702,6 +1702,7 @@ service cloud.firestore {
             && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live';
           allow create: if activeMember()
             && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.status == 'live'
+            && !blockedEither(get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid, request.auth.uid)
             && get(/databases/$(database)/documents/liveStreams/$(streamId)).data.hostUid != request.auth.uid
             && get(/databases/$(database)/documents/liveStreams/$(streamId)/polls/$(pollId)).data.status == 'open'
             && request.auth.uid == voterUid
