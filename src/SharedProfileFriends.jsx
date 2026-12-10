@@ -72,10 +72,10 @@ export default function SharedProfileFriends({ user, profileUid }) {
       <h3>Friends</h3>
       {blockCheckFailed ? (
         <p>Friends could not be shown because block privacy could not be verified.</p>
-      ) : status === 'loading' || blockedUserIds === null ? (
-        <p>Loading friends...</p>
       ) : status === 'private' ? (
         <p>This member's friends list is private.</p>
+      ) : status === 'loading' || blockedUserIds === null ? (
+        <p>Loading friends...</p>
       ) : status === 'unavailable' ? (
         <p>Friends could not be loaded right now.</p>
       ) : visibleFriends.length === 0 ? (
