@@ -11,6 +11,7 @@ import { uploadToCloudinary } from './cloudinary';
 import { stopMediaStreamTracks } from './liveMediaCleanup';
 import { shouldConnectAsGuest } from './liveGuestSession';
 import { canAttemptInitialLiveJoin } from './liveDeepLink';
+import { getLiveCameraFacing } from './liveCameraFacing';
 
 const tokenEndpoint = import.meta.env.VITE_LIVEKIT_TOKEN_URL || '';
 const livekitUrl = import.meta.env.VITE_LIVEKIT_WS_URL || '';
@@ -146,8 +147,10 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       const microphones = devices.filter((device) => device.kind === 'audioinput');
       setCameraInputs(cameras);
       setMicrophoneInputs(microphones);
-      const actualCameraId = nextPreview.getVideoTracks()[0]?.getSettings?.().deviceId || cameraId || '';
+      const videoSettings = nextPreview.getVideoTracks()[0]?.getSettings?.();
+      const actualCameraId = videoSettings?.deviceId || cameraId || '';
       const actualMicrophoneId = nextPreview.getAudioTracks()[0]?.getSettings?.().deviceId || microphoneId || '';
+      setCameraFacing(getLiveCameraFacing(videoSettings));
       setSelectedCameraId(actualCameraId);
       setSelectedMicrophoneId(actualMicrophoneId);
       setPreviewStream((previous) => {
