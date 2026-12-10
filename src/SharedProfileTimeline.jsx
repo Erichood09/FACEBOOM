@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch
+  collection, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, where, writeBatch
 } from 'firebase/firestore';
 import { db } from './firebase';
 
@@ -9,7 +9,7 @@ function postTime(value) {
   return date && !Number.isNaN(date.getTime()) ? date.toLocaleString() : '';
 }
 
-export default function SharedProfileTimeline({ user, profileUid, onPostViewed }) {
+export default function SharedProfileTimeline({ user, profile, profileUid, onPostViewed }) {
   const [posts, setPosts] = useState([]);
   const [status, setStatus] = useState('loading');
   const [refreshVersion, setRefreshVersion] = useState(0);
@@ -202,7 +202,7 @@ export default function SharedProfileTimeline({ user, profileUid, onPostViewed }
       if (notify) {
         batch.set(doc(collection(db, 'users', source.authorId, 'notifications')), {
           type: 'post_like', actorUid: user.uid, recipientUid: source.authorId,
-          actorName: user.displayName || 'FACEBOOM Member', actorUsername: '',
+          actorName: profile?.fullName || user.displayName || 'FACEBOOM Member', actorUsername: profile?.username || '',
           postId: post.id, createdAt: serverTimestamp(), readAt: null
         });
       }
@@ -235,8 +235,8 @@ export default function SharedProfileTimeline({ user, profileUid, onPostViewed }
       const source = parent.data();
       const commentRef = doc(collection(db, 'posts', post.id, 'comments'));
       const comment = {
-        authorId: user.uid, authorName: user.displayName || user.email || 'FACEBOOM Member',
-        authorUsername: '', text: value, createdAt: serverTimestamp()
+        authorId: user.uid, authorName: profile?.fullName || user.displayName || user.email || 'FACEBOOM Member',
+        authorUsername: profile?.username || '', text: value, createdAt: serverTimestamp()
       };
       const batch = writeBatch(db);
       batch.set(commentRef, comment);
@@ -244,7 +244,7 @@ export default function SharedProfileTimeline({ user, profileUid, onPostViewed }
       if (notify) {
         batch.set(doc(collection(db, 'users', source.authorId, 'notifications')), {
           type: 'post_comment', actorUid: user.uid, recipientUid: source.authorId,
-          actorName: comment.authorName, actorUsername: '', postId: post.id,
+          actorName: comment.authorName, actorUsername: profile?.username || '', postId: post.id,
           commentId: commentRef.id, createdAt: serverTimestamp(), readAt: null
         });
       }
