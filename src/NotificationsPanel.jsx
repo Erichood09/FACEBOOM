@@ -50,12 +50,16 @@ export default function NotificationsPanel({ user, onBack, onOpenNotification })
   const [activeFilter, setActiveFilter] = useState('all');
   const [markingAll, setMarkingAll] = useState(false);
   const [blockedUserIds, setBlockedUserIds] = useState(null);
+  const [blockCheckFailed, setBlockCheckFailed] = useState(false);
 
   useEffect(() => {
     if (!user?.uid) {
       setBlockedUserIds(null);
+      setBlockCheckFailed(false);
       return undefined;
     }
+    setBlockedUserIds(null);
+    setBlockCheckFailed(false);
     let blockedLoaded = false;
     let blockedByLoaded = false;
     let blocked = new Set();
@@ -75,6 +79,7 @@ export default function NotificationsPanel({ user, onBack, onOpenNotification })
       (err) => {
         console.error('Load blocked members for notifications:', err);
         setBlockedUserIds(null);
+        setBlockCheckFailed(true);
         setError('Unable to verify blocked members. Notifications are hidden until this can be checked.');
       }
     );
@@ -88,6 +93,7 @@ export default function NotificationsPanel({ user, onBack, onOpenNotification })
       (err) => {
         console.error('Load members who blocked this account:', err);
         setBlockedUserIds(null);
+        setBlockCheckFailed(true);
         setError('Unable to verify blocked members. Notifications are hidden until this can be checked.');
       }
     );
@@ -208,7 +214,7 @@ export default function NotificationsPanel({ user, onBack, onOpenNotification })
         ))}
       </div>
       {error && <p role="alert" style={{ color: '#b42318' }}>{error}</p>}
-      {blockedUserIds === null ? <p role="status">Checking privacy settings...</p> : loading ? <p>Loading notifications...</p> : visibleNotifications.length === 0 ? (
+      {blockCheckFailed ? <p role="status">Privacy checks are unavailable. Notifications are hidden.</p> : blockedUserIds === null ? <p role="status">Checking privacy settings...</p> : loading ? <p>Loading notifications...</p> : visibleNotifications.length === 0 ? (
         <p className="fb-notification-empty">{emptyMessage}</p>
       ) : (
         <div className="fb-notification-list">
