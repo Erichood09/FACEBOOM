@@ -12,6 +12,7 @@ function postTime(value) {
 export default function SharedProfileTimeline({ user, profileUid, onPostViewed }) {
   const [posts, setPosts] = useState([]);
   const [status, setStatus] = useState('loading');
+  const [refreshVersion, setRefreshVersion] = useState(0);
   const postViewObserversRef = useRef(new Map());
   const viewedPostIdsRef = useRef(new Set());
   const onPostViewedRef = useRef(onPostViewed);
@@ -132,15 +133,21 @@ export default function SharedProfileTimeline({ user, profileUid, onPostViewed }
 
     loadTimeline();
     return () => { active = false; };
-  }, [user?.uid, profileUid]);
+  }, [user?.uid, profileUid, refreshVersion]);
 
   return (
     <section className="fb-shared-profile-timeline" aria-label="Profile posts">
-      <h3>Posts</h3>
-      {status === 'loading' ? <p>Loading posts...</p> :
+      <div className="fb-profile-posts-heading">
+        <h3>Posts</h3>
+        <button type="button" onClick={() => setRefreshVersion((value) => value + 1)}
+          disabled={status === 'loading'} aria-label="Refresh profile posts">
+          {status === 'loading' ? 'Refreshing…' : '↻ Refresh'}
+        </button>
+      </div>
+      {status === 'loading' ? <p role="status">Loading posts...</p> :
         status === 'private' ? <p>Posts on this profile are not available to you.</p> :
         status === 'unavailable' ? <p>This profile's posts are unavailable.</p> :
-        status === 'error' ? <p>Posts could not be loaded right now. Please try again later.</p> :
+        status === 'error' ? <div role="alert"><p>Posts could not be loaded right now.</p><button type="button" onClick={() => setRefreshVersion((value) => value + 1)}>Try again</button></div> :
         posts.length === 0 ? <p>No posts to show yet.</p> :
         posts.map(post => (
           <article className="fb-shared-timeline-post" key={post.id} ref={(node) => observePost(node, post)}>
