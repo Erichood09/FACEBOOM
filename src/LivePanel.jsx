@@ -82,6 +82,10 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   const [cameraEnabled, setCameraEnabled] = useState(true);
   const [cameraFacing, setCameraFacing] = useState('user');
   const [cameraSwitchBusy, setCameraSwitchBusy] = useState(false);
+  const [cameraControlBusy, setCameraControlBusy] = useState(false);
+  const [microphoneControlBusy, setMicrophoneControlBusy] = useState(false);
+  const cameraControlLock = useRef(false);
+  const microphoneControlLock = useRef(false);
   const [microphoneEnabled, setMicrophoneEnabled] = useState(true);
   const [room, setRoom] = useState(null);
   const videoHostRef = useRef(null);
@@ -779,7 +783,9 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   }
 
   async function toggleCamera() {
-    if (!room) return;
+    if (!room || cameraControlLock.current) return;
+    cameraControlLock.current = true;
+    setCameraControlBusy(true);
     try {
       const nextEnabled = !cameraEnabled;
       await room.localParticipant.setCameraEnabled(nextEnabled);
@@ -787,11 +793,16 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
     } catch (err) {
       console.error('Toggle live camera:', err);
       setError('Could not change the camera setting.');
+    } finally {
+      cameraControlLock.current = false;
+      setCameraControlBusy(false);
     }
   }
 
   async function toggleMicrophone() {
-    if (!room) return;
+    if (!room || microphoneControlLock.current) return;
+    microphoneControlLock.current = true;
+    setMicrophoneControlBusy(true);
     try {
       const nextEnabled = !microphoneEnabled;
       await room.localParticipant.setMicrophoneEnabled(nextEnabled);
@@ -799,21 +810,26 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
     } catch (err) {
       console.error('Toggle live microphone:', err);
       setError('Could not change the microphone setting.');
+    } finally {
+      microphoneControlLock.current = false;
+      setMicrophoneControlBusy(false);
     }
   }
 
   async function switchCameraFacing() {
-    if (!room || !cameraEnabled || cameraSwitchBusy) return;
-    const videoPublication = [...room.localParticipant.videoTrackPublications.values()].find((publication) => publication.track);
-    const videoTrack = videoPublication?.track;
-    if (!videoTrack || typeof videoTrack.restartTrack !== 'function') {
-      setError('Camera switching is not available in this browser.');
-      return;
-    }
-    const nextFacing = cameraFacing === 'user' ? 'environment' : 'user';
+    if (!room || !cameraEnabled || cameraSwitchBusy || cameraControlLock.current) return;
+    cameraControlLock.current = true;
+    setCameraControlBusy(true);
     setCameraSwitchBusy(true);
     setError('');
     try {
+      const videoPublication = [...room.localParticipant.videoTrackPublications.values()].find((publication) => publication.track);
+      const videoTrack = videoPublication?.track;
+      if (!videoTrack || typeof videoTrack.restartTrack !== 'function') {
+        setError('Camera switching is not available in this browser.');
+        return;
+      }
+      const nextFacing = cameraFacing === 'user' ? 'environment' : 'user';
       await videoTrack.restartTrack({ facingMode: nextFacing });
       setCameraFacing(nextFacing);
       setStatus(nextFacing === 'environment' ? 'Switched to the back camera.' : 'Switched to the front camera.');
@@ -821,6 +837,8 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       console.error('Switch live camera:', err);
       setError('Could not switch cameras. Check browser camera permissions and try again.');
     } finally {
+      cameraControlLock.current = false;
+      setCameraControlBusy(false);
       setCameraSwitchBusy(false);
     }
   }
@@ -1329,9 +1347,9 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
             </div>
           )}
           {room && <div className="fb-live-host-controls" aria-label="Your live audio and video controls" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
-            <button type="button" style={muted} onClick={toggleMicrophone}>{microphoneEnabled ? '🎙️ Mute microphone' : '🔇 Turn microphone on'}</button>
-            <button type="button" style={muted} onClick={toggleCamera}>{cameraEnabled ? '📷 Turn camera off' : '📷 Turn camera on'}</button>
-            <button type="button" style={muted} onClick={switchCameraFacing} disabled={!cameraEnabled || cameraSwitchBusy}>{cameraSwitchBusy ? 'Switching camera…' : cameraFacing === 'user' ? '🔄 Switch to back camera' : '🔄 Switch to front camera'}</button>
+            <button type="button" style={muted} onClick={toggleMicrophone} disabled={microphoneControlBusy} aria-pressed={!microphoneEnabled}>{microphoneControlBusy ? 'Changing microphone…' : microphoneEnabled ? '🎙️ Mute microphone' : '🔇 Turn microphone on'}</button>
+            <button type="button" style={muted} onClick={toggleCamera} disabled={cameraControlBusy} aria-pressed={!cameraEnabled}>{cameraControlBusy ? 'Changing camera…' : cameraEnabled ? '📷 Turn camera off' : '📷 Turn camera on'}</button>
+            <button type="button" style={muted} onClick={switchCameraFacing} disabled={!cameraEnabled || cameraSwitchBusy || cameraControlBusy}>{cameraSwitchBusy ? 'Switching camera…' : cameraFacing === 'user' ? '🔄 Switch to back camera' : '🔄 Switch to front camera'}</button>
           </div>}
           {activeStream.hostUid === user.uid
             ? <div className="fb-live-obs-live-actions">
