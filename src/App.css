@@ -3471,3 +3471,101 @@ body { background: var(--fb-page); color: var(--fb-text); }
   .fb-profile-tabs button { flex-basis: 78px; min-height: 40px; padding: 8px 10px; font-size: 13px; }
   .fb-profile-tab-content { gap: 10px; }
 }
+
+
+/* Keep the default immersive Live room fixed while creator tools swipe horizontally. */
+.fb-live-tiktok.is-live-room .fb-live-stage-card { overflow: hidden !important; }
+.fb-live-tiktok.is-live-room .fb-live-tools-drawer {
+  position: absolute !important;
+  z-index: 5 !important;
+  right: 0 !important;
+  bottom: max(6px, env(safe-area-inset-bottom)) !important;
+  left: 0 !important;
+  display: grid !important;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, min(36vw, 420px));
+  grid-template-rows: minmax(0, 1fr);
+  align-content: stretch;
+  gap: 10px;
+  width: 100% !important;
+  height: 30dvh;
+  min-height: 150px;
+  max-height: 300px;
+  margin: 0 !important;
+  padding: 18px 12px 8px;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: none;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+  background: linear-gradient(180deg, rgba(5,6,9,0), rgba(5,6,9,.94) 16%);
+  color: #f5f6fa;
+}
+.fb-live-tiktok.is-live-room .fb-live-tools-drawer > * {
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-width: none !important;
+  max-height: 100% !important;
+  height: 100%;
+  margin: 0 !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior-y: contain;
+  scroll-snap-align: start;
+  scrollbar-width: thin;
+}
+.fb-live-tiktok.is-live-room .fb-live-tools-drawer .fb-live-guest-requests,
+.fb-live-tiktok.is-live-room .fb-live-tools-drawer .fb-live-host-controls,
+.fb-live-tiktok.is-live-room .fb-live-tools-drawer .fb-live-qna-panel,
+.fb-live-tiktok.is-live-room .fb-live-tools-drawer .fb-live-poll-panel,
+.fb-live-tiktok.is-live-room .fb-live-tools-drawer .fb-live-gift-panel,
+.fb-live-tiktok.is-live-room .fb-live-tools-drawer .fb-live-pinned-comment,
+.fb-live-tiktok.is-live-room .fb-live-tools-drawer .fb-live-report-form,
+.fb-live-tiktok.is-live-room .fb-live-tools-drawer .fb-live-moderation-tools,
+.fb-live-tiktok.is-live-room .fb-live-tools-drawer .fb-live-obs-live-actions { margin: 0 !important; }
+.fb-live-tiktok.is-live-room .fb-live-overlay {
+  bottom: calc(30dvh + max(18px, env(safe-area-inset-bottom))) !important;
+}
+.fb-live-tiktok.is-live-room .fb-live-overlay-actions { bottom: calc(30dvh + 112px) !important; }
+.fb-live-tiktok.is-live-room .fb-live-floating-hearts { bottom: calc(30dvh + 100px) !important; }
+@media (max-width: 760px) {
+  .fb-live-tiktok.is-live-room .fb-live-tools-drawer {
+    grid-auto-columns: minmax(0, 88vw);
+    height: 34dvh;
+    min-height: 142px;
+    max-height: 270px;
+    gap: 8px;
+    padding: 16px 10px 8px;
+  }
+  .fb-live-tiktok.is-live-room .fb-live-overlay {
+    bottom: calc(34dvh + max(16px, env(safe-area-inset-bottom))) !important;
+  }
+  .fb-live-tiktok.is-live-room .fb-live-overlay-actions { bottom: calc(34dvh + 108px) !important; }
+  .fb-live-tiktok.is-live-room .fb-live-floating-hearts { bottom: calc(34dvh + 96px) !important; }
+}
+@media (max-height: 560px) {
+  .fb-live-tiktok.is-live-room .fb-live-tools-drawer {
+    height: 34dvh;
+    min-height: 120px;
+    max-height: 190px;
+  }
+}
+.fb-live-tiktok.is-live-room .fb-live-tools-drawer::before {
+  position: absolute;
+  z-index: 2;
+  top: 3px;
+  right: 14px;
+  color: rgba(235,240,250,.68);
+  content: "SWIPE FOR MORE TOOLS →";
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  pointer-events: none;
+}
+.fb-live-tiktok.is-live-room .fb-live-tools-drawer:focus-visible {
+  outline: 2px solid #ff6682;
+  outline-offset: -2px;
+}
