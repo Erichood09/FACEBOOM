@@ -508,7 +508,6 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   useEffect(() => () => {
     if (room && roomRef.current === room) {
       roomRef.current = null;
-      setRoomMode('');
       room.disconnect();
     }
   }, [room]);
