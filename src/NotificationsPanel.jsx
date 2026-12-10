@@ -24,9 +24,9 @@ const FILTERS = [
 
 function notificationGroup(type) {
   if (type === 'friend_request' || type === 'friend_accept') return 'friends';
-  if (type === 'post_like' || type === 'post_comment') return 'posts';
+  if (type === 'post_like' || type === 'post_comment' || type === 'post_view') return 'posts';
   if (type === 'message') return 'messages';
-  if (type === 'story_reply' || type === 'story_reaction') return 'stories';
+  if (type === 'story_reply' || type === 'story_reaction' || type === 'story_view') return 'stories';
   return 'other';
 }
 
@@ -175,8 +175,10 @@ export default function NotificationsPanel({ user, onBack, onOpenNotification })
     friend_accept: 'accepted your friend request.',
     post_like: 'liked your post.',
     post_comment: 'commented on your post.',
+    post_view: 'viewed your post or picture.',
     message: 'sent you a message.',
     story_reply: 'replied to your Story.',
+    story_view: 'viewed your Story.',
     story_reaction: 'reacted to your Story.'
   }[item.type] || 'sent you a notification.');
 
