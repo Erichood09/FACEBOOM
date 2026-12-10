@@ -907,20 +907,15 @@ function App() {
           .filter((friendUid) => !blockedUserIds.includes(friendUid));
         setFriendUserIds(friendIds);
         const postsCollection = collection(db, 'posts');
-        const friendIdChunks = [];
-        for (let index = 0; index < friendIds.length; index += 30) {
-          friendIdChunks.push(friendIds.slice(index, index + 30));
-        }
-
-        const friendFeedQueries = friendIdChunks.flatMap((friendIdChunk) =>
-          ['Friends', 'Friends of friends'].map((audience) => query(
-            postsCollection,
-            where('authorId', 'in', friendIdChunk),
-            where('audience', '==', audience),
-            orderBy('createdAt', 'desc'),
-            limit(60)
-          ))
-        );
+        // Firestore rules are not filters. Query each confirmed friend by
+        // exact authorId so the rules can verify that friendship for every post.
+        const friendFeedQueries = friendIds.map((friendUid) => query(
+          postsCollection,
+          where('authorId', '==', friendUid),
+          where('audience', 'in', ['Friends', 'Friends of friends']),
+          orderBy('createdAt', 'desc'),
+          limit(60)
+        ));
         const feedQueries = [
           query(postsCollection, where('audience', '==', 'Public'), orderBy('createdAt', 'desc'), limit(60)),
           query(postsCollection, where('authorId', '==', user.uid), orderBy('createdAt', 'desc'), limit(60)),
@@ -2080,6 +2075,69 @@ function App() {
     }
   }
 
+  // Open a member profile from any clickable author/member identity.
+  async function openMemberProfile(profileUid) {
+    if (!profileUid || !user?.uid) return;
+    if (profileUid === user.uid) {
+      setSharedProfile(null);
+      setSharedProfileError('');
+      setShowProfile(true);
+      setShowSettings(false);
+      setShowNotifications(false);
+      setShowWallet(false);
+      setShowFriends(false);
+      setShowMessages(false);
+      setShowModerator(false);
+      setShowLive(false);
+      setShowSavedPosts(false);
+      window.history.replaceState({}, '', window.location.pathname);
+      return;
+    }
+    if (blockListsLoadedUid !== user.uid) {
+      setSharedProfileError('Please wait while your privacy settings are checked.');
+      return;
+    }
+    if (blockedUserIds.includes(profileUid)) {
+      setSharedProfileError('This profile is not available.');
+      return;
+    }
+
+    setShowProfile(false);
+    setShowSettings(false);
+    setShowNotifications(false);
+    setShowWallet(false);
+    setShowFriends(false);
+    setShowMessages(false);
+    setShowModerator(false);
+    setShowLive(false);
+    setShowSavedPosts(false);
+    setSharedProfile(null);
+    setSharedProfileLoading(true);
+    setSharedProfileError('');
+    window.history.replaceState({}, '', `${window.location.pathname}?profile=${encodeURIComponent(profileUid)}`);
+    try {
+      const profileSnapshot = await getDoc(doc(db, 'publicProfiles', profileUid));
+      if (!profileSnapshot.exists()) throw new Error('This member profile is not available.');
+      let visibleDetails = {};
+      try {
+        const detailsSnapshot = await getDoc(doc(db, 'profileDetails', profileUid));
+        if (detailsSnapshot.exists()) {
+          const details = detailsSnapshot.data();
+          visibleDetails = { country: details.country || '', bio: details.bio || '' };
+        }
+      } catch {
+        // Public profile identity remains available when optional details are private.
+      }
+      setSharedProfile({ uid: profileUid, ...profileSnapshot.data(), ...visibleDetails });
+    } catch (error) {
+      console.error('Open member profile:', error);
+      setSharedProfileError(error.message || 'Unable to open this profile right now.');
+      window.history.replaceState({}, '', window.location.pathname);
+    } finally {
+      setSharedProfileLoading(false);
+    }
+  }
+
   // Open the content associated with a notification after marking it read.
   async function openNotification(item) {
     if (!item) return;
@@ -2779,6 +2837,7 @@ function App() {
           <FriendsPanel
             user={user}
             profile={profile}
+            onOpenProfile={openMemberProfile}
             onBack={() => setShowFriends(false)}
           />
         ) : showProfile ? (
@@ -3278,20 +3337,29 @@ function App() {
               return (
                 <article key={item.id} ref={(node) => observePostCard(node, item)} className="fb-post-card" style={cardStyle}>
                   <div className="fb-post-header">
-                    {item.authorPhotoURL ? (
-                      <img
-                        className="fb-post-avatar"
-                        src={item.authorPhotoURL}
-                        alt=""
-                        loading="lazy"
-                      />
-                    ) : (
-                      <div className="fb-post-avatar fb-post-avatar-placeholder" aria-hidden="true">
-                        {(item.authorName || 'F').charAt(0).toUpperCase()}
-                      </div>
-                    )}
+                    <button type="button" className="fb-member-profile-link"
+                      aria-label={`Open ${item.authorName || 'member'} profile`}
+                      onClick={() => openMemberProfile(item.authorId)}
+                      style={{ border: 0, padding: 0, background: 'none', cursor: 'pointer', flexShrink: 0 }}>
+                      {item.authorPhotoURL ? (
+                        <img
+                          className="fb-post-avatar"
+                          src={item.authorPhotoURL}
+                          alt=""
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="fb-post-avatar fb-post-avatar-placeholder" aria-hidden="true">
+                          {(item.authorName || 'F').charAt(0).toUpperCase()}
+                        </div>
+                      )}
+                    </button>
                     <div className="fb-post-author">
-                      <strong>{item.authorName || 'FACEBOOM User'}</strong>
+                      <button type="button" className="fb-member-profile-link"
+                        onClick={() => openMemberProfile(item.authorId)}
+                        style={{ border: 0, padding: 0, background: 'none', cursor: 'pointer', color: 'inherit', font: 'inherit', fontWeight: 700, textAlign: 'left' }}>
+                        {item.authorName || 'FACEBOOM User'}
+                      </button>
                       {item.authorUsername && <span>@{item.authorUsername}</span>}
                       <small>{formatDate(item.createdAt)}</small>
                     </div>
