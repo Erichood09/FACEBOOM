@@ -480,7 +480,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       attached.push(track);
     });
     return () => attached.forEach((track) => track.detach().forEach((element) => element.remove()));
-  }, [mediaTracks, activeStream?.id, viewerVolume]);
+  }, [mediaTracks, activeStream?.id]);
 
   useEffect(() => () => {
     if (room) room.disconnect();
