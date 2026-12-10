@@ -4,6 +4,7 @@ import {
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { filterBlockedActors } from './blockPrivacy';
+import ShareActions from './ShareActions';
 
 function postTime(value) {
   const date = value?.toDate ? value.toDate() : value ? new Date(value) : null;
@@ -283,7 +284,14 @@ export default function SharedProfileTimeline({ user, profile, profileUid, block
             {post.mediaUrl && (
               <div className="fb-shared-timeline-media">
                 {post.mediaType === 'video' ?
-                  <video src={post.mediaUrl} controls preload="metadata">Your browser does not support video playback.</video> :
+                  <div className="fb-video-share-container">
+                    <video src={post.mediaUrl} controls preload="metadata">Your browser does not support video playback.</video>
+                    <div className="fb-video-share-overlay">
+                      <ShareActions compact title={`FACEBOOM video by ${post.authorName || 'a member'}`}
+                        text={post.text || 'Watch this video on FACEBOOM.'}
+                        url={`${window.location.origin}${window.location.pathname}?post=${post.id}`} />
+                    </div>
+                  </div> :
                   <img src={post.mediaUrl} alt="Post attachment" loading="lazy" />}
               </div>
             )}
