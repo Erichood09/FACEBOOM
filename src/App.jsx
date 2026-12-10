@@ -2708,7 +2708,7 @@ function App() {
 
             <div className="fb-profile-tab-content" role="tabpanel" aria-label={sharedProfileTab}>
               {sharedProfileTab === 'Posts' ? (
-                <SharedProfileTimeline user={user} profileUid={sharedProfile.uid} />
+                <SharedProfileTimeline user={user} profileUid={sharedProfile.uid} onPostViewed={recordPostView} />
               ) : sharedProfileTab === 'Friends' ? (
                 <SharedProfileFriends user={user} profileUid={sharedProfile.uid} />
               ) : (
