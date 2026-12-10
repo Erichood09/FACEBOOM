@@ -177,7 +177,7 @@ service cloud.firestore {
             'whoCanMessage', 'emailLookup', 'phoneLookup', 'searchEngineLink',
             'timelineReview', 'tagReview', 'activeStatus', 'readReceipts',
             'notifyFriendRequests', 'notifyMessages', 'notifyComments',
-            'notifyLikes', 'notifyStories', 'updatedAt'
+            'notifyLikes', 'notifyStories', 'notifyPostViews', 'updatedAt'
           ])
           && request.resource.data.futurePosts in ['Public', 'Friends', 'Friends of friends', 'Only me']
           && request.resource.data.storyAudience in ['Public', 'Friends', 'Friends of friends', 'Only me']
@@ -199,6 +199,7 @@ service cloud.firestore {
           && request.resource.data.notifyComments is bool
           && request.resource.data.notifyLikes is bool
           && request.resource.data.notifyStories is bool
+          && request.resource.data.notifyPostViews is bool
           && request.resource.data.updatedAt == request.time;
         allow delete: if ownsUser(userId) && activeMember();
       }
