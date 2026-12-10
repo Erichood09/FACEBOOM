@@ -9,6 +9,7 @@ import { filterLiveStreams } from './liveDiscovery';
 import { filterLiveQuestions } from './liveQuestions';
 import { uploadToCloudinary } from './cloudinary';
 import { stopMediaStreamTracks } from './liveMediaCleanup';
+import { shouldConnectAsGuest } from './liveGuestSession';
 
 const tokenEndpoint = import.meta.env.VITE_LIVEKIT_TOKEN_URL || '';
 const livekitUrl = import.meta.env.VITE_LIVEKIT_WS_URL || '';
@@ -62,6 +63,10 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   const [guestRequests, setGuestRequests] = useState([]);
   const [myGuestRequest, setMyGuestRequest] = useState(null);
   const guestConnectStarted = useRef(false);
+  const guestConnectStreamId = useRef('');
+  const roomRef = useRef(null);
+  const [roomMode, setRoomMode] = useState('');
+  const [guestJoinFailed, setGuestJoinFailed] = useState(false);
   const [heartEvents, setHeartEvents] = useState([]);
   const lastHeartAt = useRef(0);
   const lastStageTapAt = useRef(0);
@@ -281,23 +286,33 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       setMyGuestRequest(null);
       return undefined;
     }
-    guestConnectStarted.current = false;
+    if (guestConnectStreamId.current !== activeStream.id) {
+      guestConnectStreamId.current = activeStream.id;
+      guestConnectStarted.current = false;
+      setGuestJoinFailed(false);
+    }
     const requestRef = doc(db, 'liveStreams', activeStream.id, 'guestRequests', user.uid);
     return onSnapshot(requestRef, async (snapshot) => {
       const request = snapshot.exists() ? { id: snapshot.id, ...snapshot.data() } : null;
       setMyGuestRequest(request);
-      if (request?.status === 'approved' && !guestConnectStarted.current && !room) {
+      if (shouldConnectAsGuest({
+        requestStatus: request?.status,
+        roomMode,
+        connecting: guestConnectStarted.current || guestJoinFailed
+      })) {
         guestConnectStarted.current = true;
+        setGuestJoinFailed(false);
         try {
           await connectToStream(activeStream, 'guest');
           setStatus('The host approved your request. You have joined the live session as a guest.');
         } catch (err) {
           guestConnectStarted.current = false;
-          setError(err.message || 'Could not join as a guest.');
+          setGuestJoinFailed(true);
+          setError(err.message || 'Could not join as a guest. Use the retry button to try again.');
         }
       }
     }, (err) => console.error('Your live guest request:', err));
-  }, [activeStream?.id, activeStream?.hostUid, user.uid, room]);
+  }, [activeStream?.id, activeStream?.hostUid, user.uid, room, roomMode, guestJoinFailed]);
 
   useEffect(() => {
     if (!activeStream) {
@@ -491,7 +506,10 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   }, [mediaTracks, activeStream?.id]);
 
   useEffect(() => () => {
-    if (room) room.disconnect();
+    if (room && roomRef.current === room) {
+      roomRef.current = null;
+      room.disconnect();
+    }
   }, [room]);
 
   function updateParticipants(currentRoom) {
@@ -599,6 +617,9 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
     });
     nextRoom.on(RoomEvent.ParticipantDisconnected, () => updateParticipants(nextRoom));
     nextRoom.on(RoomEvent.Disconnected, () => {
+      if (roomRef.current !== nextRoom) return;
+      roomRef.current = null;
+      setRoomMode('');
       setIsReconnecting(false);
       setConnectionQuality(ConnectionQuality.Unknown);
       setMediaTracks([]);
@@ -608,6 +629,14 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       if (mode === 'host') setOverlayAccessKey('');
       setRoom(null);
     });
+    const previousRoom = roomRef.current;
+    if (previousRoom) {
+      roomRef.current = null;
+      setRoom(null);
+      setRoomMode('');
+      setMediaTracks([]);
+      previousRoom.disconnect();
+    }
     try {
       await nextRoom.connect(livekitUrl, payload.token);
       if (mode === 'host' || mode === 'guest') {
@@ -625,7 +654,9 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       nextRoom.disconnect();
       throw connectionError;
     }
+    roomRef.current = nextRoom;
     setRoom(nextRoom);
+    setRoomMode(mode);
     setConnectionQuality(nextRoom.localParticipant.connectionQuality || ConnectionQuality.Unknown);
     setIsReconnecting(false);
     updateParticipants(nextRoom);
@@ -790,7 +821,11 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   }
 
   async function leaveBroadcast() {
-    if (room) { room.disconnect(); setRoom(null); }
+    const activeRoom = roomRef.current;
+    roomRef.current = null;
+    if (activeRoom) activeRoom.disconnect();
+    setRoom(null);
+    setRoomMode('');
     setMediaTracks([]);
     setActiveStream(null);
     setStatus('You left the live broadcast.');
@@ -827,8 +862,10 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
         throw new Error(payload.error || 'Could not disconnect everyone from the live room.');
       }
       await updateDoc(doc(db, 'liveStreams', activeStream.id), { status: 'ended', endedAt: serverTimestamp() });
-      if (room) room.disconnect();
-      setRoom(null); setMediaTracks([]); setActiveStream(null); setOverlayAccessKey('');
+      const activeRoom = roomRef.current;
+      roomRef.current = null;
+      if (activeRoom) activeRoom.disconnect();
+      setRoom(null); setRoomMode(''); setMediaTracks([]); setActiveStream(null); setOverlayAccessKey('');
       setStatus('Your broadcast has ended and everyone has been disconnected.');
       return true;
     } catch (err) {
@@ -1280,7 +1317,9 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
               {!room && !myGuestRequest && <button type="button" style={muted} onClick={requestToJoinAsGuest}>🙋 Request to join on screen</button>}
               {!room && myGuestRequest?.status === 'pending' && <span style={{ color: '#8a5a20', fontSize: 13 }}>Your guest request is waiting for the host.</span>}
               {!room && myGuestRequest?.status === 'rejected' && <span style={{ color: '#a52a2a', fontSize: 13 }}>The host declined your request.</span>}
-              {room && <span style={{ color: '#187a3d', fontSize: 13 }}>You are connected as a guest.</span>}
+              {myGuestRequest?.status === 'approved' && roomMode !== 'guest' && !guestJoinFailed && <span role="status" style={{ color: '#8a5a20', fontSize: 13 }}>The host approved you. Connecting your guest camera and microphone…</span>}
+              {guestJoinFailed && myGuestRequest?.status === 'approved' && <button type="button" style={muted} onClick={() => { guestConnectStarted.current = false; setGuestJoinFailed(false); }}>Retry joining as a guest</button>}
+              {room && roomMode === 'guest' && <span style={{ color: '#187a3d', fontSize: 13 }}>You are connected as a guest.</span>}
             </div>
           )}
           {room && <div className="fb-live-host-controls" aria-label="Your live audio and video controls" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
