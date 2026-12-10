@@ -37,40 +37,8 @@ service cloud.firestore {
     }
 
     // Existing requests cannot be accepted after their sender becomes ineligible.
-    function friendRequestSenderEligible(senderUid) {
-      let senderPath = /databases/$(database)/documents/users/$(senderUid);
-      return exists(senderPath)
-        && (
-          get(senderPath).data.accountStatus == 'active'
-          || (
-            get(senderPath).data.accountStatus == 'suspended'
-            && get(senderPath).data.suspensionUntil is timestamp
-            && get(senderPath).data.suspensionUntil <= request.time
-          )
-        );
-    }
-
     // Friend-request audience is enforced at the database boundary.
     // Until mutual-friend lookup is available, Friends of friends fails closed.
-    function canReceiveFriendRequest(recipientUid) {
-      let recipientPath = /databases/$(database)/documents/users/$(recipientUid);
-      let settingsPath = /databases/$(database)/documents/users/$(recipientUid)/settings/privacy;
-      return exists(recipientPath)
-        && (
-          get(recipientPath).data.accountStatus == 'active'
-          || (
-            get(recipientPath).data.accountStatus == 'suspended'
-            && get(recipientPath).data.suspensionUntil is timestamp
-            && get(recipientPath).data.suspensionUntil <= request.time
-          )
-        )
-        && (
-          !exists(settingsPath)
-          || !('whoCanSendRequests' in get(settingsPath).data)
-          || get(settingsPath).data.whoCanSendRequests == 'Everyone'
-        );
-    }
-
     // Notification preferences are private to each recipient. Missing settings
     // retain the enabled defaults used by the Settings screen.
     function notificationAllowed(recipientUid, notificationType) {
@@ -1436,6 +1404,38 @@ service cloud.firestore {
 
     // FRIEND REQUESTS
     match /friendRequests/{requestId} {
+      function friendRequestSenderEligible(senderUid) {
+        let senderPath = /databases/$(database)/documents/users/$(senderUid);
+        return exists(senderPath)
+          && (
+            get(senderPath).data.accountStatus == 'active'
+            || (
+              get(senderPath).data.accountStatus == 'suspended'
+              && get(senderPath).data.suspensionUntil is timestamp
+              && get(senderPath).data.suspensionUntil <= request.time
+            )
+          );
+      }
+
+      function canReceiveFriendRequest(recipientUid) {
+        let recipientPath = /databases/$(database)/documents/users/$(recipientUid);
+        let settingsPath = /databases/$(database)/documents/users/$(recipientUid)/settings/privacy;
+        return exists(recipientPath)
+          && (
+            get(recipientPath).data.accountStatus == 'active'
+            || (
+              get(recipientPath).data.accountStatus == 'suspended'
+              && get(recipientPath).data.suspensionUntil is timestamp
+              && get(recipientPath).data.suspensionUntil <= request.time
+            )
+          )
+          && (
+            !exists(settingsPath)
+            || !('whoCanSendRequests' in get(settingsPath).data)
+            || get(settingsPath).data.whoCanSendRequests == 'Everyone'
+          );
+      }
+
       allow read: if activeMember()
         && (
           resource.data.get('fromUid', '') == request.auth.uid ||
