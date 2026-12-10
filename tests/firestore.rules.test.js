@@ -3846,6 +3846,50 @@ test('suspended and banned moderator accounts lose moderator access; expired sus
   await assertSucceeds(getDoc(noteRef));
 });
 
+test('author-scoped friend feed queries can read posts from multiple confirmed friends', async () => {
+  await seed('users/alice/friends/bob', { uid: 'bob' });
+  await seed('users/bob/friends/alice', { uid: 'alice' });
+  await seed('users/carol/friends/bob', { uid: 'bob' });
+  await seed('users/bob/friends/carol', { uid: 'carol' });
+  await seed('posts/alice-friends-post', {
+    authorId: 'alice', audience: 'Friends', text: 'Alice friends post', createdAt: new Date(),
+  });
+  await seed('posts/carol-friends-post', {
+    authorId: 'carol', audience: 'Friends of friends', text: 'Carol friends post', createdAt: new Date(),
+  });
+
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const [alicePosts, carolPosts] = await Promise.all([
+    assertSucceeds(getDocs(query(
+      collection(bobDb, 'posts'),
+      where('authorId', '==', 'alice'),
+      where('audience', 'in', ['Friends', 'Friends of friends']),
+      orderBy('createdAt', 'desc')
+    ))),
+    assertSucceeds(getDocs(query(
+      collection(bobDb, 'posts'),
+      where('authorId', '==', 'carol'),
+      where('audience', 'in', ['Friends', 'Friends of friends']),
+      orderBy('createdAt', 'desc')
+    )))
+  ]);
+  assert.equal(alicePosts.size + carolPosts.size, 2);
+});
+
+test('members can replace their own stale terminal friend request with a fresh request', async () => {
+  await seed('friendRequests/alice_bob', {
+    fromUid: 'alice', toUid: 'bob', status: 'rejected', createdAt: new Date(),
+  });
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const requestRef = doc(aliceDb, 'friendRequests/alice_bob');
+  const previous = await assertSucceeds(getDoc(requestRef));
+  assert.equal(previous.data().status, 'rejected');
+  await assertSucceeds(deleteDoc(requestRef));
+  await assertSucceeds(setDoc(requestRef, {
+    fromUid: 'alice', toUid: 'bob', status: 'pending', createdAt: serverTimestamp(),
+  }));
+});
+
 test('batched friend feed query can read posts from multiple confirmed friends', async () => {
   await seed('users/alice/friends/bob', { uid: 'bob' });
   await seed('users/bob/friends/alice', { uid: 'alice' });
@@ -4193,4 +4237,35 @@ test('disabled Story alerts still allow the private Story view receipt', async (
   await assertSucceeds(setDoc(doc(aliceDb, 'stories/story-view-disabled/views/alice'), {
     userId: 'alice', userName: 'Alice', username: 'alice', photoURL: '', viewedAt: serverTimestamp(),
   }));
+});
+
+
+test('confirmed friends can load Friends and Friends of friends Stories with scoped listeners', async () => {
+  const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+  await seed('users/alice/friends/bob', { uid: 'bob' });
+  await seed('users/bob/friends/alice', { uid: 'alice' });
+  await seed('stories/alice-friends-story', {
+    authorId: 'alice',
+    audience: 'Friends',
+    expiresAt,
+  });
+  await seed('stories/alice-fof-story', {
+    authorId: 'alice',
+    audience: 'Friends of friends',
+    expiresAt,
+  });
+
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const friendStories = await assertSucceeds(getDocs(query(
+    collection(bobDb, 'stories'),
+    where('authorId', '==', 'alice'),
+    where('audience', 'in', ['Friends', 'Friends of friends']),
+    where('expiresAt', '>', new Date()),
+    orderBy('expiresAt', 'desc'),
+    limit(40)
+  )));
+  assert.deepEqual(
+    friendStories.docs.map((story) => story.id).sort(),
+    ['alice-fof-story', 'alice-friends-story']
+  );
 });

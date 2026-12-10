@@ -115,21 +115,18 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
           .map((item) => item.id)
           .filter((friendUid) => !blockedUserIds.includes(friendUid));
         const stories = collection(db, 'stories');
-        const friendIdChunks = [];
-        for (let index = 0; index < friendIds.length; index += 30) {
-          friendIdChunks.push(friendIds.slice(index, index + 30));
-        }
-
-        const friendStoryQueries = friendIdChunks.flatMap((friendIdChunk) =>
-          ['Friends', 'Friends of friends'].map((audience) => query(
-            stories,
-            where('authorId', 'in', friendIdChunk),
-            where('audience', '==', audience),
-            where('expiresAt', '>', Timestamp.now()),
-            orderBy('expiresAt', 'desc'),
-            limit(40)
-          ))
-        );
+        // Firestore security rules are not filters: an "in" query over many
+        // authors cannot prove that every returned author is a confirmed friend.
+        // Scope each listener to one friend so the authorId equality lets the
+        // rules verify the mutual-friend relationship for every result.
+        const friendStoryQueries = friendIds.map((friendUid) => query(
+          stories,
+          where('authorId', '==', friendUid),
+          where('audience', 'in', ['Friends', 'Friends of friends']),
+          where('expiresAt', '>', Timestamp.now()),
+          orderBy('expiresAt', 'desc'),
+          limit(40)
+        ));
         const storyQueries = [
           query(stories, where('audience', '==', 'Public'), where('expiresAt', '>', Timestamp.now()), orderBy('expiresAt', 'desc'), limit(40)),
           query(stories, where('authorId', '==', user.uid), where('expiresAt', '>', Timestamp.now()), orderBy('expiresAt', 'desc'), limit(40)),

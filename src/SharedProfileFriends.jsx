@@ -3,7 +3,7 @@ import { collection, limit, onSnapshot, query } from 'firebase/firestore';
 import { db } from './firebase';
 import { filterBlockedActors } from './blockPrivacy';
 
-export default function SharedProfileFriends({ user, profileUid }) {
+export default function SharedProfileFriends({ user, profileUid, onOpenProfile }) {
   const [friends, setFriends] = useState([]);
   const [status, setStatus] = useState('loading');
   const [blockedUserIds, setBlockedUserIds] = useState(null);
@@ -84,15 +84,22 @@ export default function SharedProfileFriends({ user, profileUid }) {
         <div className="fb-shared-friends-grid">
           {visibleFriends.map((friend) => (
             <div className="fb-shared-friend" key={friend.id}>
-              {friend.photoURL ? (
-                <img src={friend.photoURL} alt="" />
-              ) : (
-                <span className="fb-shared-friend-avatar">
-                  {(friend.fullName || 'F').charAt(0).toUpperCase()}
-                </span>
-              )}
+              <button type="button" aria-label={`Open ${friend.fullName || 'member'} profile`}
+                onClick={() => onOpenProfile?.(friend.uid || friend.id)}
+                style={{ border: 0, padding: 0, background: 'none', cursor: 'pointer' }}>
+                {friend.photoURL ? (
+                  <img src={friend.photoURL} alt="" />
+                ) : (
+                  <span className="fb-shared-friend-avatar">
+                    {(friend.fullName || 'F').charAt(0).toUpperCase()}
+                  </span>
+                )}
+              </button>
               <span>
-                <strong>{friend.fullName || 'FACEBOOM Member'}</strong>
+                <button type="button" onClick={() => onOpenProfile?.(friend.uid || friend.id)}
+                  style={{ border: 0, padding: 0, background: 'none', cursor: 'pointer', color: 'inherit', font: 'inherit', fontWeight: 700, textAlign: 'left' }}>
+                  {friend.fullName || 'FACEBOOM Member'}
+                </button>
                 {friend.username && <small>@{friend.username}</small>}
               </span>
             </div>
