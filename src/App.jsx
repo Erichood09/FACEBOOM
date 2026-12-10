@@ -1650,25 +1650,26 @@ function App() {
     }
   }
 
-  // Let members drag the crop preview directly; range controls remain available for precise adjustments.
+  // Let members grab and move the image itself; sliders remain available for precise adjustments.
   function updateImageCropFromPointer(event, imageType) {
     if (event.type === 'pointerdown') {
       event.currentTarget.setPointerCapture(event.pointerId);
-    } else if (event.buttons !== 1) {
       return;
     }
+    if (event.buttons !== 1) return;
 
     const bounds = event.currentTarget.getBoundingClientRect();
     if (!bounds.width || !bounds.height) return;
-    const x = Math.min(100, Math.max(0, ((event.clientX - bounds.left) / bounds.width) * 100));
-    const y = Math.min(100, Math.max(0, ((event.clientY - bounds.top) / bounds.height) * 100));
+    const deltaX = (event.movementX / bounds.width) * 100;
+    const deltaY = (event.movementY / bounds.height) * 100;
+    const moveCrop = (current, delta) => Math.min(100, Math.max(0, current - delta));
 
     if (imageType === 'profile') {
-      setProfileCropX(x);
-      setProfileCropY(y);
+      setProfileCropX((current) => moveCrop(current, deltaX));
+      setProfileCropY((current) => moveCrop(current, deltaY));
     } else {
-      setCoverCropX(x);
-      setCoverCropY(y);
+      setCoverCropX((current) => moveCrop(current, deltaX));
+      setCoverCropY((current) => moveCrop(current, deltaY));
     }
   }
 
