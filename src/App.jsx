@@ -288,6 +288,7 @@ function App() {
   const [sharedProfile, setSharedProfile] = useState(null);
   const [sharedProfileLoading, setSharedProfileLoading] = useState(false);
   const [sharedProfileError, setSharedProfileError] = useState('');
+  const [sharedProfileTab, setSharedProfileTab] = useState('Posts');
   const [sharedPostId, setSharedPostId] = useState(() => new URLSearchParams(window.location.search).get('post') || '');
   const [profileMessage, setProfileMessage] = useState('');
   const [profileError, setProfileError] = useState('');
@@ -330,6 +331,10 @@ function App() {
   const [savingCommentEdit, setSavingCommentEdit] = useState(false);
 
   // AUTHENTICATION
+  useEffect(() => {
+    setSharedProfileTab('Posts');
+  }, [sharedProfile?.uid]);
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
@@ -2522,21 +2527,59 @@ function App() {
             }}>Back to FACEBOOM</button>
           </div>
         ) : sharedProfile ? (
-          <div style={cardStyle}>
+          <div className="fb-profile-card fb-profile-page" style={cardStyle}>
             <button style={cancelButtonStyle} onClick={() => {
               setSharedProfile(null);
               window.history.replaceState({}, '', window.location.pathname);
             }}>Back to FACEBOOM</button>
-            <div style={{ ...coverPhotoStyle, backgroundImage: `url(${sharedProfile.coverPhotoURL || ''})` }}>
-              {!sharedProfile.coverPhotoURL && <span style={coverPlaceholderStyle}>FACEBOOM cover photo</span>}
-            </div>
-            {sharedProfile.photoURL ? (
-              <img src={sharedProfile.photoURL} alt="Profile" style={{ ...profileImageStyle, cursor: 'zoom-in' }} onClick={() => setProfileImageViewer({ image: sharedProfile.photoURL, label: 'Profile picture' })} />
-            ) : (
-              <div style={avatarStyle}>{(sharedProfile.fullName || 'F').charAt(0).toUpperCase()}</div>
-            )}
-            <h2>{sharedProfile.fullName || 'FACEBOOM Member'}</h2>
-            <p style={{ color: '#1877f2' }}>@{sharedProfile.username || 'member'}</p>
+
+            <section className="fb-profile-hero" aria-label="Member profile header">
+              <div
+                className={'fb-profile-cover' + (sharedProfile.coverPhotoURL ? ' is-zoomable' : '')}
+                style={{ ...coverPhotoStyle, backgroundImage: `url(${sharedProfile.coverPhotoURL || ''})` }}
+                role={sharedProfile.coverPhotoURL ? 'button' : undefined}
+                tabIndex={sharedProfile.coverPhotoURL ? 0 : undefined}
+                aria-label={sharedProfile.coverPhotoURL ? 'Open cover photo to zoom' : undefined}
+                onClick={() => { if (sharedProfile.coverPhotoURL) setProfileImageViewer({ image: sharedProfile.coverPhotoURL, label: 'Cover photo' }); }}
+                onKeyDown={(event) => {
+                  if ((event.key === 'Enter' || event.key === ' ') && sharedProfile.coverPhotoURL) {
+                    event.preventDefault();
+                    setProfileImageViewer({ image: sharedProfile.coverPhotoURL, label: 'Cover photo' });
+                  }
+                }}
+              >
+                {!sharedProfile.coverPhotoURL && <span style={coverPlaceholderStyle}>FACEBOOM cover photo</span>}
+              </div>
+              <div className="fb-profile-identity">
+                <div
+                  className="fb-profile-avatar-wrap"
+                  onClick={() => { if (sharedProfile.photoURL) setProfileImageViewer({ image: sharedProfile.photoURL, label: 'Profile picture' }); }}
+                  role={sharedProfile.photoURL ? 'button' : undefined}
+                  tabIndex={sharedProfile.photoURL ? 0 : undefined}
+                  aria-label={sharedProfile.photoURL ? 'Open profile picture to zoom' : undefined}
+                  onKeyDown={(event) => {
+                    if ((event.key === 'Enter' || event.key === ' ') && sharedProfile.photoURL) {
+                      event.preventDefault();
+                      setProfileImageViewer({ image: sharedProfile.photoURL, label: 'Profile picture' });
+                    }
+                  }}
+                >
+                  {sharedProfile.photoURL ? (
+                    <img className="fb-profile-avatar-image" src={sharedProfile.photoURL} alt="Profile" style={profileImageStyle} />
+                  ) : (
+                    <div className="fb-profile-avatar-fallback" style={avatarStyle}>
+                      {(sharedProfile.fullName || 'F').charAt(0).toUpperCase()}
+                    </div>
+                  )}
+                </div>
+                <div className="fb-profile-identity-copy">
+                  <h2>{sharedProfile.fullName || 'FACEBOOM Member'}</h2>
+                  <p>@{sharedProfile.username || 'member'}</p>
+                  {sharedProfile.country && <span>{sharedProfile.country}</span>}
+                </div>
+              </div>
+            </section>
+
             <SafetyActions
               user={user}
               targetUid={sharedProfile.uid}
@@ -2544,18 +2587,47 @@ function App() {
               contentType="account"
               contentId={sharedProfile.uid}
             />
-            {sharedProfile.country && <p><strong>Country:</strong> {sharedProfile.country}</p>}
-            <div className="fb-profile-bio" style={bioStyle}>
-              <strong>About Me</strong>
-              <p>{sharedProfile.bio || 'This member has not added a biography.'}</p>
+
+            <nav className="fb-profile-tabs" role="tablist" aria-label="Profile sections">
+              {['Posts', 'About', 'Friends'].map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  role="tab"
+                  aria-selected={sharedProfileTab === tab}
+                  className={sharedProfileTab === tab ? 'is-active' : ''}
+                  onClick={() => setSharedProfileTab(tab)}
+                >
+                  {tab}
+                </button>
+              ))}
+            </nav>
+
+            <div className="fb-profile-tab-content" role="tabpanel" aria-label={sharedProfileTab}>
+              {sharedProfileTab === 'Posts' ? (
+                <SharedProfileTimeline user={user} profileUid={sharedProfile.uid} />
+              ) : sharedProfileTab === 'Friends' ? (
+                <SharedProfileFriends user={user} profileUid={sharedProfile.uid} />
+              ) : (
+                <>
+                  <div className="fb-profile-info-grid">
+                    <div><span>Country</span><strong>{sharedProfile.country || 'Not added'}</strong></div>
+                  </div>
+                  <div className="fb-profile-bio" style={bioStyle}>
+                    <strong>About Me</strong>
+                    <p>{sharedProfile.bio || 'This member has not added a biography.'}</p>
+                  </div>
+                  <div className="fb-profile-share-section">
+                    <h3>Share this profile</h3>
+                    <ShareActions
+                      title={`${sharedProfile.fullName || 'FACEBOOM Member'} on FACEBOOM`}
+                      text={`Connect with ${sharedProfile.fullName || 'this member'} on FACEBOOM.`}
+                      url={`${window.location.origin}${window.location.pathname}?profile=${sharedProfile.uid}`}
+                    />
+                  </div>
+                </>
+              )}
             </div>
-            <SharedProfileFriends user={user} profileUid={sharedProfile.uid} />
-            <SharedProfileTimeline user={user} profileUid={sharedProfile.uid} />
-            <ShareActions
-              title={`${sharedProfile.fullName || 'FACEBOOM Member'} on FACEBOOM`}
-              text={`Connect with ${sharedProfile.fullName || 'this member'} on FACEBOOM.`}
-              url={`${window.location.origin}${window.location.pathname}?profile=${sharedProfile.uid}`}
-            />
           </div>
         ) : showWallet ? (
           <WalletPanel user={user} onBack={() => setShowWallet(false)} />
