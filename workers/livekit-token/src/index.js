@@ -53,10 +53,11 @@ export default {
       const mode = body.mode;
       const action = body.action || '';
       const isRemoveGuestAction = action === 'remove_guest';
+      const isRemoveViewerAction = action === 'remove_viewer';
       const isEndBroadcastAction = action === 'end_broadcast';
       if (!/^[A-Za-z0-9_-]{1,128}$/.test(streamId)
-        || (!isRemoveGuestAction && !isEndBroadcastAction && !['host', 'viewer', 'guest'].includes(mode))
-        || (action && !isRemoveGuestAction && !isEndBroadcastAction)) {
+        || (!isRemoveGuestAction && !isRemoveViewerAction && !isEndBroadcastAction && !['host', 'viewer', 'guest'].includes(mode))
+        || (action && !isRemoveGuestAction && !isRemoveViewerAction && !isEndBroadcastAction)) {
         return json({ error: 'Invalid live session.' }, 400, origin);
       }
 
@@ -119,6 +120,33 @@ export default {
       }
       if (streamStatus !== 'live' || !lastHeartbeat || Date.now() - Date.parse(lastHeartbeat) > 90000) {
         return json({ error: 'This broadcast is no longer active.' }, 410, origin);
+      }
+      if (isRemoveViewerAction) {
+        if (!isHost) return json({ error: 'Only the host can remove a viewer.' }, 403, origin);
+        const viewerUid = String(body.viewerUid || '');
+        if (!/^[A-Za-z0-9_-]{1,128}$/.test(viewerUid) || viewerUid === uid) {
+          return json({ error: 'Invalid viewer account.' }, 400, origin);
+        }
+        diagnosticStage = 'verify_viewer_is_not_approved_guest';
+        const guestResponse = await fetch(`https://firestore.googleapis.com/v1/projects/${verifiedProjectId}/databases/(default)/documents/liveStreams/${streamId}/guestRequests/${viewerUid}`, {
+          headers: { Authorization: `Bearer ${idToken}` }
+        });
+        if (!guestResponse.ok && guestResponse.status !== 404) {
+          return json({ error: 'Unable to verify the viewer role.' }, 403, origin);
+        }
+        if (guestResponse.ok) {
+          const guestDocument = await guestResponse.json();
+          if (guestDocument.fields?.status?.stringValue === 'approved') {
+            return json({ error: 'Use the guest controls to revoke and remove an approved guest.' }, 409, origin);
+          }
+        }
+        diagnosticStage = 'remove_live_viewer';
+        const roomService = new RoomServiceClient(env.LIVEKIT_SERVER_URL, env.LIVEKIT_API_KEY, env.LIVEKIT_API_SECRET);
+        const roomName = `faceboom-${streamId}`;
+        const participants = await roomService.listParticipants(roomName);
+        const viewerIsConnected = participants.some((participant) => participant.identity === viewerUid);
+        if (viewerIsConnected) await roomService.removeParticipant(roomName, viewerUid);
+        return json({ removed: true, wasConnected: viewerIsConnected }, 200, origin);
       }
       if (isRemoveGuestAction) {
         if (!isHost) return json({ error: 'Only the host can remove a live guest.' }, 403, origin);

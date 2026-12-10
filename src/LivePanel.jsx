@@ -68,6 +68,8 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [participantCount, setParticipantCount] = useState(1);
+  const [liveParticipants, setLiveParticipants] = useState([]);
+  const [removingParticipantUid, setRemovingParticipantUid] = useState('');
   const [cameraEnabled, setCameraEnabled] = useState(true);
   const [cameraFacing, setCameraFacing] = useState('user');
   const [cameraSwitchBusy, setCameraSwitchBusy] = useState(false);
@@ -487,7 +489,39 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   }, [room]);
 
   function updateParticipants(currentRoom) {
-    setParticipantCount(1 + currentRoom.remoteParticipants.size);
+    const participants = Array.from(currentRoom.remoteParticipants.values()).map((participant) => ({
+      identity: participant.identity,
+      name: participant.name || participant.identity
+    }));
+    setLiveParticipants(participants);
+    setParticipantCount(1 + participants.length);
+  }
+
+  async function removeLiveViewer(participant) {
+    if (!activeStream || activeStream.hostUid !== user.uid || !participant?.identity || removingParticipantUid) return;
+    if (guestRequests.some((request) => request.uid === participant.identity && request.status === 'approved')) {
+      setError('Use Guest requests to revoke and remove an approved guest.');
+      return;
+    }
+    setRemovingParticipantUid(participant.identity);
+    setError('');
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch(tokenEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({ action: 'remove_viewer', streamId: activeStream.id, viewerUid: participant.identity })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Could not remove this viewer.');
+      setStatus(`Removed ${participant.name || 'viewer'} from this live broadcast.`);
+      if (room) updateParticipants(room);
+    } catch (err) {
+      console.error('Remove live viewer:', err);
+      setError(err.message || 'Could not remove this viewer.');
+    } finally {
+      setRemovingParticipantUid('');
+    }
   }
 
   async function publishOverlayAlert(streamId, overlayKey, eventId, eventType, details = {}) {
@@ -563,6 +597,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       setConnectionQuality(ConnectionQuality.Unknown);
       setMediaTracks([]);
       setParticipantCount(1);
+      setLiveParticipants([]);
       setActiveStream(null);
       if (mode === 'host') setOverlayAccessKey('');
       setRoom(null);
@@ -1207,6 +1242,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
             </div>
           </div>
           {activeStream.hostUid === user.uid ? (
+            <>
             <div className="fb-live-guest-requests" style={{ marginTop: 14, padding: 12, border: '1px solid #d7e3f5', borderRadius: 9, background: '#f5f9ff' }}>
               <strong>Guest requests</strong>
               {guestRequests.filter((request) => ['pending', 'approved', 'revoked'].includes(request.status)).length === 0
@@ -1218,6 +1254,19 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
                   </div>
                 ))}
             </div>
+            <div className="fb-live-guest-requests" style={{ marginTop: 12, padding: 12, border: '1px solid #d7e3f5', borderRadius: 9, background: '#f5f9ff' }}>
+              <strong>Live viewers</strong>
+              {liveParticipants.filter((participant) => !guestRequests.some((request) => request.uid === participant.identity && request.status === 'approved')).length === 0
+                ? <p style={{ margin: '6px 0 0', color: '#687684', fontSize: 13 }}>No regular viewers are connected.</p>
+                : liveParticipants.filter((participant) => !guestRequests.some((request) => request.uid === participant.identity && request.status === 'approved')).map((participant) => (
+                  <div key={participant.identity} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', paddingTop: 9 }}>
+                    <span>{participant.name || 'FACEBOOM member'}</span>
+                    <button type="button" style={muted} disabled={removingParticipantUid === participant.identity || Boolean(removingParticipantUid)} onClick={() => removeLiveViewer(participant)}>{removingParticipantUid === participant.identity ? 'Removing…' : 'Remove viewer'}</button>
+                  </div>
+                ))}
+              <small style={{ display: 'block', marginTop: 8, color: '#687684' }}>Removing a viewer disconnects them from this broadcast. It does not block their FACEBOOM account.</small>
+            </div>
+            </>
           ) : (
             <div style={{ marginTop: 12 }}>
               {!room && !myGuestRequest && <button type="button" style={muted} onClick={requestToJoinAsGuest}>🙋 Request to join on screen</button>}
