@@ -254,6 +254,8 @@ function App() {
   const [profileLoading, setProfileLoading] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
   const [profileImageViewer, setProfileImageViewer] = useState(null);
+  const profilePhotoPickerRef = useRef(null);
+  const coverPhotoPickerRef = useRef(null);
   const [showProfile, setShowProfile] = useState(false);
   const [showGuidelines, setShowGuidelines] = useState(false);
   const [showFriends, setShowFriends] = useState(false);
@@ -2639,8 +2641,9 @@ function App() {
                         setProfileMessage('');
                         setProfileError('');
                         setEditingProfile(true);
+                        coverPhotoPickerRef.current?.click();
                       }}
-                      aria-label="Change cover photo"
+                      aria-label="Choose a new cover photo"
                     >
                       <span aria-hidden="true">📷</span> Edit cover photo
                     </button>
@@ -2667,8 +2670,9 @@ function App() {
                           setProfileMessage('');
                           setProfileError('');
                           setEditingProfile(true);
+                          profilePhotoPickerRef.current?.click();
                         }}
-                        aria-label="Change profile picture"
+                        aria-label="Choose a new profile picture"
                         title="Change profile picture"
                       >
                         📷
@@ -2681,6 +2685,23 @@ function App() {
                     </div>
                   </div>
                 </section>
+
+                <input
+                  ref={profilePhotoPickerRef}
+                  type="file"
+                  accept="image/*"
+                  aria-label="Choose profile picture"
+                  style={{ display: 'none' }}
+                  onChange={(event) => handleProfileImageChange(event, 'profile')}
+                />
+                <input
+                  ref={coverPhotoPickerRef}
+                  type="file"
+                  accept="image/*"
+                  aria-label="Choose cover photo"
+                  style={{ display: 'none' }}
+                  onChange={(event) => handleProfileImageChange(event, 'cover')}
+                />
 
                 {editingProfile ? (
                   <form className="fb-profile-edit-form" onSubmit={saveProfile}>
