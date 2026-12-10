@@ -2166,6 +2166,46 @@ test('only the host can revoke an approved live guest while the broadcast is liv
   }));
 });
 
+test('live guests can retry after rejection or revocation but cannot overwrite active approval', async () => {
+  await seed('liveStreams/retry-room', {
+    hostUid: 'alice',
+    hostName: 'Alice',
+    title: 'Retry room',
+    status: 'live',
+    createdAt: new Date(),
+    lastHeartbeat: new Date(),
+  });
+  await seed('liveStreams/retry-room/guestRequests/bob', {
+    uid: 'bob',
+    displayName: 'Bob',
+    status: 'rejected',
+    createdAt: new Date(),
+    respondedAt: new Date(),
+  });
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const requestRef = doc(bobDb, 'liveStreams/retry-room/guestRequests/bob');
+  const retry = () => setDoc(requestRef, {
+    uid: 'bob',
+    displayName: 'Bob',
+    status: 'pending',
+    createdAt: serverTimestamp(),
+  });
+
+  await assertSucceeds(retry());
+  await assertSucceeds(updateDoc(doc(aliceDb, 'liveStreams/retry-room/guestRequests/bob'), {
+    status: 'approved',
+    respondedAt: serverTimestamp(),
+  }));
+  await assertFails(retry());
+
+  await assertSucceeds(updateDoc(doc(aliceDb, 'liveStreams/retry-room/guestRequests/bob'), {
+    status: 'revoked',
+    respondedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(retry());
+});
+
 test('active members can join live streams, comment while live, and only the host can end a broadcast', async () => {
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
   const bobDb = testEnv.authenticatedContext('bob').firestore();
