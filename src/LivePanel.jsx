@@ -1242,6 +1242,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
             </div>
           </div>
           {activeStream.hostUid === user.uid ? (
+            <>
             <div className="fb-live-guest-requests" style={{ marginTop: 14, padding: 12, border: '1px solid #d7e3f5', borderRadius: 9, background: '#f5f9ff' }}>
               <strong>Guest requests</strong>
               {guestRequests.filter((request) => ['pending', 'approved', 'revoked'].includes(request.status)).length === 0
@@ -1265,6 +1266,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
                 ))}
               <small style={{ display: 'block', marginTop: 8, color: '#687684' }}>Removing a viewer disconnects them from this broadcast. It does not block their FACEBOOM account.</small>
             </div>
+            </>
           ) : (
             <div style={{ marginTop: 12 }}>
               {!room && !myGuestRequest && <button type="button" style={muted} onClick={requestToJoinAsGuest}>🙋 Request to join on screen</button>}
