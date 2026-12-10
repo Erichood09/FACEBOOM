@@ -10,6 +10,7 @@ import { filterLiveQuestions } from './liveQuestions';
 import { uploadToCloudinary } from './cloudinary';
 import { stopMediaStreamTracks } from './liveMediaCleanup';
 import { shouldConnectAsGuest } from './liveGuestSession';
+import { canAttemptInitialLiveJoin } from './liveDeepLink';
 
 const tokenEndpoint = import.meta.env.VITE_LIVEKIT_TOKEN_URL || '';
 const livekitUrl = import.meta.env.VITE_LIVEKIT_WS_URL || '';
@@ -20,6 +21,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
   const [liveSearch, setLiveSearch] = useState('');
   const [liveCategoryFilter, setLiveCategoryFilter] = useState('All');
   const initialJoinAttempted = useRef(false);
+  const [initialJoinFailed, setInitialJoinFailed] = useState(false);
   const [activeStream, setActiveStream] = useState(null);
   const [title, setTitle] = useState('');
   const [coverFile, setCoverFile] = useState(null);
@@ -200,15 +202,16 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
 
 
   useEffect(() => {
-    if (!initialStreamId || initialJoinAttempted.current || !streamsLoaded || busy || activeStream) return;
+    if (!canAttemptInitialLiveJoin({ initialStreamId, attempted: initialJoinAttempted.current, failed: initialJoinFailed, streamsLoaded, busy, activeStream })) return;
     initialJoinAttempted.current = true;
     const sharedStream = streams.find((stream) => stream.id === initialStreamId && stream.status === 'live');
     if (!sharedStream) {
       setError('This shared live broadcast has ended or is no longer available.');
+      setInitialJoinFailed(true);
       return;
     }
-    joinBroadcast(sharedStream);
-  }, [initialStreamId, streamsLoaded, streams, busy, activeStream]);
+    joinBroadcast(sharedStream).then((joined) => { if (!joined) setInitialJoinFailed(true); });
+  }, [initialStreamId, streamsLoaded, streams, busy, activeStream, initialJoinFailed]);
 
   async function shareLiveBroadcast() {
     if (!activeStream) return;
@@ -723,9 +726,11 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       await connectToStream(stream, 'viewer');
       setActiveStream(stream);
       setStatus(`You are watching ${stream.hostName}'s live broadcast.`);
+      return true;
     } catch (err) {
       console.error('Join broadcast:', err);
       setError(err.message || 'Could not join this broadcast.');
+      return false;
     } finally { setBusy(false); }
   }
 
@@ -1237,6 +1242,7 @@ export default function LivePanel({ user, profile, onBack, initialStreamId = '' 
       </div>
       {!liveReady && <p role="status" style={{ color: '#7a4b00', background: '#fff7e6', border: '1px solid #f0d28a', padding: 12, borderRadius: 8 }}>Live video is not connected yet. The LiveKit and secure token service setup must be completed before members can start or watch broadcasts.</p>}
       {error && <p role="alert" style={{ color: '#b42318', background: '#fff1f0', padding: 10, borderRadius: 8 }}>{error}</p>}
+      {initialJoinFailed && initialStreamId && <button type="button" style={muted} onClick={() => { initialJoinAttempted.current = false; setInitialJoinFailed(false); setError(''); }}>Retry opening shared live broadcast</button>}
       {status && <p role="status" style={{ color: '#187a3d' }}>{status}</p>}
       {activeStream ? (
         <div ref={stageCardRef} className="fb-live-stage-card" style={card}>
