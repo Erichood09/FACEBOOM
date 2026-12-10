@@ -6,7 +6,6 @@ import {
   doc,
   getDoc,
   getDocs,
-  getCountFromServer,
   limit,
   onSnapshot,
   orderBy,
@@ -26,22 +25,25 @@ const STORY_LIFETIME_MS = 24 * 60 * 60 * 1000;
 const STORY_REACTION_EMOJIS = ['❤️', '😂', '😮', '😢', '👍'];
 const STORY_VIEWER_PREVIEW_LIMIT = 50;
 
-async function loadStoryReactionSummary(storyId, viewerUid) {
+async function loadStoryReactionSummary(storyId, viewerUid, blockedIds = []) {
   const reactionsRef = collection(db, 'stories', storyId, 'reactions');
-  const [viewerReaction, ...counts] = await Promise.all([
+  const [viewerReaction, snapshot] = await Promise.all([
     getDoc(doc(reactionsRef, viewerUid)),
-    ...STORY_REACTION_EMOJIS.map((emoji) => getCountFromServer(
-      query(reactionsRef, where('emoji', '==', emoji))
-    ))
+    getDocs(reactionsRef)
   ]);
+  const hiddenIds = new Set(blockedIds);
+  const visibleReactions = snapshot.docs
+    .filter((item) => !hiddenIds.has(item.id) && !hiddenIds.has(item.data().userId))
+    .map((item) => ({ id: item.id, ...item.data() }));
+  const counts = Object.fromEntries(STORY_REACTION_EMOJIS.map((emoji) => [
+    emoji,
+    visibleReactions.filter((reaction) => reaction.emoji === emoji).length
+  ]));
   return {
     viewerReaction: viewerReaction.exists()
       ? [{ id: viewerReaction.id, ...viewerReaction.data() }]
       : [],
-    counts: Object.fromEntries(STORY_REACTION_EMOJIS.map((emoji, index) => [
-      emoji,
-      counts[index].data().count
-    ]))
+    counts
   };
 }
 
@@ -309,7 +311,7 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
     if (!selectedStory?.id || !user?.uid || selectedStory.authorId === user.uid) {
       return () => { active = false; };
     }
-    loadStoryReactionSummary(selectedStory.id, user.uid)
+    loadStoryReactionSummary(selectedStory.id, user.uid, blockedUserIds)
       .then((summary) => {
         if (!active) return;
         setStoryReactions(summary.viewerReaction);
@@ -320,7 +322,7 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
         if (active) setError('Story reactions could not be loaded.');
       });
     return () => { active = false; };
-  }, [selectedStory?.id, user?.uid]);
+  }, [selectedStory?.id, user?.uid, blockedUserIds]);
 
   useEffect(() => {
     let active = true;
