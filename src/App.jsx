@@ -17,7 +17,7 @@ import WalletPanel from './WalletPanel';
 import { auth, db } from './firebase';
 import { uploadToCloudinary } from './cloudinary';
 import { mergeProfileMedia } from './profileMedia';
-import { getImageCropRect } from './imageCrop';
+import { getImageCropRect, getDraggedCropPosition } from './imageCrop';
 
 import {
   createUserWithEmailAndPassword,
@@ -1662,14 +1662,12 @@ function App() {
     if (!bounds.width || !bounds.height) return;
     const deltaX = (event.movementX / bounds.width) * 100;
     const deltaY = (event.movementY / bounds.height) * 100;
-    const moveCrop = (current, delta) => Math.min(100, Math.max(0, current - delta));
-
     if (imageType === 'profile') {
-      setProfileCropX((current) => moveCrop(current, deltaX));
-      setProfileCropY((current) => moveCrop(current, deltaY));
+      setProfileCropX((currentX) => getDraggedCropPosition(currentX, 50, deltaX, 0).x);
+      setProfileCropY((currentY) => getDraggedCropPosition(50, currentY, 0, deltaY).y);
     } else {
-      setCoverCropX((current) => moveCrop(current, deltaX));
-      setCoverCropY((current) => moveCrop(current, deltaY));
+      setCoverCropX((currentX) => getDraggedCropPosition(currentX, 50, deltaX, 0).x);
+      setCoverCropY((currentY) => getDraggedCropPosition(50, currentY, 0, deltaY).y);
     }
   }
 
