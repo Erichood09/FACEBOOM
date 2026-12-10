@@ -150,7 +150,7 @@ export default function NotificationsPanel({ user, onBack, onOpenNotification })
   });
 
   async function markAllRead() {
-    const unread = notifications.filter((item) => !item.readAt);
+    const unread = safeNotifications.filter((item) => !item.readAt);
     if (unread.length === 0 || markingAll) return;
     setMarkingAll(true);
     setError('');
