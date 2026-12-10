@@ -4031,3 +4031,48 @@ test('live hosts can publish and close polls while each viewer can cast only one
     uid: 'mallory', option: 'Education', createdAt: serverTimestamp(),
   }));
 });
+
+
+test('post view notifications are atomic and view receipts remain private to the post owner', async () => {
+  await seed('posts/post-view-1', {
+    authorId: 'bob', audience: 'Public', text: 'A public post', createdAt: new Date(),
+  });
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const malloryDb = testEnv.authenticatedContext('mallory').firestore();
+  const batch = writeBatch(aliceDb);
+  batch.set(doc(aliceDb, 'posts/post-view-1/views/alice'), {
+    userId: 'alice', userName: 'Alice', username: 'alice', photoURL: '', viewedAt: serverTimestamp(),
+  });
+  batch.set(doc(aliceDb, 'users/bob/notifications/post-view-alert'), {
+    type: 'post_view', actorUid: 'alice', recipientUid: 'bob',
+    actorName: 'Alice', actorUsername: 'alice', postId: 'post-view-1',
+    createdAt: serverTimestamp(), readAt: null,
+  });
+  await assertSucceeds(batch.commit());
+  await assertSucceeds(getDocs(collection(bobDb, 'posts/post-view-1/views')));
+  await assertSucceeds(getDoc(doc(aliceDb, 'posts/post-view-1/views/alice')));
+  await assertFails(getDocs(collection(aliceDb, 'posts/post-view-1/views')));
+  await assertFails(getDoc(doc(malloryDb, 'posts/post-view-1/views/alice')));
+});
+
+test('Story view notifications are tied to an unexpired visible Story view receipt', async () => {
+  await seed('stories/story-view-1', {
+    authorId: 'bob', audience: 'Public', mediaUrl: 'https://example.com/story.jpg',
+    mediaType: 'image', caption: '', createdAt: new Date(),
+    expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+  });
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const batch = writeBatch(aliceDb);
+  batch.set(doc(aliceDb, 'stories/story-view-1/views/alice'), {
+    userId: 'alice', userName: 'Alice', username: 'alice', photoURL: '', viewedAt: serverTimestamp(),
+  });
+  batch.set(doc(aliceDb, 'users/bob/notifications/story-view-alert'), {
+    type: 'story_view', actorUid: 'alice', recipientUid: 'bob',
+    actorName: 'Alice', actorUsername: 'alice', storyId: 'story-view-1',
+    createdAt: serverTimestamp(), readAt: null,
+  });
+  await assertSucceeds(batch.commit());
+  await assertSucceeds(getDocs(collection(bobDb, 'stories/story-view-1/views')));
+});
