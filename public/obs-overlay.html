@@ -79,6 +79,9 @@
   const overlayKey = params.get('key') || '';
   const validStreamId = /^[A-Za-z0-9_-]{10,80}$/.test(streamId);
   const validOverlayKey = /^[0-9a-f-]{36}$/i.test(overlayKey);
+  const soundStyle = ['classic', 'chime', 'arcade'].includes(params.get('soundStyle'))
+    ? params.get('soundStyle')
+    : 'classic';
   const demoType = params.get('demo');
   if (['comment', 'gift', 'viewer', 'heart'].includes(demoType)) {
     const demoEvents = {
@@ -148,26 +151,37 @@
       card.style.animation = 'alertOut .35s ease-in both';
       window.setTimeout(() => card.remove(), 380);
     }, 5200);
-    if (params.get('sound') === '1') playAlertTone(type);
+    if (params.get('sound') === '1') playAlertTone(type, soundStyle);
   }
 
-  function playAlertTone(type) {
+  function playAlertTone(type, style) {
     try {
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
       if (!AudioContextClass) return;
       const context = new AudioContextClass();
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = 'sine';
-      oscillator.frequency.value = type === 'gift' ? 880 : type === 'viewer' ? 660 : type === 'heart' ? 740 : 520;
-      gain.gain.setValueAtTime(0.0001, context.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.06, context.currentTime + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.22);
-      oscillator.connect(gain);
-      gain.connect(context.destination);
-      oscillator.start();
-      oscillator.stop(context.currentTime + 0.23);
-      oscillator.onended = () => context.close();
+      const baseFrequency = type === 'gift' ? 880 : type === 'viewer' ? 660 : type === 'heart' ? 740 : 520;
+      const patterns = {
+        classic: { wave: 'sine', notes: [1], volume: 0.06 },
+        chime: { wave: 'sine', notes: [1, 1.25, 1.5], volume: 0.035 },
+        arcade: { wave: 'square', notes: [1.25, 0.85], volume: 0.018 }
+      };
+      const pattern = patterns[style] || patterns.classic;
+      const oscillators = pattern.notes.map((multiplier, index) => {
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        const startsAt = context.currentTime + index * 0.095;
+        oscillator.type = pattern.wave;
+        oscillator.frequency.setValueAtTime(baseFrequency * multiplier, startsAt);
+        gain.gain.setValueAtTime(0.0001, startsAt);
+        gain.gain.exponentialRampToValueAtTime(pattern.volume, startsAt + 0.018);
+        gain.gain.exponentialRampToValueAtTime(0.0001, startsAt + 0.19);
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        oscillator.start(startsAt);
+        oscillator.stop(startsAt + 0.2);
+        return oscillator;
+      });
+      oscillators[oscillators.length - 1].onended = () => context.close();
     } catch (error) { console.debug('OBS alert tone unavailable:', error); }
   }
 })();
