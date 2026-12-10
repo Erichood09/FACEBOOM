@@ -39,14 +39,14 @@ async function loadStoryReactionSummary(storyId, viewerUid, blockedIds = []) {
   ]);
   const aggregateCounts = results.slice(0, STORY_REACTION_EMOJIS.length);
   const hiddenReactions = results.slice(STORY_REACTION_EMOJIS.length);
-  const hiddenCounts = Object.fromEntries(STORY_REACTION_EMOJIS.map((emoji) => [
-    emoji,
-    hiddenReactions.filter((item) => item.exists() && item.data().emoji === emoji).length
-  ]));
-  const counts = Object.fromEntries(STORY_REACTION_EMOJIS.map((emoji, index) => [
-    emoji,
-    Math.max(0, aggregateCounts[index].data().count - hiddenCounts[emoji])
-  ]));
+  const counts = summarizeStoryReactions(
+    aggregateCounts.map((item, index) => ({
+      emoji: STORY_REACTION_EMOJIS[index],
+      count: item.data().count
+    })),
+    hiddenReactions.filter((item) => item.exists()).map((item) => item.data()),
+    STORY_REACTION_EMOJIS
+  );
   return {
     viewerReaction: viewerReaction.exists()
       ? [{ id: viewerReaction.id, ...viewerReaction.data() }]
