@@ -7,17 +7,20 @@ export default function SharedProfileFriends({ user, profileUid }) {
   const [friends, setFriends] = useState([]);
   const [status, setStatus] = useState('loading');
   const [blockedUserIds, setBlockedUserIds] = useState(null);
+  const [blockCheckFailed, setBlockCheckFailed] = useState(false);
 
   useEffect(() => {
     if (!user?.uid || !profileUid) {
       setFriends([]);
       setBlockedUserIds(null);
+      setBlockCheckFailed(false);
       setStatus('private');
       return undefined;
     }
 
     setStatus('loading');
     setBlockedUserIds(null);
+    setBlockCheckFailed(false);
     let blockedLoaded = false;
     let blockedByLoaded = false;
     let blocked = new Set();
@@ -33,7 +36,7 @@ export default function SharedProfileFriends({ user, profileUid }) {
       publishBlocks();
     }, (error) => {
       console.info('Unable to verify blocked members:', error.code || error.message);
-      setStatus('unavailable');
+      setBlockCheckFailed(true);
     });
     const stopBlockedBy = onSnapshot(collection(db, 'users', user.uid, 'blockedBy'), (snapshot) => {
       blockedBy = new Set(snapshot.docs.map((item) => item.id));
@@ -41,7 +44,7 @@ export default function SharedProfileFriends({ user, profileUid }) {
       publishBlocks();
     }, (error) => {
       console.info('Unable to verify members who blocked this account:', error.code || error.message);
-      setStatus('unavailable');
+      setBlockCheckFailed(true);
     });
     const friendsQuery = query(
       collection(db, 'users', profileUid, 'friends'),
@@ -67,7 +70,9 @@ export default function SharedProfileFriends({ user, profileUid }) {
   return (
     <section className="fb-shared-friends" aria-label="Friends list">
       <h3>Friends</h3>
-      {status === 'loading' || (blockedUserIds === null && status !== 'unavailable') ? (
+      {blockCheckFailed ? (
+        <p>Friends could not be shown because block privacy could not be verified.</p>
+      ) : status === 'loading' || blockedUserIds === null ? (
         <p>Loading friends...</p>
       ) : status === 'private' ? (
         <p>This member's friends list is private.</p>
