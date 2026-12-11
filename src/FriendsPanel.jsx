@@ -20,6 +20,7 @@ import {
 import { db } from './firebase';
 import SafetyActions from './SafetyActions';
 import ShareActions from './ShareActions';
+import PresenceIndicator from './PresenceIndicator';
 
 const publicProfile = (data, uid) => ({
   uid,
@@ -559,6 +560,7 @@ export default function FriendsPanel({ user, profile, onBack, onOpenProfile }) {
             {person.fullName || 'FACEBOOM User'}
           </button>
           {person.username && <span>@{person.username}</span>}
+          {friend && <PresenceIndicator uid={person.uid} />}
           {person.country && <small>{person.country}</small>}
           {person.bio && <p>{person.bio}</p>}
         </div>
@@ -726,6 +728,7 @@ export default function FriendsPanel({ user, profile, onBack, onOpenProfile }) {
                   style={{ border: 0, padding: 0, background: 'none', cursor: 'pointer', color: 'inherit', font: 'inherit', fontWeight: 700, textAlign: 'left' }}>
                   {friend.fullName || 'FACEBOOM User'}
                 </button>
+                <PresenceIndicator uid={friend.uid || friend.id} />
                 {friend.username && <span>@{friend.username}</span>}
                 {friend.country && <small>{friend.country}</small>}
               </div>
