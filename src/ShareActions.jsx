@@ -1,7 +1,8 @@
 import { useState } from 'react';
 
-export default function ShareActions({ title, text, url, compact = false, onShareToFaceboom }) {
+export default function ShareActions({ title, text, url, compact = false, onShareToFaceboom, onShareToTimeline, onShareToGroup }) {
   const [copied, setCopied] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   function openShareWindow(target) {
     window.open(target, '_blank', 'noopener,noreferrer');
@@ -46,7 +47,18 @@ export default function ShareActions({ title, text, url, compact = false, onShar
 
   return (
     <div aria-label="Share FACEBOOM content" className={compact ? 'fb-share-actions-compact' : undefined} style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-      <button type="button" style={buttonStyle} onClick={compact && onShareToFaceboom ? onShareToFaceboom : shareMore} aria-label={compact ? 'Share this post with a FACEBOOM member' : 'Share'}>{compact ? '↗ Share' : 'Share'}</button>
+      {compact ? (
+        <div className="fb-post-share-menu-wrap">
+          <button type="button" style={buttonStyle} onClick={() => setMenuOpen((open) => !open)} aria-expanded={menuOpen} aria-haspopup="menu" aria-label="Share this post">↗ Share</button>
+          {menuOpen && <div className="fb-post-share-menu" role="menu">
+            {onShareToFaceboom && <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onShareToFaceboom(); }}>Send to a friend</button>}
+            {onShareToTimeline && <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onShareToTimeline(); }}>Share to your timeline</button>}
+            {onShareToGroup && <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onShareToGroup(); }}>Share to a group</button>}
+            <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); shareMore(); }}>Share outside FACEBOOM</button>
+            <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); copyLink(); }}>{copied ? 'Link copied' : 'Copy post link'}</button>
+          </div>}
+        </div>
+      ) : <button type="button" style={buttonStyle} onClick={shareMore} aria-label="Share">Share</button>}
       {!compact && <>
         <button type="button" style={buttonStyle} onClick={() => openShareWindow(`https://wa.me/?text=${message}`)}>WhatsApp</button>
         <button type="button" style={buttonStyle} onClick={() => openShareWindow(`https://t.me/share/url?url=${encodedUrl}&text=${encodeURIComponent(text)}`)}>Telegram</button>
