@@ -118,7 +118,22 @@ export default function SharedProfileTimeline({ user, profile, timelineProfile, 
           }
         }
 
-        const snapshots = await Promise.all(requests);
+        // Do not let one restricted-audience query hide Public posts that
+        // were fetched successfully. Each query is independently authorized
+        // by Firestore rules, so retain every successful result.
+        const settledSnapshots = await Promise.allSettled(requests);
+        const snapshots = settledSnapshots
+          .filter(result => result.status === 'fulfilled')
+          .map(result => result.value);
+        if (snapshots.length === 0) {
+          const failed = settledSnapshots.find(result => result.status === 'rejected');
+          throw failed?.reason || new Error('No profile posts could be loaded.');
+        }
+        settledSnapshots.forEach((result) => {
+          if (result.status === 'rejected') {
+            console.warn('A profile audience query could not be loaded:', result.reason);
+          }
+        });
         const unique = new Map();
         snapshots.forEach(snapshot => snapshot.docs.forEach(item => {
           unique.set(item.id, { id: item.id, ...item.data() });
