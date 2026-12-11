@@ -341,8 +341,14 @@ export default function SharedProfileTimeline({ user, profile, timelineProfile, 
                   ))}
                 <form onSubmit={(event) => { event.preventDefault(); addProfileComment(post); }}>
                   <label htmlFor={`profile-comment-${post.id}`} style={{ position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clip: 'rect(0,0,0,0)', whiteSpace: 'nowrap', border: 0 }}>Write a comment</label>
-                  <input id={`profile-comment-${post.id}`} value={commentInputs[post.id] || ''} maxLength={2000}
+                  <input id={`profile-comment-${post.id}`} type="text" inputMode="text" enterKeyHint="send"
+                    autoComplete="off" autoCapitalize="sentences" spellCheck
+                    className="fb-comment-composer-input"
+                    value={commentInputs[post.id] || ''} maxLength={2000}
                     placeholder="Write a comment..." disabled={!blockListsReady || busyPostIds[post.id]}
+                    onTouchStart={(event) => event.currentTarget.focus({ preventScroll: true })}
+                    onPointerDown={(event) => event.currentTarget.focus({ preventScroll: true })}
+                    onClick={(event) => event.currentTarget.focus({ preventScroll: true })}
                     onChange={(event) => setCommentInputs((previous) => ({ ...previous, [post.id]: event.target.value }))} />
                   <button type="submit" disabled={!blockListsReady || busyPostIds[post.id] || !(commentInputs[post.id] || '').trim()}>
                     {busyPostIds[post.id] ? 'Posting…' : 'Comment'}
