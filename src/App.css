@@ -3977,6 +3977,23 @@ body { background: var(--fb-page); color: var(--fb-text); }
   -webkit-appearance: none;
   appearance: none;
 }
+.fb-comment-composer-input {
+  touch-action: manipulation;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.fb-shared-post-comments form input.fb-comment-composer-input {
+  display: block;
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid #ccd0d5;
+  border-radius: 22px;
+  background: #f0f2f5;
+  color: #1c1e21;
+  font: 16px/1.35 Arial, Helvetica, sans-serif;
+  box-sizing: border-box;
+}
 .fb-comment-composer-input::placeholder { color: #65676b; }
 .fb-comment-composer-send {
   flex: 0 0 auto;
