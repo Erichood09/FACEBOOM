@@ -196,7 +196,7 @@ export default function SettingsPanel({ user, onBack, onConnectFacebook, faceboo
         <ToggleSetting label="Allow external search engines to link to your profile" help="External search-engine indexing is not configured for member profiles yet." checked={settings.searchEngineLink} disabled onChange={v => update('searchEngineLink', v)} />
       </Section>
       <Section title="Privacy and Activity">
-        <ToggleSetting label="Show when you're active" help="Online presence is not implemented yet, so this setting cannot currently change what others see." checked={settings.activeStatus} disabled onChange={v => update('activeStatus', v)} />
+        <ToggleSetting label="Show when you're active" help="When enabled, confirmed friends can see an Active now indicator while you are using FACEBOOM." checked={settings.activeStatus} onChange={v => update('activeStatus', v)} />
         <ToggleSetting label="Show read receipts" help="When off, message senders won't be told that you have read their messages." checked={settings.readReceipts} onChange={v => update('readReceipts', v)} />
       </Section>
       <Section title="Download your information">
