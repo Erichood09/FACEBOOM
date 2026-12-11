@@ -4042,3 +4042,21 @@ body { background: var(--fb-page); color: var(--fb-text); }
   outline: 2px solid #1877f2;
   outline-offset: 2px;
 }
+
+
+/* Tablet feed: collapse the third desktop rail instead of letting it wrap
+   beneath the center column when only two grid columns are available. */
+@media (min-width: 761px) and (max-width: 1120px) {
+  .fb-home-layout {
+    grid-template-columns: minmax(170px, 205px) minmax(0, 700px);
+    justify-content: center;
+  }
+  .fb-home-right-rail {
+    display: none !important;
+  }
+  .fb-home-center {
+    width: 100%;
+    max-width: 700px;
+    min-width: 0;
+  }
+}
