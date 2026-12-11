@@ -91,16 +91,21 @@ export default function FriendsPanel({ user, profile, onBack, onOpenProfile }) {
     setLoadingMoreFriends(false);
     setBusyId('');
     setLoadingPeople(true);
+    let active = true;
+    let failed = false;
     let ownBlocksLoaded = false;
     let incomingBlocksLoaded = false;
     const markLoaded = () => {
-      if (ownBlocksLoaded && incomingBlocksLoaded) setBlockListsLoaded(true);
+      if (active && !failed && ownBlocksLoaded && incomingBlocksLoaded) setBlockListsLoaded(true);
     };
     const unsubscribeOwn = onSnapshot(collection(db, 'users', user.uid, 'blocked'), (snapshot) => {
+      if (!active || failed) return;
       setBlockedUserIds(snapshot.docs.map((item) => item.id));
       ownBlocksLoaded = true;
       markLoaded();
     }, (err) => {
+      if (!active) return;
+      failed = true;
       setBlockListsFailed(true);
       setPeople([]);
       setLoadingPeople(false);
@@ -108,10 +113,13 @@ export default function FriendsPanel({ user, profile, onBack, onOpenProfile }) {
       console.error('Load own block list:', err);
     });
     const unsubscribeIncoming = onSnapshot(collection(db, 'users', user.uid, 'blockedBy'), (snapshot) => {
+      if (!active || failed) return;
       setBlockedByUserIds(snapshot.docs.map((item) => item.id));
       incomingBlocksLoaded = true;
       markLoaded();
     }, (err) => {
+      if (!active) return;
+      failed = true;
       setBlockListsFailed(true);
       setPeople([]);
       setLoadingPeople(false);
@@ -119,6 +127,7 @@ export default function FriendsPanel({ user, profile, onBack, onOpenProfile }) {
       console.error('Load incoming block relationships:', err);
     });
     return () => {
+      active = false;
       unsubscribeOwn();
       unsubscribeIncoming();
     };
@@ -144,25 +153,35 @@ export default function FriendsPanel({ user, profile, onBack, onOpenProfile }) {
       limit(50)
     );
 
+    let active = true;
     const unsubIncoming = onSnapshot(incomingQuery, (snapshot) => {
+      if (!active) return;
       setIncoming(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })).filter((item) => item.status === 'pending'));
-    }, (err) => setError(err.message || 'Unable to load friend requests.'));
+    }, (err) => {
+      if (active) setError(err.message || 'Unable to load friend requests.');
+    });
 
     const unsubOutgoing = onSnapshot(outgoingQuery, (snapshot) => {
+      if (!active) return;
       setOutgoing(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })).filter((item) => item.status === 'pending'));
-    }, (err) => setError(err.message || 'Unable to load sent requests.'));
+    }, (err) => {
+      if (active) setError(err.message || 'Unable to load sent requests.');
+    });
 
     const unsubFriends = onSnapshot(friendsRef, (snapshot) => {
+      if (!active) return;
       setLiveFriends(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
       setFriendsCursor(snapshot.docs.at(-1) || null);
       setFriendsLoaded(true);
       setFriendsHasMore(snapshot.docs.length === 50);
     }, (err) => {
+      if (!active) return;
       setFriendsLoaded(true);
       setError(err.message || 'Unable to load your friends.');
     });
 
     return () => {
+      active = false;
       unsubIncoming();
       unsubOutgoing();
       unsubFriends();
