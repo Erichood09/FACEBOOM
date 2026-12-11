@@ -1153,11 +1153,22 @@ function App() {
           }
 
           setCommentsByPost((previous) => {
-            const merged = new Map((previous[item.id] || []).map((comment) => [comment.id, comment]));
-            loadedComments.forEach((comment) => merged.set(comment.id, comment));
+            const liveComments = loadedComments.sort((a, b) =>
+              (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0)
+            );
+            // Before older pages are requested, the listener is the complete
+            // comment window. Replace it instead of merging stale documents
+            // back in after another member deletes a comment.
+            if (!commentHasLoadedOlderRef.current[item.id]) {
+              return { ...previous, [item.id]: liveComments };
+            }
+            // Once older pages have been loaded, retain those older records
+            // while refreshing the live newest-50 window.
+            const liveIds = new Set(liveComments.map((comment) => comment.id));
+            const olderComments = (previous[item.id] || []).filter((comment) => !liveIds.has(comment.id));
             return {
               ...previous,
-              [item.id]: [...merged.values()].sort((a, b) =>
+              [item.id]: [...olderComments, ...liveComments].sort((a, b) =>
                 (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0)
               )
             };
