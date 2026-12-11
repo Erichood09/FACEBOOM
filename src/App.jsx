@@ -3956,7 +3956,8 @@ function App() {
 
                     {/* FACEBOOK LITE INLINE COMMENT COMPOSER */}
                     <div className="fb-comment-composer">
-                      <textarea
+                      <input
+                        type="text"
                         className="fb-comment-composer-input"
                         placeholder="Write a comment..."
                         value={commentInputs[item.id] || ''}
@@ -3965,9 +3966,11 @@ function App() {
                         inputMode="text"
                         enterKeyHint="send"
                         autoComplete="off"
-                        rows={1}
-                        onPointerDown={(event) => event.currentTarget.focus()}
-                        onClick={(event) => event.currentTarget.focus()}
+                        autoCapitalize="sentences"
+                        spellCheck
+                        onTouchStart={(event) => event.currentTarget.focus({ preventScroll: true })}
+                        onPointerDown={(event) => event.currentTarget.focus({ preventScroll: true })}
+                        onClick={(event) => event.currentTarget.focus({ preventScroll: true })}
                         onChange={(e) =>
                           setCommentInputs((previous) => ({
                             ...previous,
@@ -3975,7 +3978,7 @@ function App() {
                           }))
                         }
                         onKeyDown={(event) => {
-                          if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+                          if (event.key === 'Enter') {
                             event.preventDefault();
                             addComment(item.id);
                           }
