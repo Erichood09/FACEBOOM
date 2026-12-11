@@ -1194,6 +1194,7 @@ function App() {
   useEffect(() => {
     if (!user) return undefined;
 
+    let active = true;
     const expandedPosts = posts.filter((item) => expandedComments[item.id]);
     const unsubscribers = expandedPosts.map((item) => {
       const commentsQuery = query(
@@ -1205,6 +1206,7 @@ function App() {
       return onSnapshot(
         commentsQuery,
         (snapshot) => {
+          if (!active) return;
           const loadedComments = snapshot.docs.map((comment) => ({
             id: comment.id,
             ...comment.data()
@@ -1225,14 +1227,9 @@ function App() {
             const liveComments = loadedComments.sort((a, b) =>
               (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0)
             );
-            // Before older pages are requested, the listener is the complete
-            // comment window. Replace it instead of merging stale documents
-            // back in after another member deletes a comment.
             if (!commentHasLoadedOlderRef.current[item.id]) {
               return { ...previous, [item.id]: liveComments };
             }
-            // Once older pages have been loaded, retain those older records
-            // while refreshing the live newest-50 window.
             const liveIds = new Set(liveComments.map((comment) => comment.id));
             const olderComments = (previous[item.id] || []).filter((comment) => !liveIds.has(comment.id));
             return {
@@ -1245,6 +1242,7 @@ function App() {
           setCommentErrors((previous) => ({ ...previous, [item.id]: '' }));
         },
         (err) => {
+          if (!active) return;
           console.error('Comments error:', err);
           setCommentErrors((previous) => ({
             ...previous,
@@ -1254,7 +1252,10 @@ function App() {
       );
     });
 
-    return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
+    return () => {
+      active = false;
+      unsubscribers.forEach((unsubscribe) => unsubscribe());
+    };
   }, [posts, user, expandedComments]);
 
   async function loadOlderComments(postId) {

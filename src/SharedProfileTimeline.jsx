@@ -71,6 +71,11 @@ export default function SharedProfileTimeline({ user, profile, timelineProfile, 
 
       setStatus('loading');
       setPosts([]);
+      setLikesByPost({});
+      setCommentsByPost({});
+      setExpandedComments({});
+      setCommentInputs({});
+      setCommentErrors({});
       try {
         if (user.uid !== profileUid) {
           const [viewerBlocked, profileBlocked] = await Promise.all([
@@ -84,25 +89,22 @@ export default function SharedProfileTimeline({ user, profile, timelineProfile, 
         }
 
         const postsRef = collection(db, 'posts');
-        const requests = [
-          getDocs(query(
+        const requests = user.uid === profileUid
+          ? [getDocs(query(
+            postsRef,
+            where('authorId', '==', profileUid),
+            orderBy('createdAt', 'desc'),
+            limit(30)
+          ))]
+          : [getDocs(query(
             postsRef,
             where('authorId', '==', profileUid),
             where('audience', '==', 'Public'),
             orderBy('createdAt', 'desc'),
             limit(20)
-          ))
-        ];
+          ))];
 
-        if (user.uid === profileUid) {
-          requests.push(getDocs(query(
-            postsRef,
-            where('authorId', '==', profileUid),
-            where('audience', 'in', ['Friends', 'Friends of friends', 'Only me']),
-            orderBy('createdAt', 'desc'),
-            limit(20)
-          )));
-        } else {
+        if (user.uid !== profileUid) {
           const [viewerFriend, profileFriend] = await Promise.all([
             getDoc(doc(db, 'users', user.uid, 'friends', profileUid)),
             getDoc(doc(db, 'users', profileUid, 'friends', user.uid))
@@ -276,6 +278,12 @@ export default function SharedProfileTimeline({ user, profile, timelineProfile, 
       };
       // Persist the comment independently of optional notification delivery.
       await setDoc(commentRef, comment);
+      const savedComment = { id: commentRef.id, ...comment, createdAt: new Date() };
+      setCommentsByPost((previous) => {
+        const current = previous[post.id] || [];
+        if (current.some((item) => item.id === commentRef.id)) return previous;
+        return { ...previous, [post.id]: [...current, savedComment] };
+      });
       if (source.authorId && source.authorId !== user.uid) {
         try {
           await setDoc(doc(collection(db, 'users', source.authorId, 'notifications')), {
