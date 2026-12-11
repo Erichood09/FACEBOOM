@@ -7,8 +7,13 @@ export async function uploadToCloudinary(file) {
     throw new Error("Please select a file.");
   }
 
-  const isImage = file.type.startsWith("image/");
-  const isVideo = file.type.startsWith("video/");
+  // Some Android gallery providers return a File with an empty MIME type.
+  // Detect supported media by extension as a safe fallback.
+  const extension = file.name?.split(".").pop()?.toLowerCase() || "";
+  const imageExtensions = new Set(["jpg", "jpeg", "png", "gif", "webp", "avif", "heic", "heif", "bmp", "tif", "tiff"]);
+  const videoExtensions = new Set(["mp4", "mov", "webm", "m4v", "avi", "3gp"]);
+  const isImage = file.type.startsWith("image/") || imageExtensions.has(extension);
+  const isVideo = file.type.startsWith("video/") || videoExtensions.has(extension);
 
   if (!isImage && !isVideo) {
     throw new Error("Only images and videos are allowed.");
