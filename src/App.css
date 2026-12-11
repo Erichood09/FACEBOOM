@@ -3846,3 +3846,82 @@ body { background: var(--fb-page); color: var(--fb-text); }
   display:inline-block; width:8px; height:8px; border-radius:50%;
   background:#31a24c; box-shadow:0 0 0 2px #e7f5eb;
 }
+
+
+/* Facebook Lite post action bar: Like, Comment and Share share one equal row. */
+.fb-post-action-row {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: 4px !important;
+  width: 100%;
+}
+.fb-post-action-row .fb-reaction-control,
+.fb-post-action-row .fb-post-share-action,
+.fb-post-action-row .fb-post-comment-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  width: 100%;
+}
+.fb-post-action-row .fb-reaction-control > .fb-post-action,
+.fb-post-action-row .fb-post-share-action button,
+.fb-post-action-row .fb-post-comment-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  margin: 0 !important;
+  padding: 7px 4px !important;
+  border: 0 !important;
+  border-radius: 7px !important;
+  background: transparent !important;
+  color: #65676b !important;
+  font-size: 13px !important;
+  font-weight: 650 !important;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.fb-post-action-row .fb-post-share-action > div {
+  width: 100%;
+  justify-content: center !important;
+}
+.fb-post-action-row .fb-post-share-action button:hover,
+.fb-post-action-row .fb-post-comment-action:hover,
+.fb-post-action-row .fb-reaction-control > .fb-post-action:hover {
+  background: #f0f2f5 !important;
+}
+.fb-post-action-row .fb-post-share-action button:focus-visible,
+.fb-post-action-row .fb-post-comment-action:focus-visible,
+.fb-post-action-row .fb-reaction-control > .fb-post-action:focus-visible {
+  outline: 2px solid #1877f2;
+  outline-offset: 2px;
+}
+.fb-post-action-row .fb-reaction-control { position: relative; }
+.fb-post-action-row .fb-reaction-control .fb-post-more-reactions,
+.fb-post-action-row .fb-post-like-summary,
+.fb-post-action-row > .fb-post-action:not(.fb-post-comment-action) {
+  display: none !important;
+}
+.fb-post-action-row .fb-post-share-action button {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  font: inherit !important;
+  color: #65676b !important;
+}
+.fb-post-action-row .fb-post-share-action button::before { content: '↗ '; }
+.fb-post-comment-action { font-family: inherit; }
+.fb-post-comment-action[aria-expanded="true"] { color: #1877f2 !important; }
+.fb-video-share-overlay { display: none !important; }
+.fb-story-card > img { display: block; }
+.fb-story-viewer-content > img { display: block; max-width: 100%; max-height: min(72vh, 760px); object-fit: contain; }
+@media (max-width: 480px) {
+  .fb-post-action-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .fb-post-action-row .fb-post-share-action button,
+  .fb-post-action-row .fb-post-comment-action,
+  .fb-post-action-row .fb-reaction-control > .fb-post-action { font-size: 12px !important; }
+}
