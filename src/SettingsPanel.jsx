@@ -40,12 +40,14 @@ export default function SettingsPanel({ user, onBack, onConnectFacebook, faceboo
     setExporting(true);
     setExportMessage('');
     try {
-      const [publicProfile, profileDetails, privacySettings, authoredPosts, friends] = await Promise.all([
+      const [publicProfile, profileDetails, privacySettings, authoredPosts, authoredStories, friends, savedPosts] = await Promise.all([
         getDoc(doc(db, 'publicProfiles', user.uid)),
         getDoc(doc(db, 'profileDetails', user.uid)),
         getDoc(doc(db, 'users', user.uid, 'settings', 'privacy')),
         getDocs(query(collection(db, 'posts'), where('authorId', '==', user.uid))),
-        getDocs(collection(db, 'users', user.uid, 'friends'))
+        getDocs(query(collection(db, 'stories'), where('authorId', '==', user.uid))),
+        getDocs(collection(db, 'users', user.uid, 'friends')),
+        getDocs(collection(db, 'users', user.uid, 'savedPosts'))
       ]);
       const exportData = {
         exportedAt: new Date().toISOString(),
@@ -58,9 +60,11 @@ export default function SettingsPanel({ user, onBack, onConnectFacebook, faceboo
         profileDetails: profileDetails.exists() ? profileDetails.data() : null,
         privacySettings: privacySettings.exists() ? privacySettings.data() : null,
         posts: authoredPosts.docs.map(item => ({ id: item.id, ...item.data() })),
+        stories: authoredStories.docs.map(item => ({ id: item.id, ...item.data() })),
+        savedPosts: savedPosts.docs.map(item => ({ id: item.id, ...item.data() })),
         friends: friends.docs.map(item => ({ uid: item.id, ...item.data() })),
         exportNotes: [
-          'This file contains profile information, privacy settings, posts authored by this account, and the account friend list.',
+          'This file contains profile information, privacy settings, posts and Stories authored by this account, saved-post references, and the account friend list.',
           'Private messages, notification history, and the original media files are not included. Media links stored on posts may be present.'
         ]
       };
