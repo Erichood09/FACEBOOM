@@ -279,6 +279,7 @@ function App() {
   const [showFriends, setShowFriends] = useState(() => getInitialAppPage() === 'friends');
   const [showMessages, setShowMessages] = useState(() => getInitialAppPage() === 'messages');
   const [pendingConversationId, setPendingConversationId] = useState('');
+  const [pendingShareDraft, setPendingShareDraft] = useState('');
   const [showSettings, setShowSettings] = useState(() => getInitialAppPage() === 'settings');
   const [showModerator, setShowModerator] = useState(() => getInitialAppPage() === 'moderator');
   const [showLive, setShowLive] = useState(() => Boolean(new URLSearchParams(window.location.search).get('live')) || getInitialAppPage() === 'live-page');
@@ -3019,6 +3020,8 @@ function App() {
           <MessagesPanel
             user={user}
             profile={profile}
+            initialDraft={pendingShareDraft}
+            onShareDraftHandled={() => setPendingShareDraft('')}
             initialConversationId={pendingConversationId}
             onInitialConversationHandled={() => setPendingConversationId('')}
             onBack={() => {
@@ -3653,17 +3656,7 @@ function App() {
                         <button type="button" className="fb-post-action" style={likeButtonStyle} onClick={() => reactToPost(item.id, '👍')} disabled={Boolean(reactingPostIds[item.id])} aria-busy={Boolean(reactingPostIds[item.id])} aria-pressed={likes.likedByMe}>
                           {likes.likedByMe ? (likes.myReaction === '👍' ? '👍 Liked' : `${likes.myReaction} Reacted`) : '👍 Like'}
                         </button>
-                        <button type="button" className="fb-post-action fb-post-more-reactions" onClick={() => setReactionMenuPostId((current) => current === item.id ? '' : item.id)} disabled={Boolean(reactingPostIds[item.id])} aria-expanded={reactionMenuPostId === item.id} aria-label="More reactions">More</button>
-                        {reactionMenuPostId === item.id && (
-                          <div className="fb-reaction-picker" role="group" aria-label="Choose your reaction">
-                            {[
-                              ['👍', 'Like'], ['❤️', 'Love'], ['🥰', 'Care'],
-                              ['😂', 'Haha'], ['😮', 'Wow'], ['😢', 'Sad'], ['😡', 'Angry']
-                            ].map(([emoji, label]) => (
-                              <button key={emoji} type="button" title={label} aria-label={label} disabled={Boolean(reactingPostIds[item.id])} aria-pressed={likes.myReaction === emoji && likes.likedByMe} onClick={() => reactToPost(item.id, emoji)}>{emoji}</button>
-                            ))}
-                          </div>
-                        )}
+
                       </div>
                       <button
                         type="button"
@@ -3680,10 +3673,37 @@ function App() {
                         <ShareActions compact
                           title={`FACEBOOM post by ${item.authorName || 'a member'}`}
                           text={item.text || 'See this photo or video on FACEBOOM.'}
-                          url={`${window.location.origin}${window.location.pathname}?post=${item.id}`} />
+                          url={`${window.location.origin}${window.location.pathname}?post=${item.id}`}
+                          onShareToFaceboom={() => {
+                            const postUrl = `${window.location.origin}${window.location.pathname}?post=${item.id}`;
+                            setPendingShareDraft(`I shared a post with you on FACEBOOM: ${postUrl}`);
+                            setShowGuidelines(false);
+                            setShowSettings(false);
+                            setShowProfile(false);
+                            setShowNotifications(false);
+                            setShowWallet(false);
+                            setShowFriends(false);
+                            setShowModerator(false);
+                            setShowLive(false);
+                            setShowSavedPosts(false);
+                            setShowMessages(true);
+                          }} />
                       </div>
                     </div>
                     <div className="fb-post-secondary-actions" aria-label="More post actions">
+                      <div className="fb-post-extra-reactions">
+                        <button type="button" className="fb-post-action fb-post-more-reactions" onClick={() => setReactionMenuPostId((current) => current === item.id ? '' : item.id)} disabled={Boolean(reactingPostIds[item.id])} aria-expanded={reactionMenuPostId === item.id}>More reactions</button>
+                        {reactionMenuPostId === item.id && (
+                          <div className="fb-reaction-picker" role="group" aria-label="Choose your reaction">
+                            {[
+                              ['👍', 'Like'], ['❤️', 'Love'], ['🥰', 'Care'],
+                              ['😂', 'Haha'], ['😮', 'Wow'], ['😢', 'Sad'], ['😡', 'Angry']
+                            ].map(([emoji, label]) => (
+                              <button key={emoji} type="button" title={label} aria-label={label} disabled={Boolean(reactingPostIds[item.id])} aria-pressed={likes.myReaction === emoji && likes.likedByMe} onClick={() => reactToPost(item.id, emoji)}>{emoji}</button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                       <button type="button" className="fb-post-action" style={likeButtonStyle} onClick={() => toggleSavedPost(item)} aria-pressed={savedPostIds.includes(item.id)}>
                         {savedPostIds.includes(item.id) ? '★ Saved' : '☆ Save'}
                       </button>
@@ -3916,6 +3936,11 @@ function App() {
                       value={commentInputs[item.id] || ''}
                       maxLength={2000}
                       aria-label="Write a comment"
+                      inputMode="text"
+                      enterKeyHint="send"
+                      autoComplete="off"
+                      onPointerDown={(event) => event.currentTarget.focus()}
+                      onClick={(event) => event.currentTarget.focus()}
                       onChange={(e) =>
                         setCommentInputs((previous) => ({
                           ...previous,
