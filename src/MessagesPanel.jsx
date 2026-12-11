@@ -210,12 +210,14 @@ export default function MessagesPanel({ user, profile, onBack, initialConversati
     setOlderConversations([]);
     setInboxLoaded(false);
     setInboxHasMore(false);
+    let active = true;
     const inboxQuery = query(
       collection(db, 'users', user.uid, 'inbox'),
       orderBy('updatedAt', 'desc'),
       limit(50)
     );
-    return onSnapshot(inboxQuery, (snap) => {
+    const unsubscribe = onSnapshot(inboxQuery, (snap) => {
+      if (!active) return;
       setConversations(snap.docs.map((item) => ({ id: item.id, ...item.data() })));
       if (!inboxHasLoadedOlderRef.current) {
         inboxCursorRef.current = snap.docs[snap.docs.length - 1] || null;
@@ -223,10 +225,15 @@ export default function MessagesPanel({ user, profile, onBack, initialConversati
       }
       setInboxLoaded(true);
     }, (err) => {
+      if (!active) return;
       console.error('Load inbox:', err);
       setError(`Inbox error (${err.code || 'unknown'}): ${err.message || 'Unable to load your inbox.'}`);
       setInboxLoaded(true);
     });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, [user.uid]);
 
   const allConversations = useMemo(() => {
