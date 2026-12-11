@@ -627,6 +627,32 @@ test('post reactions reject unexpected fields but preserve the legacy like shape
   }));
 });
 
+test('members can update their own legacy reaction documents missing userId', async () => {
+  await seed('posts/legacy-reaction-post', { authorId: 'alice', audience: 'Public' });
+  await seed('posts/legacy-reaction-post/likes/bob', {
+    createdAt: new Date(),
+  });
+  await seed('posts/legacy-reaction-post/likes/mallory', {
+    userId: 'alice',
+    createdAt: new Date(),
+  });
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const malloryDb = testEnv.authenticatedContext('mallory').firestore();
+
+  await assertSucceeds(updateDoc(
+    doc(bobDb, 'posts/legacy-reaction-post/likes/bob'),
+    { reaction: '❤️', userId: 'bob' },
+  ));
+  const upgraded = await getDoc(doc(bobDb, 'posts/legacy-reaction-post/likes/bob'));
+  assert.equal(upgraded.data().userId, 'bob');
+  assert.equal(upgraded.data().reaction, '❤️');
+
+  await assertFails(updateDoc(
+    doc(malloryDb, 'posts/legacy-reaction-post/likes/mallory'),
+    { reaction: '😂', userId: 'mallory' },
+  ));
+});
+
 test('post like and comment notifications must be committed atomically with the matching activity', async () => {
   await seed('posts/like-post', { authorId: 'alice', audience: 'Public' });
   await seed('posts/comment-post', { authorId: 'alice', audience: 'Public' });

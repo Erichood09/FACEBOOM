@@ -1775,7 +1775,7 @@ function App() {
       if (existingLike.exists()) {
         const currentReaction = existingLike.data().reaction || '👍';
         if (currentReaction === reaction) await deleteDoc(likeRef);
-        else await updateDoc(likeRef, { reaction });
+        else await updateDoc(likeRef, { reaction, userId: user.uid });
         setReactionMenuPostId('');
         return;
       }
