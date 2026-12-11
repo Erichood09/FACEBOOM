@@ -27,8 +27,8 @@ function initialsFor(person) {
 }
 
 function renderMessageText(value) {
-  return String(value || '').split(/(https?:\\/\\/[^\\s]+)/g).map((part, index) =>
-    /^https?:\\/\\//i.test(part)
+  return String(value || '').split(/(https?:\/\/[^\s]+)/g).map((part, index) =>
+    /^https?:\/\//i.test(part)
       ? <a key={index} href={part} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit', textDecoration: 'underline', overflowWrap: 'anywhere' }}>{part}</a>
       : part
   );
