@@ -124,7 +124,7 @@ service cloud.firestore {
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.email is string
         && request.resource.data.keys().hasOnly([
-          'fullName', 'username', 'country', 'bio',
+          'fullName', 'username', 'country', 'gender', 'bio',
           'photoURL', 'photoPublicId', 'coverPhotoURL', 'coverPhotoPublicId',
           'invitedBy', 'email', 'accountStatus', 'createdAt'
         ]);
@@ -134,7 +134,7 @@ service cloud.firestore {
         && activeMember()
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly([
-            'fullName', 'username', 'country', 'photoURL',
+            'fullName', 'username', 'country', 'gender', 'photoURL',
             'coverPhotoURL', 'photoPublicId', 'coverPhotoPublicId', 'bio', 'updatedAt'
           ])
       ) || (
@@ -533,11 +533,12 @@ service cloud.firestore {
       allow get: if activeMember() && canViewProfileDetails(userId);
       allow list: if false;
       allow create, update: if ownsUser(userId) && activeMember()
-        && request.resource.data.keys().hasOnly(['country', 'bio', 'audience', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['country', 'gender', 'bio', 'audience', 'updatedAt'])
         && request.resource.data.country is string
         && request.resource.data.country.size() <= 100
         && request.resource.data.bio is string
         && request.resource.data.bio.size() <= 500
+        && (!('gender' in request.resource.data) || request.resource.data.gender in ['', 'Male', 'Female', 'Prefer not to say'])
         && request.resource.data.audience in ['Public', 'Friends', 'Friends of friends', 'Only me']
         && request.resource.data.updatedAt == request.time;
       allow delete: if false;

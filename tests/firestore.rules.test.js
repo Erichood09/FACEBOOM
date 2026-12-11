@@ -883,6 +883,7 @@ test('public profile directory writes contain only searchable public fields', as
     coverPhotoURL: '',
     country: 'Nigeria',
     bio: 'This belongs in the private profile-details document',
+    gender: 'Female',
     updatedAt: serverTimestamp(),
   }));
 });
@@ -931,6 +932,7 @@ test('profile details can only be created and updated by their active owner with
 
   await assertSucceeds(setDoc(doc(aliceDb, 'profileDetails/alice'), {
     country: 'Nigeria',
+    gender: 'Female',
     bio: 'Hello FACEBOOM',
     audience: 'Friends',
     updatedAt: serverTimestamp(),
@@ -950,6 +952,11 @@ test('profile details can only be created and updated by their active owner with
 
   await assertFails(updateDoc(doc(aliceDb, 'profileDetails/alice'), {
     audience: 'Everyone',
+    updatedAt: serverTimestamp(),
+  }));
+
+  await assertFails(updateDoc(doc(aliceDb, 'profileDetails/alice'), {
+    gender: 'Not a supported value',
     updatedAt: serverTimestamp(),
   }));
 

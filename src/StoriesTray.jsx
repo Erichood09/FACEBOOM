@@ -91,20 +91,44 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
     let active = true;
     const unsubscribers = [];
     const snapshots = new Map();
+    let hydrationVersion = 0;
 
-    function publishVisibleStories() {
+    async function publishVisibleStories() {
       if (!active) return;
+      const version = ++hydrationVersion;
       const now = Date.now();
       const unique = new Map();
       snapshots.forEach((snapshot) => {
         snapshot.docs.forEach((item) => {
-          const story = { id: item.id, ...item.data() };
-          if (story.expiresAt?.toMillis?.() > now) unique.set(story.id, story);
+          const data = item.data();
+          const story = { id: item.id, ...data, mediaUrl: data.mediaUrl || data.imageUrl || data.photoURL || data.url || '', mediaType: data.mediaType || data.type || 'image' };
+          if (story.mediaUrl && story.expiresAt?.toMillis?.() > now) unique.set(story.id, story);
         });
       });
-      setStories([...unique.values()].sort((a, b) =>
+      const orderedStories = [...unique.values()].sort((a, b) =>
         (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)
-      ));
+      );
+      const authorIds = [...new Set(orderedStories.map((story) => story.authorId).filter(Boolean))];
+      const authorProfiles = await Promise.all(authorIds.map(async (authorId) => {
+        try {
+          const authorSnapshot = await getDoc(doc(db, 'publicProfiles', authorId));
+          return [authorId, authorSnapshot.exists() ? authorSnapshot.data() : null];
+        } catch (profileError) {
+          console.info('Could not refresh a Story author profile:', profileError.code || profileError.message);
+          return [authorId, null];
+        }
+      }));
+      if (!active || version !== hydrationVersion) return;
+      const profilesById = new Map(authorProfiles);
+      setStories(orderedStories.map((story) => {
+        const authorProfile = profilesById.get(story.authorId);
+        return authorProfile ? {
+          ...story,
+          authorName: authorProfile.fullName || story.authorName || 'FACEBOOM User',
+          authorUsername: authorProfile.username || story.authorUsername || '',
+          authorPhotoURL: authorProfile.photoURL || ''
+        } : story;
+      }));
     }
 
     async function subscribeToAllowedStories() {
@@ -576,7 +600,7 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
             {story.mediaType === 'video' ? (
               <video src={story.mediaUrl} muted preload="metadata" />
             ) : (
-              <img src={story.mediaUrl} alt="" loading="lazy" />
+              <img src={story.mediaUrl} alt="Story photo" loading="lazy" onError={(event) => { event.currentTarget.style.display = 'none'; event.currentTarget.parentElement?.classList.add('fb-story-media-unavailable'); }} />
             )}
             <span className="fb-story-avatar">
               {story.authorPhotoURL ? (
@@ -607,7 +631,7 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
             {selectedStory.mediaType === 'video' ? (
               <video src={selectedStory.mediaUrl} controls autoPlay playsInline />
             ) : (
-              <img src={selectedStory.mediaUrl} alt="FACEBOOM story" />
+              <img src={selectedStory.mediaUrl} alt="FACEBOOM story" onError={(event) => { event.currentTarget.style.display = 'none'; event.currentTarget.parentElement?.classList.add('fb-story-media-unavailable'); }} />
             )}
             {selectedStory.caption && <p>{selectedStory.caption}</p>}
             {selectedStory.authorId !== user.uid && (
