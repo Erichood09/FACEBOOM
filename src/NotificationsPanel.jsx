@@ -104,7 +104,17 @@ export default function NotificationsPanel({ user, onBack, onOpenNotification })
   }, [user?.uid]);
 
   useEffect(() => {
-    if (!user) return undefined;
+    // Clear the previous account's notification state before subscribing to a
+    // new account. Block-list listeners may finish before this listener, so
+    // retaining old notifications could briefly expose them under the new user.
+    setNotifications([]);
+    setLoading(Boolean(user?.uid));
+    setError('');
+    setBusyId('');
+    setMarkingAll(false);
+    setActiveFilter('all');
+    if (!user?.uid) return undefined;
+
     const notificationsQuery = query(
       collection(db, 'users', user.uid, 'notifications'),
       orderBy('createdAt', 'desc'),
@@ -116,10 +126,11 @@ export default function NotificationsPanel({ user, onBack, onOpenNotification })
       setError('');
     }, (err) => {
       console.error('Load notifications:', err);
+      setNotifications([]);
       setError('Unable to load notifications. Please refresh the page.');
       setLoading(false);
     });
-  }, [user]);
+  }, [user?.uid]);
 
   async function markRead(notification) {
     if (!notification || notification.readAt) return true;
