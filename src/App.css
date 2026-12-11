@@ -3617,3 +3617,9 @@ body { background: var(--fb-page); color: var(--fb-text); }
   outline: 3px solid #1877f2;
   outline-offset: 2px;
 }
+
+
+/* Small, accessible action for clearing an automatically saved post draft. */
+.fb-composer-clear-draft{display:inline-flex;align-items:center;justify-content:center;margin:4px 0 10px;padding:7px 11px;border:1px solid #d8dde5;border-radius:7px;background:#f5f6f7;color:#344054;font:600 13px inherit;cursor:pointer;min-height:36px}
+.fb-composer-clear-draft:hover{background:#e9edf2}
+.fb-composer-clear-draft:focus-visible{outline:2px solid #1877f2;outline-offset:2px}
