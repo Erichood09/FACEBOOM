@@ -233,6 +233,7 @@ function App() {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [country, setCountry] = useState('Nigeria');
 
   const [error, setError] = useState('');
@@ -1050,7 +1051,7 @@ function App() {
         ));
         const feedQueries = [
           query(postsCollection, where('audience', '==', 'Public'), orderBy('createdAt', 'desc'), limit(60)),
-          query(postsCollection, where('authorId', '==', user.uid), orderBy('createdAt', 'desc'), limit(60)),
+          query(postsCollection, where('authorId', '==', user.uid), limit(100)),
           ...friendFeedQueries
         ];
 
@@ -2472,11 +2473,17 @@ function App() {
 
             <input
               style={inputStyle}
-              type="password"
+              type={showPassword ? 'text' : 'password'}
               placeholder="Password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
+            <button type="button" onClick={() => setShowPassword((visible) => !visible)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              aria-pressed={showPassword}
+              style={{ ...switchButtonStyle, display: 'block', margin: '-4px 0 12px auto' }}>
+              {showPassword ? 'Hide password' : 'Show password'}
+            </button>
 
             {!registering && (
               <button
