@@ -71,6 +71,11 @@ export default function SharedProfileTimeline({ user, profile, timelineProfile, 
 
       setStatus('loading');
       setPosts([]);
+      setLikesByPost({});
+      setCommentsByPost({});
+      setExpandedComments({});
+      setCommentInputs({});
+      setCommentErrors({});
       try {
         if (user.uid !== profileUid) {
           const [viewerBlocked, profileBlocked] = await Promise.all([
@@ -84,25 +89,22 @@ export default function SharedProfileTimeline({ user, profile, timelineProfile, 
         }
 
         const postsRef = collection(db, 'posts');
-        const requests = [
-          getDocs(query(
+        const requests = user.uid === profileUid
+          ? [getDocs(query(
+            postsRef,
+            where('authorId', '==', profileUid),
+            orderBy('createdAt', 'desc'),
+            limit(30)
+          ))]
+          : [getDocs(query(
             postsRef,
             where('authorId', '==', profileUid),
             where('audience', '==', 'Public'),
             orderBy('createdAt', 'desc'),
             limit(20)
-          ))
-        ];
+          ))];
 
-        if (user.uid === profileUid) {
-          requests.push(getDocs(query(
-            postsRef,
-            where('authorId', '==', profileUid),
-            where('audience', 'in', ['Friends', 'Friends of friends', 'Only me']),
-            orderBy('createdAt', 'desc'),
-            limit(20)
-          )));
-        } else {
+        if (user.uid !== profileUid) {
           const [viewerFriend, profileFriend] = await Promise.all([
             getDoc(doc(db, 'users', user.uid, 'friends', profileUid)),
             getDoc(doc(db, 'users', profileUid, 'friends', user.uid))
