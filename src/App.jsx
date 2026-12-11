@@ -408,6 +408,7 @@ function App() {
   const [postLikes, setPostLikes] = useState({});
   const [reactionMenuPostId, setReactionMenuPostId] = useState('');
   const [reactingPostIds, setReactingPostIds] = useState({});
+  const [likeErrors, setLikeErrors] = useState({});
   const [feedLoading, setFeedLoading] = useState(false);
   const [feedError, setFeedError] = useState('');
   const [postError, setPostError] = useState('');
@@ -1134,6 +1135,7 @@ function App() {
   useEffect(() => {
     if (!user || blockListsLoadedUid !== user.uid) {
       setPostLikes({});
+      setLikeErrors({});
       return undefined;
     }
 
@@ -1162,8 +1164,16 @@ function App() {
               }, {})
             }
           }));
+          setLikeErrors((previous) => ({ ...previous, [item.id]: '' }));
         },
-        (err) => console.error('Likes error:', err)
+        (err) => {
+          console.error('Likes error:', err);
+          const reason = err?.code ? ` (${err.code})` : '';
+          setLikeErrors((previous) => ({
+            ...previous,
+            [item.id]: `Reactions could not be loaded${reason}. Check this post's visibility and your account access.`
+          }));
+        }
       );
     });
 
@@ -1757,6 +1767,7 @@ function App() {
   async function reactToPost(postId, reaction) {
     const allowedReactions = ['👍', '❤️', '🥰', '😂', '😮', '😢', '😡'];
     if (!user?.uid || !allowedReactions.includes(reaction) || reactingPostIds[postId]) return;
+    setLikeErrors((previous) => ({ ...previous, [postId]: '' }));
     setReactingPostIds((previous) => ({ ...previous, [postId]: true }));
     try {
       const likeRef = doc(db, 'posts', postId, 'likes', user.uid);
@@ -1795,9 +1806,11 @@ function App() {
       }
     } catch (err) {
       console.error('Like error:', err);
-      setFeedError(err?.code === 'permission-denied'
+      const message = err?.code === 'permission-denied'
         ? 'FACEBOOM could not save this reaction because access was denied. Check the post audience and your account status.'
-        : 'Unable to update your reaction. ' + (err?.message || 'Please check your connection and try again.'));
+        : 'Unable to update your reaction. ' + (err?.message || 'Please check your connection and try again.');
+      setLikeErrors((previous) => ({ ...previous, [postId]: message }));
+      setFeedError(message);
     } finally {
       setReactingPostIds((previous) => ({ ...previous, [postId]: false }));
     }
@@ -3651,6 +3664,9 @@ function App() {
                 </div>
                 <span className="fb-post-like-count" aria-live="polite">{likes.count} {likes.count === 1 ? "reaction" : "reactions"}</span>
               </div>
+                    {likeErrors[item.id] && (
+                      <p className="fb-post-action-error" role="status" aria-live="polite">{likeErrors[item.id]}</p>
+                    )}
                     <div className="fb-post-action-row" aria-label="Post actions">
                       <div className="fb-reaction-control">
                         <button type="button" className="fb-post-action" style={likeButtonStyle} onClick={() => reactToPost(item.id, '👍')} disabled={Boolean(reactingPostIds[item.id])} aria-busy={Boolean(reactingPostIds[item.id])} aria-pressed={likes.likedByMe}>
@@ -3960,7 +3976,7 @@ function App() {
                     </small>
 
                     {commentErrors[item.id] && (
-                      <p style={errorStyle}>
+                      <p style={errorStyle} role="alert" aria-live="polite">
                         {commentErrors[item.id]}
                       </p>
                     )}
