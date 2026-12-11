@@ -3953,3 +3953,65 @@ body { background: var(--fb-page); color: var(--fb-text); }
   .fb-post-action-row .fb-post-comment-action,
   .fb-post-action-row .fb-reaction-control > .fb-post-action { font-size: 12px !important; }
 }
+
+
+/* Keep Like, Comment and Share together on one line, including narrow phones. */
+.fb-post-action-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 3px;
+}
+.fb-post-action-row > .fb-reaction-control,
+.fb-post-action-row > .fb-post-comment-action,
+.fb-post-action-row > .fb-post-share-action {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  width: 0;
+}
+.fb-post-action-row > .fb-reaction-control .fb-post-action,
+.fb-post-action-row > .fb-post-comment-action,
+.fb-post-action-row > .fb-post-share-action > .fb-share-actions-compact,
+.fb-post-action-row > .fb-post-share-action > .fb-share-actions-compact button {
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 9px 3px;
+  white-space: nowrap;
+  text-align: center;
+  font-size: clamp(11px, 3.2vw, 14px);
+}
+.fb-post-action-row > .fb-reaction-control .fb-post-action {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fb-post-extra-reactions { position: relative; display: inline-flex; }
+.fb-post-extra-reactions .fb-post-more-reactions { width: auto; min-height: 36px; padding: 6px 10px; }
+.fb-post-extra-reactions .fb-reaction-picker { z-index: 5; }
+.fb-post-action-row .fb-post-share-action .fb-share-actions-compact { display: flex; width: 100%; }
+.fb-post-action-row .fb-post-share-action .fb-share-actions-compact button { border: 0; background: transparent; color: var(--fb-text, #1c1e21); font-weight: 600; }
+.fb-post-action-row .fb-post-share-action .fb-share-actions-compact button:hover { background: var(--fb-hover, #f0f2f5); }
+.fb-post-interaction textarea[aria-label="Write a comment"] {
+  display: block;
+  width: 100%;
+  min-height: 74px;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-user-select: text;
+  user-select: text;
+  font-size: 16px;
+}
+@media (max-width: 480px) {
+  .fb-post-action-row { flex-wrap: nowrap; gap: 2px; }
+  .fb-post-action-row > .fb-reaction-control,
+  .fb-post-action-row > .fb-post-comment-action,
+  .fb-post-action-row > .fb-post-share-action { flex: 1 1 0; }
+  .fb-post-action-row > .fb-reaction-control .fb-post-action,
+  .fb-post-action-row > .fb-post-comment-action,
+  .fb-post-action-row > .fb-post-share-action > .fb-share-actions-compact button {
+    padding-inline: 1px;
+    font-size: 11px;
+  }
+}
