@@ -806,7 +806,7 @@ service cloud.firestore {
         && request.resource.data.audience
           == ((!exists(/databases/$(database)/documents/users/$(request.auth.uid)/settings/privacy)
             || !('futurePosts' in get(/databases/$(database)/documents/users/$(request.auth.uid)/settings/privacy).data))
-            ? 'Friends'
+            ? 'Public'
             : get(/databases/$(database)/documents/users/$(request.auth.uid)/settings/privacy).data.futurePosts)
         && (
           !('sharedPost' in request.resource.data)
