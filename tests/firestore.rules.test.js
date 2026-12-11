@@ -1125,6 +1125,23 @@ test('post audience is enforced for direct reads and scoped feed queries', async
   await assertFails(getDoc(doc(bobDb, 'posts/private-post')));
 });
 
+test('new posts default to Public when no saved privacy document exists', async () => {
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const malloryDb = testEnv.authenticatedContext('mallory').firestore();
+
+  await assertSucceeds(setDoc(doc(aliceDb, 'posts/default-public-post'), {
+    authorId: 'alice',
+    text: 'Default public post',
+    audience: 'Public',
+    createdAt: serverTimestamp(),
+  }));
+  await assertSucceeds(getDoc(doc(malloryDb, 'posts/default-public-post')));
+  await assertSucceeds(getDocs(query(
+    collection(malloryDb, 'posts'),
+    where('audience', '==', 'Public')
+  )));
+});
+
 test('post creation accepts supported media and repost fields but rejects injected fields', async () => {
   await seed('users/alice/settings/privacy', { futurePosts: 'Public' });
   await seed('posts/source-public-post', { authorId: 'bob', audience: 'Public' });
