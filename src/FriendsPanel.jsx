@@ -56,6 +56,13 @@ export default function FriendsPanel({ user, profile, onBack, onOpenProfile }) {
 
   useEffect(() => {
     if (!user) return undefined;
+    setBlockListsLoaded(false);
+    setBlockListsFailed(false);
+    setBlockedUserIds([]);
+    setBlockedByUserIds([]);
+    setBlockedPeople([]);
+    setPeople([]);
+    setLoadingPeople(true);
     let ownBlocksLoaded = false;
     let incomingBlocksLoaded = false;
     const markLoaded = () => {
@@ -218,7 +225,7 @@ export default function FriendsPanel({ user, profile, onBack, onOpenProfile }) {
 
     loadBlockedPeople();
     return () => { active = false; };
-  }, [blockedUserIds]);
+  }, [blockedUserIds, user.uid]);
 
   const friendsById = new Map([...liveFriends, ...olderFriends].map((friend) => [friend.uid || friend.id, friend]));
   const friends = [...friendsById.values()];
@@ -286,6 +293,14 @@ export default function FriendsPanel({ user, profile, onBack, onOpenProfile }) {
   }
 
   async function sendRequest(person) {
+    if (!blockListsLoaded || blockListsFailed) {
+      setError('Friend requests are paused until your block list has been verified. Please wait and try again.');
+      return;
+    }
+    if (blockedUserIds.includes(person.uid) || blockedByUserIds.includes(person.uid)) {
+      setError('You cannot send a friend request to this member.');
+      return;
+    }
     setBusyId(person.uid);
     setError('');
     setMessage('');
@@ -363,6 +378,14 @@ export default function FriendsPanel({ user, profile, onBack, onOpenProfile }) {
   }
 
   async function acceptRequest(request) {
+    if (!blockListsLoaded || blockListsFailed) {
+      setError('Accepting friend requests is paused until your block list has been verified. Please wait and try again.');
+      return;
+    }
+    if (blockedUserIds.includes(request.fromUid) || blockedByUserIds.includes(request.fromUid)) {
+      setError('This friend request cannot be accepted because a block restriction is active.');
+      return;
+    }
     setBusyId(request.id);
     setError('');
     setMessage('');
@@ -542,7 +565,7 @@ export default function FriendsPanel({ user, profile, onBack, onOpenProfile }) {
             <button className="fb-button fb-button-muted" disabled>Friends</button>
           ) : incomingItem ? (
             <>
-              <button className="fb-button" onClick={() => acceptRequest(incomingItem)} disabled={busyId === incomingItem.id}>
+              <button className="fb-button" onClick={() => acceptRequest(incomingItem)} disabled={!blockListsLoaded || blockListsFailed || busyId === incomingItem.id}>
                 {busyId === incomingItem.id ? 'Working...' : 'Accept'}
               </button>
               <button className="fb-button fb-button-muted" onClick={() => removeRequest(incomingItem)} disabled={busyId === incomingItem.id}>Decline</button>
@@ -552,7 +575,7 @@ export default function FriendsPanel({ user, profile, onBack, onOpenProfile }) {
               {busyId === outgoingItem.id ? 'Working...' : 'Cancel Request'}
             </button>
           ) : mode === 'discover' ? (
-            <button className="fb-button" onClick={() => sendRequest(person)} disabled={busyId === person.uid}>
+            <button className="fb-button" onClick={() => sendRequest(person)} disabled={!blockListsLoaded || blockListsFailed || busyId === person.uid}>
               {busyId === person.uid ? 'Sending...' : 'Add Friend'}
             </button>
           ) : null}
