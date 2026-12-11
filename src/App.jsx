@@ -1918,6 +1918,15 @@ function App() {
       // addDoc writes the comment directly to the post's comments collection.
       // Keep notification delivery separate so an alert failure never blocks it.
       const commentRef = await addDoc(collection(db, 'posts', postId, 'comments'), commentData);
+      // Render the confirmed write immediately instead of waiting for the
+      // realtime listener to deliver its next snapshot. Merge by ID so a
+      // snapshot that arrives first cannot create a duplicate comment.
+      const savedComment = { id: commentRef.id, ...commentData, createdAt: new Date() };
+      setCommentsByPost((previous) => {
+        const current = previous[postId] || [];
+        if (current.some((comment) => comment.id === commentRef.id)) return previous;
+        return { ...previous, [postId]: [savedComment, ...current] };
+      });
       if (commentedPost.authorId && commentedPost.authorId !== user.uid) {
         const notificationRef = doc(collection(db, 'users', commentedPost.authorId, 'notifications'));
         try {
