@@ -253,6 +253,7 @@ function App() {
     fullName: '',
     username: '',
     country: 'Nigeria',
+    gender: '',
     bio: '',
     photoURL: '',
     photoPublicId: '',
@@ -559,6 +560,7 @@ function App() {
             fullName: data.fullName || '',
             username: data.username || '',
             country: data.country || 'Nigeria',
+            gender: data.gender || '',
             bio: data.bio || '',
             photoURL: data.photoURL || '',
             photoPublicId: data.photoPublicId || '',
@@ -570,6 +572,7 @@ function App() {
             fullName: user.displayName || '',
             username: 'user_' + user.uid.slice(0, 8),
             country: 'Nigeria',
+            gender: '',
             bio: '',
             photoURL: '',
             photoPublicId: '',
@@ -891,7 +894,7 @@ function App() {
             const detailsSnapshot = await getDoc(doc(db, 'profileDetails', profileUid));
             if (detailsSnapshot.exists()) {
               const details = detailsSnapshot.data();
-              visibleDetails = { country: details.country || '', bio: details.bio || '' };
+              visibleDetails = { country: details.country || '', gender: details.gender || '', bio: details.bio || '' };
             }
           } catch (detailsError) {
             // The public directory remains available when profile details are restricted.
@@ -928,11 +931,13 @@ function App() {
     let active = true;
     const unsubscribers = [];
     const snapshots = new Map();
+    let hydrationVersion = 0;
     setFeedLoading(true);
     setFeedError('');
 
-    const publishFeed = () => {
+    const publishFeed = async () => {
       if (!active) return;
+      const version = ++hydrationVersion;
       const unique = new Map();
       snapshots.forEach((snapshot) => snapshot.docs.forEach((item) => {
         const postItem = { id: item.id, ...item.data() };
@@ -942,7 +947,27 @@ function App() {
         const time = (value) => value?.toMillis ? value.toMillis() : new Date(value || 0).getTime();
         return time(b.createdAt) - time(a.createdAt);
       });
-      setPosts(loadedPosts);
+      const authorIds = [...new Set(loadedPosts.map((postItem) => postItem.authorId).filter(Boolean))];
+      const authorProfiles = await Promise.all(authorIds.map(async (authorId) => {
+        try {
+          const authorSnapshot = await getDoc(doc(db, 'publicProfiles', authorId));
+          return [authorId, authorSnapshot.exists() ? authorSnapshot.data() : null];
+        } catch (profileError) {
+          console.info('Could not refresh a post author profile:', profileError.code || profileError.message);
+          return [authorId, null];
+        }
+      }));
+      if (!active || version !== hydrationVersion) return;
+      const profilesById = new Map(authorProfiles);
+      setPosts(loadedPosts.map((postItem) => {
+        const authorProfile = profilesById.get(postItem.authorId);
+        return authorProfile ? {
+          ...postItem,
+          authorName: authorProfile.fullName || postItem.authorName || 'FACEBOOM User',
+          authorUsername: authorProfile.username || postItem.authorUsername || '',
+          authorPhotoURL: authorProfile.photoURL || ''
+        } : postItem;
+      }));
       setFeedLoading(false);
     };
 
@@ -2099,6 +2124,7 @@ function App() {
         fullName: profile.fullName.trim(),
         username: cleanedUsername,
         country: profile.country.trim(),
+        gender: ['Male', 'Female', 'Prefer not to say'].includes(profile.gender) ? profile.gender : '',
         bio: profile.bio.trim(),
         ...profileMedia,
         updatedAt: new Date().toISOString()
@@ -2150,6 +2176,7 @@ function App() {
         });
         transaction.set(doc(db, 'profileDetails', user.uid), {
           country: updatedProfile.country,
+          gender: updatedProfile.gender,
           bio: updatedProfile.bio,
           audience: profileAudience,
           updatedAt: serverTimestamp()
@@ -2877,13 +2904,15 @@ function App() {
             <div id="shared-profile-tab-panel" className="fb-profile-tab-content" role="tabpanel"
               aria-labelledby={`shared-profile-tab-${sharedProfileTab.toLowerCase()}`}>
               {sharedProfileTab === 'Posts' ? (
-                <SharedProfileTimeline user={user} profile={profile} profileUid={sharedProfile.uid} blockedUserIds={blockedUserIds} blockListsReady={blockListsLoadedUid === user.uid} onPostViewed={recordPostView} />
+                <SharedProfileTimeline user={user} profile={profile} timelineProfile={sharedProfile} profileUid={sharedProfile.uid} blockedUserIds={blockedUserIds} blockListsReady={blockListsLoadedUid === user.uid} onPostViewed={recordPostView} />
               ) : sharedProfileTab === 'Friends' ? (
                 <SharedProfileFriends user={user} profileUid={sharedProfile.uid} onOpenProfile={openMemberProfile} />
               ) : (
                 <>
                   <div className="fb-profile-info-grid">
                     <div><span>Country</span><strong>{sharedProfile.country || 'Not added'}</strong></div>
+                    <div><span>Gender</span><strong>{sharedProfile.gender || 'Not added'}</strong></div>
+                    <div><span>Gender</span><strong>{sharedProfile.gender || 'Not added'}</strong></div>
                   </div>
                   <div className="fb-profile-bio" style={bioStyle}>
                     <strong>About Me</strong>
@@ -3067,6 +3096,14 @@ function App() {
 
                     <CountrySearchSelect id="profile-country" value={profile.country} onChange={(nextCountry) => setProfile((current) => ({ ...current, country: nextCountry }))} />
 
+                    <label style={labelStyle}>Gender</label>
+                    <select style={inputStyle} value={profile.gender || ''} onChange={(event) => setProfile((current) => ({ ...current, gender: event.target.value }))}>
+                      <option value="">Select gender</option>
+                      <option value="Male">Male</option>
+                      <option value="Female">Female</option>
+                      <option value="Prefer not to say">Prefer not to say</option>
+                    </select>
+
                     <label style={labelStyle}>About Me</label>
 
                     <textarea
@@ -3186,13 +3223,14 @@ function App() {
                     <div id="my-profile-tab-panel" className="fb-profile-tab-content" role="tabpanel"
                       aria-labelledby={`my-profile-tab-${profileTab.toLowerCase()}`}>
                       {profileTab === 'Posts' ? (
-                        <SharedProfileTimeline user={user} profileUid={user.uid} />
+                        <SharedProfileTimeline user={user} profile={profile} timelineProfile={profile} profileUid={user.uid} />
                       ) : profileTab === 'Friends' ? (
                         <SharedProfileFriends user={user} profileUid={user.uid} />
                       ) : (
                         <>
                           <div className="fb-profile-info-grid">
                             <div><span>Country</span><strong>{profile.country || 'Not added'}</strong></div>
+                            <div><span>Gender</span><strong>{profile.gender || 'Not added'}</strong></div>
                             <div><span>Email</span><strong>{user.email || 'Not available'}</strong></div>
                           </div>
 
@@ -3448,6 +3486,7 @@ function App() {
                           src={item.authorPhotoURL}
                           alt=""
                           loading="lazy"
+                          onError={(event) => { event.currentTarget.style.display = 'none'; }}
                         />
                       ) : (
                         <div className="fb-post-avatar fb-post-avatar-placeholder" aria-hidden="true">
