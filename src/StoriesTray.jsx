@@ -603,7 +603,7 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
           {file && (
             <div className="fb-story-upload-form">
               <div className="fb-story-preview" aria-label="Story preview">
-                {file.type.startsWith('video/') ? (
+                {file.type.startsWith('video/') || /\\.(mp4|mov|webm|m4v|avi|3gp)$/i.test(file.name || '') ? (
                   <video src={previewUrl} controls muted playsInline />
                 ) : (
                   <img src={previewUrl} alt="Preview of your story" />
