@@ -3836,7 +3836,7 @@ function App() {
                       disabled={Boolean(commentSubmitting[item.id]) || !(commentInputs[item.id] || '').trim()}
                       onClick={() => addComment(item.id)}
                     >
-                      {commentSubmitting[item.id] ? 'Posting...' : 'Post Comment'
+                      {commentSubmitting[item.id] ? 'Posting...' : 'Post Comment'}
                     </button>
                   </div>
                   )}
