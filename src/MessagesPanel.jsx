@@ -98,41 +98,54 @@ export default function MessagesPanel({ user, profile, onBack, initialConversati
   }, [user.uid]);
 
   useEffect(() => {
+    // Never carry a previous account's block state into a new session.
+    setBlockListsLoaded(false);
+    setBlockListsError(false);
+    setBlockedUserIds([]);
+    setPeople([]);
+    setSelectedPerson(null);
+    setMessages([]);
+    setLoadingPeople(true);
+    setError('');
+
+    let active = true;
+    let failed = false;
     let ownBlocks = [];
     let incomingBlocks = [];
     let ownBlocksLoaded = false;
     let incomingBlocksLoaded = false;
+    const failClosed = (err, source) => {
+      if (!active) return;
+      failed = true;
+      setBlockListsError(true);
+      setBlockListsLoaded(false);
+      setBlockedUserIds([]);
+      setPeople([]);
+      setSelectedPerson(null);
+      setMessages([]);
+      setLoadingPeople(false);
+      setError('Your block list could not be checked. Member search and inbox previews are paused to protect your privacy. Refresh the page to try again.');
+      console.error(source, err);
+    };
     const updateHiddenMembers = () => {
+      if (!active || failed) return;
       setBlockedUserIds([...new Set([...ownBlocks, ...incomingBlocks])]);
       if (ownBlocksLoaded && incomingBlocksLoaded) setBlockListsLoaded(true);
     };
     const unsubscribeOwn = onSnapshot(collection(db, 'users', user.uid, 'blocked'), (snap) => {
+      if (!active || failed) return;
       ownBlocks = snap.docs.map((item) => item.id);
       ownBlocksLoaded = true;
       updateHiddenMembers();
-    }, (err) => {
-      setBlockListsError(true);
-      setPeople([]);
-      setSelectedPerson(null);
-      setMessages([]);
-      setLoadingPeople(false);
-      setError('Your block list could not be checked. Member search and inbox previews are paused to protect your privacy. Refresh the page to try again.');
-      console.error('Load block list:', err);
-    });
+    }, (err) => failClosed(err, 'Load block list:'));
     const unsubscribeIncoming = onSnapshot(collection(db, 'users', user.uid, 'blockedBy'), (snap) => {
+      if (!active || failed) return;
       incomingBlocks = snap.docs.map((item) => item.id);
       incomingBlocksLoaded = true;
       updateHiddenMembers();
-    }, (err) => {
-      setBlockListsError(true);
-      setPeople([]);
-      setSelectedPerson(null);
-      setMessages([]);
-      setLoadingPeople(false);
-      setError('Your block list could not be checked. Member search and inbox previews are paused to protect your privacy. Refresh the page to try again.');
-      console.error('Load incoming block list:', err);
-    });
+    }, (err) => failClosed(err, 'Load incoming block list:'));
     return () => {
+      active = false;
       unsubscribeOwn();
       unsubscribeIncoming();
     };
