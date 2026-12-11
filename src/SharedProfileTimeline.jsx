@@ -197,7 +197,7 @@ export default function SharedProfileTimeline({ user, profile, timelineProfile, 
       if (current.exists()) {
         const currentReaction = current.data().reaction || '👍';
         if (currentReaction === reaction) await deleteDoc(likeRef);
-        else await updateDoc(likeRef, { reaction });
+        else await updateDoc(likeRef, { reaction, userId: user.uid });
         setReactionMenuPostId('');
         return;
       }
