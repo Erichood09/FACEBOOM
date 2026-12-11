@@ -11,7 +11,7 @@ function postTime(value) {
   return date && !Number.isNaN(date.getTime()) ? date.toLocaleString() : '';
 }
 
-export default function SharedProfileTimeline({ user, profile, timelineProfile, profileUid, blockedUserIds = [], blockListsReady = false, onPostViewed, onShareToFaceboom }) {
+export default function SharedProfileTimeline({ user, profile, timelineProfile, profileUid, blockedUserIds = [], blockListsReady = false, onPostViewed, onShareToFaceboom, onOpenProfile }) {
   const [posts, setPosts] = useState([]);
   const [status, setStatus] = useState('loading');
   const [refreshVersion, setRefreshVersion] = useState(0);
@@ -348,11 +348,13 @@ export default function SharedProfileTimeline({ user, profile, timelineProfile, 
         posts.map(post => (
           <article className="fb-shared-timeline-post" key={post.id} ref={(node) => observePost(node, post)}>
             <header className="fb-shared-timeline-post-header">
-              {timelineProfile?.photoURL ? <img className="fb-shared-timeline-avatar" src={timelineProfile.photoURL} alt="" onError={(event) => { event.currentTarget.style.display = 'none'; }} /> : <span className="fb-shared-timeline-avatar fb-shared-timeline-avatar-fallback">{(timelineProfile?.fullName || post.authorName || 'F').charAt(0).toUpperCase()}</span>}
-              <div><strong>{timelineProfile?.fullName || post.authorName || 'FACEBOOM Member'}</strong>
-                {timelineProfile?.username && <small>@{timelineProfile.username}</small>}
-                <small>{postTime(post.createdAt)}</small>
-              </div>
+              <button type="button" className="fb-member-profile-link fb-shared-timeline-profile-button" onClick={() => onOpenProfile?.(profileUid)} aria-label={`Open ${timelineProfile?.fullName || 'member'} profile`} style={{ display: 'flex', alignItems: 'center', gap: 10, border: 0, padding: 0, background: 'none', color: 'inherit', cursor: 'pointer', textAlign: 'left' }}>
+                {timelineProfile?.photoURL ? <img className="fb-shared-timeline-avatar" src={timelineProfile.photoURL} alt="" onError={(event) => { event.currentTarget.style.display = 'none'; }} /> : <span className="fb-shared-timeline-avatar fb-shared-timeline-avatar-fallback">{(timelineProfile?.fullName || post.authorName || 'F').charAt(0).toUpperCase()}</span>}
+                <span><strong>{timelineProfile?.fullName || post.authorName || 'FACEBOOM Member'}</strong>
+                  {timelineProfile?.username && <small style={{ display: 'block' }}>@{timelineProfile.username}</small>}
+                  <small style={{ display: 'block' }}>{postTime(post.createdAt)}</small>
+                </span>
+              </button>
             </header>
             {post.text && <p>{post.text}</p>}
             {post.mediaUrl && (
@@ -408,7 +410,7 @@ export default function SharedProfileTimeline({ user, profile, timelineProfile, 
                 {(commentsByPost[post.id] || []).length === 0 ? <p>No comments yet. Be the first to comment.</p> :
                   (commentsByPost[post.id] || []).map((comment) => (
                     <div key={comment.id} style={{ padding: '8px 10px', margin: '8px 0', background: '#f0f2f5', borderRadius: 12 }}>
-                      <strong>{comment.authorName || 'FACEBOOM Member'}</strong>
+                      <button type="button" className="fb-member-profile-link" onClick={() => onOpenProfile?.(comment.authorId)} style={{ border: 0, padding: 0, background: 'none', cursor: 'pointer', color: 'inherit', font: 'inherit', fontWeight: 700, textAlign: 'left' }}>{comment.authorName || 'FACEBOOM Member'}</button>
                       <p>{comment.text}</p>
                     </div>
                   ))}
