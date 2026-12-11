@@ -62,6 +62,16 @@ export default function FriendsPanel({ user, profile, onBack, onOpenProfile }) {
     setBlockedByUserIds([]);
     setBlockedPeople([]);
     setPeople([]);
+    setIncoming([]);
+    setOutgoing([]);
+    setLiveFriends([]);
+    setOlderFriends([]);
+    setFriendsCursor(null);
+    setOlderFriendsCursor(null);
+    setFriendsHasMore(true);
+    setFriendsLoaded(false);
+    setLoadingMoreFriends(false);
+    setBusyId('');
     setLoadingPeople(true);
     let ownBlocksLoaded = false;
     let incomingBlocksLoaded = false;
