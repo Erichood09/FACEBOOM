@@ -1125,6 +1125,23 @@ test('post audience is enforced for direct reads and scoped feed queries', async
   await assertFails(getDoc(doc(bobDb, 'posts/private-post')));
 });
 
+test('new posts default to Public when no saved privacy document exists', async () => {
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const malloryDb = testEnv.authenticatedContext('mallory').firestore();
+
+  await assertSucceeds(setDoc(doc(aliceDb, 'posts/default-public-post'), {
+    authorId: 'alice',
+    text: 'Default public post',
+    audience: 'Public',
+    createdAt: serverTimestamp(),
+  }));
+  await assertSucceeds(getDoc(doc(malloryDb, 'posts/default-public-post')));
+  await assertSucceeds(getDocs(query(
+    collection(malloryDb, 'posts'),
+    where('audience', '==', 'Public')
+  )));
+});
+
 test('post creation accepts supported media and repost fields but rejects injected fields', async () => {
   await seed('users/alice/settings/privacy', { futurePosts: 'Public' });
   await seed('posts/source-public-post', { authorId: 'bob', audience: 'Public' });
@@ -1979,6 +1996,7 @@ test('a first message and both inbox summaries can be created atomically', async
 
 
 test('suspended members cannot create posts or update their profile, while expired suspensions regain access', async () => {
+  await seed('users/alice/settings/privacy', { futurePosts: 'Friends' });
   await seed('users/alice', {
     accountStatus: 'suspended',
     suspensionUntil: new Date(Date.now() + 60 * 60 * 1000),
@@ -3468,6 +3486,7 @@ test('members can reply to an existing top-level comment but cannot create neste
 
 
 test('members can repost only a reference to an existing public post', async () => {
+  await seed('users/bob/settings/privacy', { futurePosts: 'Friends' });
   await seed('posts/public-original', {
     authorId: 'alice', authorName: 'Alice', authorUsername: 'alice',
     authorPhotoURL: 'https://example.com/alice.png', text: 'A public announcement',
