@@ -311,6 +311,7 @@ function App() {
   const [sharedProfileError, setSharedProfileError] = useState('');
   const [sharedProfileTab, setSharedProfileTab] = useState('Posts');
   const [sharedPostId, setSharedPostId] = useState(() => new URLSearchParams(window.location.search).get('post') || '');
+  const [sharedPostLookupDone, setSharedPostLookupDone] = useState(false);
   useEffect(() => {
     const activePage = showGuidelines ? 'guidelines'
       : showSettings ? 'settings'
@@ -950,6 +951,46 @@ function App() {
       unsubscribers.forEach((unsubscribe) => unsubscribe());
     };
   }, [user, blockedUserIds, blockListsLoadedUid]);
+
+  // A shared-post URL may point to an older post outside the live feed's
+  // latest 60-item windows. Fetch that exact document after the feed loads;
+  // Firestore rules still enforce the post's audience for this member.
+  useEffect(() => {
+    if (!sharedPostId || !user?.uid || feedLoading) {
+      setSharedPostLookupDone(!sharedPostId);
+      return undefined;
+    }
+    if (posts.some((item) => item.id === sharedPostId)) {
+      setSharedPostLookupDone(true);
+      return undefined;
+    }
+    if (blockedUserIds.length && posts.some((item) => item.id === sharedPostId && blockedUserIds.includes(item.authorId))) {
+      setSharedPostLookupDone(true);
+      return undefined;
+    }
+
+    let active = true;
+    setSharedPostLookupDone(false);
+    getDoc(doc(db, 'posts', sharedPostId))
+      .then((snapshot) => {
+        if (!active) return;
+        if (snapshot.exists()) {
+          const sharedPost = { id: snapshot.id, ...snapshot.data() };
+          if (!blockedUserIds.includes(sharedPost.authorId)) {
+            setPosts((current) => current.some((item) => item.id === sharedPost.id)
+              ? current
+              : [...current, sharedPost]);
+          }
+        }
+      })
+      .catch((lookupError) => {
+        console.info('Shared post is unavailable or not visible:', lookupError.code || lookupError.message);
+      })
+      .finally(() => {
+        if (active) setSharedPostLookupDone(true);
+      });
+    return () => { active = false; };
+  }, [sharedPostId, user?.uid, feedLoading, posts, blockedUserIds]);
 
   const observedPosts = useMemo(() => {
     const unique = new Map();
@@ -3320,7 +3361,7 @@ function App() {
               </div>
             )}
 
-            {sharedPostId && !feedLoading && posts.length > 0 && !posts.some((item) => item.id === sharedPostId) && (
+            {sharedPostId && !feedLoading && sharedPostLookupDone && !posts.some((item) => item.id === sharedPostId) && (
               <div style={cardStyle}>
                 <p>This shared post is not available. It may have been deleted or is no longer visible.</p>
               </div>
