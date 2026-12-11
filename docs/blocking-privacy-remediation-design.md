@@ -95,3 +95,15 @@ This is not an acceptable final security solution. Firestore `not-in` has a fini
 - Do not put Firebase service-account credentials, Cloudinary API secrets, or other privileged credentials in the browser or repository.
 - Do not enable Firebase billing, attach a payment method, or deploy a paid backend without explicit owner approval.
 - Do not claim the block privacy issue is fixed until the new server boundary and regression suite are deployed and verified.
+
+
+## 2026-12-06 source re-check
+
+A fresh review of the current `main` branch confirms the following precise rule/query behavior. This section supersedes any ambiguous wording above:
+
+- `publicProfiles`: `allow get` checks `!blockedEither(...)`, but `allow list` only checks `activeMember()`. Both `FriendsPanel.jsx` and `MessagesPanel.jsx` can therefore retrieve profiles from a broad directory query before hiding blocked members in client state. The `not-in` exclusion in FriendsPanel is only used for 1–30 IDs; MessagesPanel uses it only for 1–30 IDs in the current version. Neither client exclusion is an authorization boundary.
+- `posts`: direct `get` uses `canViewPost`, which checks both block directions. The `list` rule permits any Public post without a block predicate, while the current public feed query filters by audience and order only. That means a blocked author's Public post can be returned by the query. The list rule does check blocks for the Friends/Friends-of-friends branch; the own-post branch is separately scoped by author ID.
+- `posts/{postId}/comments`: `allow read` calls `canInteractWithPost(postId)`, which checks the parent post's author/audience and block relationship. It does not check the individual comment author's block relationship. Thus a comment by a blocked member can be returned when the parent post remains visible.
+- These are three distinct gaps: broad profile directory listing, public-post list authorization, and comment-author visibility. A secure replacement must cover all three; fixing only the profile directory is insufficient.
+
+No client-side `not-in` condition is treated as security enforcement. Do not tighten these rules in isolation: Firestore rules are not result filters, and an incompatible query may fail in full rather than omit only blocked records.
