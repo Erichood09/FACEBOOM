@@ -165,7 +165,9 @@ export default function SharedProfileTimeline({ user, profile, timelineProfile, 
       setLikesByPost({});
       return undefined;
     }
+    let active = true;
     const stops = posts.map((post) => onSnapshot(collection(db, 'posts', post.id, 'likes'), (snapshot) => {
+      if (!active) return;
       const likes = filterBlockedActors(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })), new Set(blockedUserIds));
       const mine = likes.find((item) => item.id === user.uid);
       setLikesByPost((previous) => ({
@@ -181,25 +183,37 @@ export default function SharedProfileTimeline({ user, profile, timelineProfile, 
           }, {})
         }
       }));
-    }, (error) => console.warn('Profile post likes unavailable:', error)));
-    return () => stops.forEach((stop) => stop());
+    }, (error) => {
+      if (active) console.warn('Profile post likes unavailable:', error);
+    }));
+    return () => {
+      active = false;
+      stops.forEach((stop) => stop());
+    };
   }, [posts, user?.uid, blockedUserIds, blockListsReady]);
 
   useEffect(() => {
     if (!blockListsReady) { setCommentsByPost({}); return undefined; }
     const expanded = posts.filter((post) => expandedComments[post.id]);
+    let active = true;
     const stops = expanded.map((post) => onSnapshot(
       query(collection(db, 'posts', post.id, 'comments'), orderBy('createdAt', 'desc'), limit(30)),
       (snapshot) => {
+        if (!active) return;
         setCommentsByPost((previous) => ({
           ...previous,
           [post.id]: filterBlockedActors(snapshot.docs.map((item) => ({ id: item.id, ...item.data(), actorUid: item.data().authorId })), new Set(blockedUserIds)).reverse()
         }));
         setCommentErrors((previous) => ({ ...previous, [post.id]: '' }));
       },
-      () => setCommentErrors((previous) => ({ ...previous, [post.id]: 'Comments could not be loaded. Please try again.' }))
+      () => {
+        if (active) setCommentErrors((previous) => ({ ...previous, [post.id]: 'Comments could not be loaded. Please try again.' }));
+      }
     ));
-    return () => stops.forEach((stop) => stop());
+    return () => {
+      active = false;
+      stops.forEach((stop) => stop());
+    };
   }, [posts, expandedComments, blockedUserIds, blockListsReady]);
 
   async function reactToPost(post, reaction = '👍') {
