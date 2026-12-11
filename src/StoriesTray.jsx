@@ -638,7 +638,7 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
             {story.mediaType === 'video' ? (
               <video src={story.mediaUrl} muted preload="metadata" />
             ) : (
-              <img src={story.mediaUrl} alt="Story photo" loading="lazy" onLoad={(event) => event.currentTarget.parentElement?.classList.remove('fb-story-media-unavailable')} onLoad={(event) => event.currentTarget.parentElement?.classList.remove('fb-story-media-unavailable')} onError={(event) => { event.currentTarget.style.display = 'none'; event.currentTarget.parentElement?.classList.add('fb-story-media-unavailable'); }} />
+              <img src={story.mediaUrl} alt="Story photo" loading="lazy" onLoad={(event) => event.currentTarget.parentElement?.classList.remove('fb-story-media-unavailable')} onError={(event) => { event.currentTarget.style.display = 'none'; event.currentTarget.parentElement?.classList.add('fb-story-media-unavailable'); }} />
             )}
             <span className="fb-story-avatar">
               {story.authorPhotoURL ? (
@@ -669,7 +669,7 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
             {selectedStory.mediaType === 'video' ? (
               <video src={selectedStory.mediaUrl} controls autoPlay playsInline />
             ) : (
-              <img src={selectedStory.mediaUrl} alt="FACEBOOM story" onError={(event) => { event.currentTarget.style.display = 'none'; event.currentTarget.parentElement?.classList.add('fb-story-media-unavailable'); }} />
+              <img src={selectedStory.mediaUrl} alt="FACEBOOM story" onLoad={(event) => event.currentTarget.parentElement?.classList.remove('fb-story-media-unavailable')} onError={(event) => { event.currentTarget.style.display = 'none'; event.currentTarget.parentElement?.classList.add('fb-story-media-unavailable'); }} />
             )}
             {selectedStory.caption && <p>{selectedStory.caption}</p>}
             {selectedStory.authorId !== user.uid && (
