@@ -91,6 +91,25 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
     let active = true;
     const unsubscribers = [];
     const snapshots = new Map();
+    let expiryTimer;
+
+    function scheduleNextExpiry() {
+      clearTimeout(expiryTimer);
+      let nextExpiry = Infinity;
+      snapshots.forEach((snapshot) => {
+        snapshot.docs.forEach((item) => {
+          const expiresAt = item.data().expiresAt?.toMillis?.();
+          if (Number.isFinite(expiresAt) && expiresAt > Date.now()) {
+            nextExpiry = Math.min(nextExpiry, expiresAt);
+          }
+        });
+      });
+      if (Number.isFinite(nextExpiry)) {
+        expiryTimer = setTimeout(() => {
+          publishVisibleStories();
+        }, Math.max(0, nextExpiry - Date.now() + 25));
+      }
+    }
 
     function publishVisibleStories() {
       if (!active) return;
@@ -105,6 +124,7 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
       setStories([...unique.values()].sort((a, b) =>
         (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)
       ));
+      scheduleNextExpiry();
     }
 
     async function subscribeToAllowedStories() {
@@ -152,6 +172,7 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
     if (user?.uid) subscribeToAllowedStories();
     return () => {
       active = false;
+      clearTimeout(expiryTimer);
       unsubscribers.forEach((unsubscribe) => unsubscribe());
     };
   }, [user?.uid, blockedUserIds]);
