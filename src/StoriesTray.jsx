@@ -183,13 +183,13 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
             publishVisibleStories();
           }, (loadError) => {
             console.error('Load permitted stories:', loadError);
-            if (active) setError('Some stories could not be loaded. Please refresh the page.');
+            if (active) setError(`Some stories could not be loaded (${loadError.code || 'connection error'}). Please refresh the page.`);
           });
           unsubscribers.push(unsubscribe);
         });
       } catch (loadError) {
         console.error('Load story audience:', loadError);
-        if (active) setError('Stories could not be loaded. Please refresh the page.');
+        if (active) setError(`Stories could not be loaded (${loadError.code || 'connection error'}). Please refresh the page.`);
       }
     }
 
