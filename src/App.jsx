@@ -3003,7 +3003,14 @@ function App() {
             <div id="shared-profile-tab-panel" className="fb-profile-tab-content" role="tabpanel"
               aria-labelledby={`shared-profile-tab-${sharedProfileTab.toLowerCase()}`}>
               {sharedProfileTab === 'Posts' ? (
-                <SharedProfileTimeline user={user} profile={profile} timelineProfile={sharedProfile} profileUid={sharedProfile.uid} blockedUserIds={blockedUserIds} blockListsReady={blockListsLoadedUid === user.uid} onPostViewed={recordPostView} />
+                <SharedProfileTimeline user={user} profile={profile} timelineProfile={sharedProfile} profileUid={sharedProfile.uid} blockedUserIds={blockedUserIds} blockListsReady={blockListsLoadedUid === user.uid} onPostViewed={recordPostView}
+                  onShareToFaceboom={(postItem) => {
+                    const postUrl = `${window.location.origin}${window.location.pathname}?post=${postItem.id}`;
+                    setPendingShareDraft(`I shared a post with you on FACEBOOM: ${postUrl}`);
+                    setShowGuidelines(false); setShowSettings(false); setShowProfile(false);
+                    setShowNotifications(false); setShowWallet(false); setShowFriends(false);
+                    setShowModerator(false); setShowLive(false); setShowSavedPosts(false); setShowMessages(true);
+                  }} />
               ) : sharedProfileTab === 'Friends' ? (
                 <SharedProfileFriends user={user} profileUid={sharedProfile.uid} onOpenProfile={openMemberProfile} />
               ) : (
@@ -3323,7 +3330,14 @@ function App() {
                     <div id="my-profile-tab-panel" className="fb-profile-tab-content" role="tabpanel"
                       aria-labelledby={`my-profile-tab-${profileTab.toLowerCase()}`}>
                       {profileTab === 'Posts' ? (
-                        <SharedProfileTimeline user={user} profile={profile} timelineProfile={profile} profileUid={user.uid} blockedUserIds={blockedUserIds} blockListsReady={blockListsLoadedUid === user.uid} />
+                        <SharedProfileTimeline user={user} profile={profile} timelineProfile={profile} profileUid={user.uid} blockedUserIds={blockedUserIds} blockListsReady={blockListsLoadedUid === user.uid}
+                          onShareToFaceboom={(postItem) => {
+                            const postUrl = `${window.location.origin}${window.location.pathname}?post=${postItem.id}`;
+                            setPendingShareDraft(`I shared a post with you on FACEBOOM: ${postUrl}`);
+                            setShowGuidelines(false); setShowSettings(false); setShowProfile(false);
+                            setShowNotifications(false); setShowWallet(false); setShowFriends(false);
+                            setShowModerator(false); setShowLive(false); setShowSavedPosts(false); setShowMessages(true);
+                          }} />
                       ) : profileTab === 'Friends' ? (
                         <SharedProfileFriends user={user} profileUid={user.uid} />
                       ) : (
@@ -3719,6 +3733,10 @@ function App() {
                             setShowLive(false);
                             setShowSavedPosts(false);
                             setShowMessages(true);
+                          }}
+                          onShareToTimeline={() => {
+                            setRepostComposerId(item.id);
+                            setRepostMessage('');
                           }} />
                       </div>
                     </div>
