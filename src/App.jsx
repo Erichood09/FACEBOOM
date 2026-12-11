@@ -142,7 +142,7 @@ function ProfileImageViewer({ image, label, onClose }) {
   );
 }
 
-function SharedPostPreview({ postId }) {
+function SharedPostPreview({ postId, onOpenProfile }) {
   const [source, setSource] = useState(null);
   const [unavailable, setUnavailable] = useState(false);
   useEffect(() => {
@@ -160,7 +160,7 @@ function SharedPostPreview({ postId }) {
   if (!source) return <div className="fb-repost-card"><p>{unavailable ? 'Original post unavailable.' : 'Loading original post…'}</p></div>;
   return <div className="fb-repost-card">
     <div className="fb-repost-source">
-      <strong>{source.authorName || 'FACEBOOM User'}</strong>
+      <button type="button" className="fb-member-profile-link" onClick={() => onOpenProfile?.(source.authorId)} style={{ border: 0, padding: 0, background: 'none', cursor: 'pointer', color: 'inherit', font: 'inherit', fontWeight: 700, textAlign: 'left' }}>{source.authorName || 'FACEBOOM User'}</button>
       {source.authorUsername && <span>@{source.authorUsername}</span>}
       <small>Original public post · {source.createdAt ? (source.createdAt.toDate ? source.createdAt.toDate().toLocaleString() : new Date(source.createdAt).toLocaleString()) : ''}</small>
     </div>
@@ -3003,7 +3003,7 @@ function App() {
             <div id="shared-profile-tab-panel" className="fb-profile-tab-content" role="tabpanel"
               aria-labelledby={`shared-profile-tab-${sharedProfileTab.toLowerCase()}`}>
               {sharedProfileTab === 'Posts' ? (
-                <SharedProfileTimeline user={user} profile={profile} timelineProfile={sharedProfile} profileUid={sharedProfile.uid} blockedUserIds={blockedUserIds} blockListsReady={blockListsLoadedUid === user.uid} onPostViewed={recordPostView}
+                <SharedProfileTimeline user={user} profile={profile} timelineProfile={sharedProfile} profileUid={sharedProfile.uid} blockedUserIds={blockedUserIds} blockListsReady={blockListsLoadedUid === user.uid} onPostViewed={recordPostView} onOpenProfile={openMemberProfile}
                   onShareToFaceboom={(postItem) => {
                     const postUrl = `${window.location.origin}${window.location.pathname}?post=${postItem.id}`;
                     setPendingShareDraft(`I shared a post with you on FACEBOOM: ${postUrl}`);
@@ -3330,7 +3330,7 @@ function App() {
                     <div id="my-profile-tab-panel" className="fb-profile-tab-content" role="tabpanel"
                       aria-labelledby={`my-profile-tab-${profileTab.toLowerCase()}`}>
                       {profileTab === 'Posts' ? (
-                        <SharedProfileTimeline user={user} profile={profile} timelineProfile={profile} profileUid={user.uid} blockedUserIds={blockedUserIds} blockListsReady={blockListsLoadedUid === user.uid}
+                        <SharedProfileTimeline user={user} profile={profile} timelineProfile={profile} profileUid={user.uid} blockedUserIds={blockedUserIds} blockListsReady={blockListsLoadedUid === user.uid} onOpenProfile={openMemberProfile}
                           onShareToFaceboom={(postItem) => {
                             const postUrl = `${window.location.origin}${window.location.pathname}?post=${postItem.id}`;
                             setPendingShareDraft(`I shared a post with you on FACEBOOM: ${postUrl}`);
@@ -3654,7 +3654,7 @@ function App() {
                     </p>
                   ) : null}
 
-                  {item.sharedPost?.postId && <SharedPostPreview postId={item.sharedPost.postId} />}
+                  {item.sharedPost?.postId && <SharedPostPreview postId={item.sharedPost.postId} onOpenProfile={openMemberProfile} />}
 
                   {/* DISPLAY POST PHOTO OR VIDEO */}
                   {item.mediaUrl && (
@@ -3835,9 +3835,9 @@ function App() {
 
                     {comments.filter((comment) => !comment.parentCommentId).map((comment) => (
                       <div key={comment.id} style={commentStyle}>
-                        <strong>
+                        <button type="button" className="fb-member-profile-link" onClick={() => openMemberProfile(comment.authorId)} style={{ border: 0, padding: 0, background: 'none', cursor: 'pointer', color: 'inherit', font: 'inherit', fontWeight: 700, textAlign: 'left' }}>
                           {comment.authorName || 'FACEBOOM User'}
-                        </strong>
+                        </button>
 
                         {comment.authorUsername && (
                           <span style={commentUsernameStyle}>
