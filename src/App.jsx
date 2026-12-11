@@ -347,6 +347,7 @@ function App() {
   const [blockListsLoadedUid, setBlockListsLoadedUid] = useState('');
   const [postLikes, setPostLikes] = useState({});
   const [reactionMenuPostId, setReactionMenuPostId] = useState('');
+  const [reactingPostIds, setReactingPostIds] = useState({});
   const [feedLoading, setFeedLoading] = useState(false);
   const [feedError, setFeedError] = useState('');
   const [postError, setPostError] = useState('');
@@ -395,6 +396,7 @@ function App() {
   const [commentLoadingOlder, setCommentLoadingOlder] = useState({});
   const commentHasLoadedOlderRef = useRef({});
   const [commentInputs, setCommentInputs] = useState({});
+  const [commentSubmitting, setCommentSubmitting] = useState({});
   const [replyInputs, setReplyInputs] = useState({});
   const [replyingToCommentId, setReplyingToCommentId] = useState('');
   const [commentErrors, setCommentErrors] = useState({});
@@ -1089,6 +1091,8 @@ function App() {
     setCommentsByPost({});
     setCommentCursors({});
     setCommentHasMore({});
+    setCommentSubmitting({});
+    setReactingPostIds({});
   }, [user?.uid]);
 
   // Keep a bounded live window for each expanded post. Older comments are
@@ -1657,7 +1661,8 @@ function App() {
   // reaction updates only the member's own reaction field.
   async function reactToPost(postId, reaction) {
     const allowedReactions = ['👍', '❤️', '🥰', '😂', '😮', '😢', '😡'];
-    if (!user?.uid || !allowedReactions.includes(reaction)) return;
+    if (!user?.uid || !allowedReactions.includes(reaction) || reactingPostIds[postId]) return;
+    setReactingPostIds((previous) => ({ ...previous, [postId]: true }));
     try {
       const likeRef = doc(db, 'posts', postId, 'likes', user.uid);
       const existingLike = await getDoc(likeRef);
@@ -1698,6 +1703,8 @@ function App() {
       setFeedError(err?.code === 'permission-denied'
         ? 'FACEBOOM could not save this reaction because access was denied. Check the post audience and your account status.'
         : 'Unable to update your reaction. ' + (err?.message || 'Please check your connection and try again.'));
+    } finally {
+      setReactingPostIds((previous) => ({ ...previous, [postId]: false }));
     }
   }
 
@@ -1768,6 +1775,7 @@ function App() {
       ? (replyInputs[postId]?.[parentCommentId] || '')
       : (commentInputs[postId] || '')).trim();
 
+    if (commentSubmitting[postId]) return;
     if (!commentText) {
       setCommentErrors((previous) => ({ ...previous, [postId]: 'Please write a comment first.' }));
       return;
@@ -1782,6 +1790,7 @@ function App() {
       return;
     }
     setCommentErrors((previous) => ({ ...previous, [postId]: '' }));
+    setCommentSubmitting((previous) => ({ ...previous, [postId]: true }));
     try {
       const postSnapshot = await getDoc(doc(db, 'posts', postId));
       if (!postSnapshot.exists()) throw new Error('This post is no longer available.');
@@ -1839,6 +1848,8 @@ function App() {
           ? 'FACEBOOM could not save this comment because access was denied. Check the post audience and your account status.'
           : 'Unable to publish your comment. ' + (err?.message || 'Please check your connection and try again.')
       }));
+    } finally {
+      setCommentSubmitting((previous) => ({ ...previous, [postId]: false }));
     }
   }
 
@@ -3530,17 +3541,17 @@ function App() {
 
                     <div className="fb-post-action-row" aria-label="Post actions">
                       <div className="fb-reaction-control">
-                        <button type="button" className="fb-post-action" style={likeButtonStyle} onClick={() => reactToPost(item.id, '👍')} aria-pressed={likes.likedByMe}>
+                        <button type="button" className="fb-post-action" style={likeButtonStyle} onClick={() => reactToPost(item.id, '👍')} disabled={Boolean(reactingPostIds[item.id])} aria-busy={Boolean(reactingPostIds[item.id])} aria-pressed={likes.likedByMe}>
                           {likes.likedByMe ? (likes.myReaction === '👍' ? '👍 Liked' : `${likes.myReaction} Reacted`) : '👍 Like'}
                         </button>
-                        <button type="button" className="fb-post-action fb-post-more-reactions" onClick={() => setReactionMenuPostId((current) => current === item.id ? '' : item.id)} aria-expanded={reactionMenuPostId === item.id} aria-label="More reactions">More</button>
+                        <button type="button" className="fb-post-action fb-post-more-reactions" onClick={() => setReactionMenuPostId((current) => current === item.id ? '' : item.id)} disabled={Boolean(reactingPostIds[item.id])} aria-expanded={reactionMenuPostId === item.id} aria-label="More reactions">More</button>
                         {reactionMenuPostId === item.id && (
                           <div className="fb-reaction-picker" role="group" aria-label="Choose your reaction">
                             {[
                               ['👍', 'Like'], ['❤️', 'Love'], ['🥰', 'Care'],
                               ['😂', 'Haha'], ['😮', 'Wow'], ['😢', 'Sad'], ['😡', 'Angry']
                             ].map(([emoji, label]) => (
-                              <button key={emoji} type="button" title={label} aria-label={label} aria-pressed={likes.myReaction === emoji && likes.likedByMe} onClick={() => reactToPost(item.id, emoji)}>{emoji}</button>
+                              <button key={emoji} type="button" title={label} aria-label={label} disabled={Boolean(reactingPostIds[item.id])} aria-pressed={likes.myReaction === emoji && likes.likedByMe} onClick={() => reactToPost(item.id, emoji)}>{emoji}</button>
                             ))}
                           </div>
                         )}
@@ -3741,7 +3752,7 @@ function App() {
                             />
                             <div className="fb-comment-reply-actions">
                               <small>{(replyInputs[item.id]?.[comment.id] || '').length}/2000</small>
-                              <button type="button" onClick={() => addComment(item.id, comment.id)}>Post reply</button>
+                              <button type="button" disabled={Boolean(commentSubmitting[item.id]) || !(replyInputs[item.id]?.[comment.id] || '').trim()} onClick={() => addComment(item.id, comment.id)}>{commentSubmitting[item.id] ? 'Posting...' : 'Post reply'}</button>
                             </div>
                           </div>
                         )}
@@ -3822,9 +3833,10 @@ function App() {
                     <button
                       type="button"
                       style={commentButtonStyle}
+                      disabled={Boolean(commentSubmitting[item.id]) || !(commentInputs[item.id] || '').trim()}
                       onClick={() => addComment(item.id)}
                     >
-                      Post Comment
+                      {commentSubmitting[item.id] ? 'Posting...' : 'Post Comment'}
                     </button>
                   </div>
                   )}
