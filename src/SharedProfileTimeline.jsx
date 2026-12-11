@@ -93,8 +93,7 @@ export default function SharedProfileTimeline({ user, profile, timelineProfile, 
           ? [getDocs(query(
             postsRef,
             where('authorId', '==', profileUid),
-            orderBy('createdAt', 'desc'),
-            limit(30)
+            limit(100)
           ))]
           : [getDocs(query(
             postsRef,
