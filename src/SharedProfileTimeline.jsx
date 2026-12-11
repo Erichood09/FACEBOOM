@@ -276,6 +276,12 @@ export default function SharedProfileTimeline({ user, profile, timelineProfile, 
       };
       // Persist the comment independently of optional notification delivery.
       await setDoc(commentRef, comment);
+      const savedComment = { id: commentRef.id, ...comment, createdAt: new Date() };
+      setCommentsByPost((previous) => {
+        const current = previous[post.id] || [];
+        if (current.some((item) => item.id === commentRef.id)) return previous;
+        return { ...previous, [post.id]: [...current, savedComment] };
+      });
       if (source.authorId && source.authorId !== user.uid) {
         try {
           await setDoc(doc(collection(db, 'users', source.authorId, 'notifications')), {
