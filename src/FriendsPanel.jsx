@@ -20,7 +20,24 @@ import {
 import { db } from './firebase';
 import SafetyActions from './SafetyActions';
 import ShareActions from './ShareActions';
-import PresenceIndicator from './PresenceIndicator';
+
+function PresenceIndicator({ uid }) {
+  const [online, setOnline] = useState(false);
+  useEffect(() => {
+    if (!uid) {
+      setOnline(false);
+      return undefined;
+    }
+    const unsubscribe = onSnapshot(doc(db, 'users', uid, 'presence', 'current'), (snapshot) => {
+      const data = snapshot.exists() ? snapshot.data() : null;
+      const lastActive = data?.lastActiveAt?.toMillis?.() || 0;
+      setOnline(Boolean(data?.isOnline && lastActive && Date.now() - lastActive < 130000));
+    }, () => setOnline(false));
+    return () => unsubscribe();
+  }, [uid]);
+  if (!online) return null;
+  return <span className="fb-presence-indicator"><i aria-hidden="true" />Active now</span>;
+}
 
 const publicProfile = (data, uid) => ({
   uid,
