@@ -1996,6 +1996,7 @@ test('a first message and both inbox summaries can be created atomically', async
 
 
 test('suspended members cannot create posts or update their profile, while expired suspensions regain access', async () => {
+  await seed('users/alice/settings/privacy', { futurePosts: 'Friends' });
   await seed('users/alice', {
     accountStatus: 'suspended',
     suspensionUntil: new Date(Date.now() + 60 * 60 * 1000),
@@ -3485,6 +3486,7 @@ test('members can reply to an existing top-level comment but cannot create neste
 
 
 test('members can repost only a reference to an existing public post', async () => {
+  await seed('users/bob/settings/privacy', { futurePosts: 'Friends' });
   await seed('posts/public-original', {
     authorId: 'alice', authorName: 'Alice', authorUsername: 'alice',
     authorPhotoURL: 'https://example.com/alice.png', text: 'A public announcement',
