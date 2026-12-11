@@ -32,6 +32,59 @@ export default function SettingsPanel({ user, onBack, onConnectFacebook, faceboo
   const [error, setError] = useState('');
   const [appeals, setAppeals] = useState([]);
   const [appealsLoading, setAppealsLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
+  const [exportMessage, setExportMessage] = useState('');
+
+  async function downloadMyInformation() {
+    if (exporting) return;
+    setExporting(true);
+    setExportMessage('');
+    try {
+      const [publicProfile, profileDetails, privacySettings, authoredPosts, authoredStories, friends, savedPosts] = await Promise.all([
+        getDoc(doc(db, 'publicProfiles', user.uid)),
+        getDoc(doc(db, 'profileDetails', user.uid)),
+        getDoc(doc(db, 'users', user.uid, 'settings', 'privacy')),
+        getDocs(query(collection(db, 'posts'), where('authorId', '==', user.uid))),
+        getDocs(query(collection(db, 'stories'), where('authorId', '==', user.uid))),
+        getDocs(collection(db, 'users', user.uid, 'friends')),
+        getDocs(collection(db, 'users', user.uid, 'savedPosts'))
+      ]);
+      const exportData = {
+        exportedAt: new Date().toISOString(),
+        account: {
+          uid: user.uid,
+          email: user.email || '',
+          displayName: user.displayName || ''
+        },
+        profile: publicProfile.exists() ? publicProfile.data() : null,
+        profileDetails: profileDetails.exists() ? profileDetails.data() : null,
+        privacySettings: privacySettings.exists() ? privacySettings.data() : null,
+        posts: authoredPosts.docs.map(item => ({ id: item.id, ...item.data() })),
+        stories: authoredStories.docs.map(item => ({ id: item.id, ...item.data() })),
+        savedPosts: savedPosts.docs.map(item => ({ id: item.id, ...item.data() })),
+        friends: friends.docs.map(item => ({ uid: item.id, ...item.data() })),
+        exportNotes: [
+          'This file contains profile information, privacy settings, posts and Stories authored by this account, saved-post references, and the account friend list.',
+          'Private messages, notification history, and the original media files are not included. Media links stored on posts may be present.'
+        ]
+      };
+      const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+      const downloadUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = downloadUrl;
+      link.download = `faceboom-information-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(downloadUrl);
+      setExportMessage('Your information file has been prepared on this device.');
+    } catch (exportError) {
+      console.error('Download account information:', exportError);
+      setExportMessage('We could not prepare your information file. Please try again.');
+    } finally {
+      setExporting(false);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -145,6 +198,14 @@ export default function SettingsPanel({ user, onBack, onConnectFacebook, faceboo
       <Section title="Privacy and Activity">
         <ToggleSetting label="Show when you're active" help="Online presence is not implemented yet, so this setting cannot currently change what others see." checked={settings.activeStatus} disabled onChange={v => update('activeStatus', v)} />
         <ToggleSetting label="Show read receipts" help="When off, message senders won't be told that you have read their messages." checked={settings.readReceipts} onChange={v => update('readReceipts', v)} />
+      </Section>
+      <Section title="Download your information">
+        <p>Get a copy of your profile details, privacy settings, posts you created, and your friend list as a JSON file.</p>
+        <p>Private messages, notification history, and original media files are not included. Media links saved with your posts may appear in the file.</p>
+        <button type="button" onClick={downloadMyInformation} disabled={exporting}>
+          {exporting ? 'Preparing your information...' : 'Download your information'}
+        </button>
+        {exportMessage && <p role="status">{exportMessage}</p>}
       </Section>
       <Section title="Your account appeals">
         <p>Review the latest status of appeals submitted from this account, including decisions after an account restriction has been lifted.</p>
