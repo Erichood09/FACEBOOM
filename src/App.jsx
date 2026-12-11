@@ -169,11 +169,6 @@ function SharedPostPreview({ postId }) {
       {source.mediaType === 'video'
         ? <div className="fb-video-share-container">
             <video src={source.mediaUrl} controls preload="metadata">Your browser does not support video playback.</video>
-            <div className="fb-video-share-overlay">
-              <ShareActions compact title={`FACEBOOM video by ${source.authorName || 'a member'}`}
-                text={source.text || 'Watch this video on FACEBOOM.'}
-                url={`${window.location.origin}${window.location.pathname}?post=${source.id}`} />
-            </div>
           </div>
         : <img src={source.mediaUrl} alt="Original shared post attachment" loading="lazy" />}
     </div>}
