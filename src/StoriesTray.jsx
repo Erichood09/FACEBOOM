@@ -589,8 +589,12 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
             type="file"
             accept="image/*,video/mp4,video/quicktime"
             onChange={(event) => {
-              setFile(event.target.files?.[0] || null);
-              event.target.value = '';
+              // Capture the File before resetting the native input. Mobile
+              // gallery providers sometimes omit the MIME type; the uploader
+              // also checks the file extension for supported media.
+              const selectedFile = event.currentTarget.files?.[0] || null;
+              setFile(selectedFile);
+              event.currentTarget.value = '';
               setError('');
               setNotice('');
             }}
