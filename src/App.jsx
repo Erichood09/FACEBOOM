@@ -1655,8 +1655,8 @@ function App() {
     try {
       const privacySnapshot = await getDoc(doc(db, 'users', user.uid, 'settings', 'privacy'));
       const audience = privacySnapshot.exists()
-        ? (privacySnapshot.data().futurePosts || 'Friends')
-        : 'Friends';
+        ? (privacySnapshot.data().futurePosts || 'Public')
+        : 'Public';
       let uploadedMedia = null;
 
       if (mediaFile) {
@@ -1852,8 +1852,8 @@ function App() {
 
       const privacySnapshot = await getDoc(doc(db, 'users', user.uid, 'settings', 'privacy'));
       const audience = privacySnapshot.exists()
-        ? (privacySnapshot.data().futurePosts || 'Friends')
-        : 'Friends';
+        ? (privacySnapshot.data().futurePosts || 'Public')
+        : 'Public';
       const sharedPost = { postId: postItem.id };
 
       await addDoc(collection(db, 'posts'), {
