@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  collection, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where
+  addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { filterBlockedActors } from './blockPrivacy';
@@ -11,7 +11,7 @@ function postTime(value) {
   return date && !Number.isNaN(date.getTime()) ? date.toLocaleString() : '';
 }
 
-export default function SharedProfileTimeline({ user, profile, timelineProfile, profileUid, blockedUserIds = [], blockListsReady = false, onPostViewed }) {
+export default function SharedProfileTimeline({ user, profile, timelineProfile, profileUid, blockedUserIds = [], blockListsReady = false, onPostViewed, onShareToFaceboom }) {
   const [posts, setPosts] = useState([]);
   const [status, setStatus] = useState('loading');
   const [refreshVersion, setRefreshVersion] = useState(0);
@@ -21,6 +21,7 @@ export default function SharedProfileTimeline({ user, profile, timelineProfile, 
   const [commentInputs, setCommentInputs] = useState({});
   const [commentErrors, setCommentErrors] = useState({});
   const [busyPostIds, setBusyPostIds] = useState({});
+  const [shareStatus, setShareStatus] = useState('');
   const [reactionMenuPostId, setReactionMenuPostId] = useState('');
   const postViewObserversRef = useRef(new Map());
   const viewedPostIdsRef = useRef(new Set());
@@ -257,6 +258,33 @@ export default function SharedProfileTimeline({ user, profile, timelineProfile, 
     }
   }
 
+  async function shareToTimeline(post) {
+    if (!user?.uid || !post?.id) return;
+    setShareStatus('');
+    try {
+      const sourceSnapshot = await getDoc(doc(db, 'posts', post.id));
+      if (!sourceSnapshot.exists()) throw new Error('This post is no longer available.');
+      const source = sourceSnapshot.data();
+      if (source.audience !== 'Public') throw new Error('Only public posts can be shared to your timeline.');
+      const privacySnapshot = await getDoc(doc(db, 'users', user.uid, 'settings', 'privacy'));
+      const audience = privacySnapshot.exists() ? (privacySnapshot.data().futurePosts || 'Public') : 'Public';
+      await addDoc(collection(db, 'posts'), {
+        authorId: user.uid,
+        authorName: profile?.fullName || user.displayName || 'FACEBOOM Member',
+        authorUsername: profile?.username || '',
+        authorPhotoURL: profile?.photoURL || '',
+        text: '',
+        audience,
+        createdAt: serverTimestamp(),
+        sharedPost: { postId: post.id }
+      });
+      setShareStatus('Shared to your timeline.');
+    } catch (error) {
+      console.warn('Profile timeline share failed:', error);
+      setShareStatus(error.message || 'This post could not be shared. Please try again.');
+    }
+  }
+
   async function addProfileComment(post) {
     const value = (commentInputs[post.id] || '').trim();
     if (!value) {
@@ -341,7 +369,7 @@ export default function SharedProfileTimeline({ user, profile, timelineProfile, 
                   <img src={post.mediaUrl} alt="Post attachment" loading="lazy" />}
               </div>
             )}
-            <div className="fb-shared-post-actions" style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', padding: '10px 0', borderTop: '1px solid #e5e7eb' }}>
+            <div className="fb-shared-post-actions fb-post-action-row" aria-label="Post actions">
               <div className="fb-reaction-control">
                 <button type="button" className="fb-post-action" onClick={() => reactToPost(post, '👍')} disabled={!blockListsReady || busyPostIds[post.id]}
                   aria-pressed={Boolean(likesByPost[post.id]?.likedByMe)}>
@@ -362,9 +390,18 @@ export default function SharedProfileTimeline({ user, profile, timelineProfile, 
                   </div>
                 )}
               </div>
-              <button type="button" onClick={() => setExpandedComments((previous) => ({ ...previous, [post.id]: !previous[post.id] }))}
+              <button type="button" className="fb-post-action fb-post-comment-action" onClick={() => setExpandedComments((previous) => ({ ...previous, [post.id]: !previous[post.id] }))}
                 aria-expanded={Boolean(expandedComments[post.id])}>💬 Comments</button>
+              <div className="fb-post-share-action">
+                <ShareActions compact
+                  title={`FACEBOOM post by ${post.authorName || 'a member'}`}
+                  text={post.text || 'See this photo or video on FACEBOOM.'}
+                  url={`${window.location.origin}${window.location.pathname}?post=${post.id}`}
+                  onShareToFaceboom={() => onShareToFaceboom?.(post)}
+                  onShareToTimeline={post.audience === 'Public' ? () => shareToTimeline(post) : undefined} />
+              </div>
             </div>
+            {shareStatus && <p className="fb-post-share-status" role="status" aria-live="polite">{shareStatus}</p>}
             {commentErrors[post.id] && <p role="alert">{commentErrors[post.id]}</p>}
             {expandedComments[post.id] && (
               <div className="fb-shared-post-comments">
