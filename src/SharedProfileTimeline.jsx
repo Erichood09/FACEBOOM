@@ -11,7 +11,7 @@ function postTime(value) {
   return date && !Number.isNaN(date.getTime()) ? date.toLocaleString() : '';
 }
 
-export default function SharedProfileTimeline({ user, profile, profileUid, blockedUserIds = [], blockListsReady = false, onPostViewed }) {
+export default function SharedProfileTimeline({ user, profile, timelineProfile, profileUid, blockedUserIds = [], blockListsReady = false, onPostViewed }) {
   const [posts, setPosts] = useState([]);
   const [status, setStatus] = useState('loading');
   const [refreshVersion, setRefreshVersion] = useState(0);
@@ -20,7 +20,7 @@ export default function SharedProfileTimeline({ user, profile, profileUid, block
   const [expandedComments, setExpandedComments] = useState({});
   const [commentInputs, setCommentInputs] = useState({});
   const [commentErrors, setCommentErrors] = useState({});
-  const [busyPostId, setBusyPostId] = useState('');
+  const [busyPostIds, setBusyPostIds] = useState({});
   const [reactionMenuPostId, setReactionMenuPostId] = useState('');
   const postViewObserversRef = useRef(new Map());
   const viewedPostIdsRef = useRef(new Set());
@@ -189,8 +189,8 @@ export default function SharedProfileTimeline({ user, profile, profileUid, block
 
   async function reactToPost(post, reaction = '👍') {
     const allowedReactions = ['👍', '❤️', '🥰', '😂', '😮', '😢', '😡'];
-    if (!user?.uid || !blockListsReady || busyPostId || !allowedReactions.includes(reaction)) return;
-    setBusyPostId(post.id);
+    if (!user?.uid || !blockListsReady || busyPostIds[post.id] || !allowedReactions.includes(reaction)) return;
+    setBusyPostIds((previous) => ({ ...previous, [post.id]: true }));
     try {
       const likeRef = doc(db, 'posts', post.id, 'likes', user.uid);
       const current = await getDoc(likeRef);
@@ -223,7 +223,7 @@ export default function SharedProfileTimeline({ user, profile, profileUid, block
       console.warn('Profile post reaction failed:', error);
       setCommentErrors((previous) => ({ ...previous, [post.id]: 'Your reaction could not be saved. Please try again.' }));
     } finally {
-      setBusyPostId('');
+      setBusyPostIds((previous) => ({ ...previous, [post.id]: false }));
     }
   }
 
@@ -233,8 +233,8 @@ export default function SharedProfileTimeline({ user, profile, profileUid, block
       setCommentErrors((previous) => ({ ...previous, [post.id]: 'Write a comment first.' }));
       return;
     }
-    if (value.length > 2000 || !blockListsReady || busyPostId) return;
-    setBusyPostId(post.id);
+    if (value.length > 2000 || !blockListsReady || busyPostIds[post.id]) return;
+    setBusyPostIds((previous) => ({ ...previous, [post.id]: true }));
     setCommentErrors((previous) => ({ ...previous, [post.id]: '' }));
     try {
       const parent = await getDoc(doc(db, 'posts', post.id));
@@ -263,7 +263,7 @@ export default function SharedProfileTimeline({ user, profile, profileUid, block
       console.warn('Profile post comment failed:', error);
       setCommentErrors((previous) => ({ ...previous, [post.id]: 'Your comment could not be published. Please try again.' }));
     } finally {
-      setBusyPostId('');
+      setBusyPostIds((previous) => ({ ...previous, [post.id]: false }));
     }
   }
 
@@ -283,9 +283,12 @@ export default function SharedProfileTimeline({ user, profile, profileUid, block
         posts.length === 0 ? <p>No posts to show yet.</p> :
         posts.map(post => (
           <article className="fb-shared-timeline-post" key={post.id} ref={(node) => observePost(node, post)}>
-            <header>
-              <strong>{post.authorName || 'FACEBOOM Member'}</strong>
-              <small>{postTime(post.createdAt)}</small>
+            <header className="fb-shared-timeline-post-header">
+              {timelineProfile?.photoURL ? <img className="fb-shared-timeline-avatar" src={timelineProfile.photoURL} alt="" onError={(event) => { event.currentTarget.style.display = 'none'; }} /> : <span className="fb-shared-timeline-avatar fb-shared-timeline-avatar-fallback">{(timelineProfile?.fullName || post.authorName || 'F').charAt(0).toUpperCase()}</span>}
+              <div><strong>{timelineProfile?.fullName || post.authorName || 'FACEBOOM Member'}</strong>
+                {timelineProfile?.username && <small>@{timelineProfile.username}</small>}
+                <small>{postTime(post.createdAt)}</small>
+              </div>
             </header>
             {post.text && <p>{post.text}</p>}
             {post.mediaUrl && (
@@ -304,12 +307,12 @@ export default function SharedProfileTimeline({ user, profile, profileUid, block
             )}
             <div className="fb-shared-post-actions" style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', padding: '10px 0', borderTop: '1px solid #e5e7eb' }}>
               <div className="fb-reaction-control">
-                <button type="button" className="fb-post-action" onClick={() => reactToPost(post, '👍')} disabled={!blockListsReady || busyPostId === post.id}
+                <button type="button" className="fb-post-action" onClick={() => reactToPost(post, '👍')} disabled={!blockListsReady || busyPostIds[post.id]}
                   aria-pressed={Boolean(likesByPost[post.id]?.likedByMe)}>
                   {likesByPost[post.id]?.likedByMe ? (likesByPost[post.id]?.myReaction === '👍' ? '👍 Liked' : `${likesByPost[post.id]?.myReaction} Reacted`) : '👍 Like'} · {likesByPost[post.id]?.count || 0}
                 </button>
                 <button type="button" className="fb-post-action fb-post-more-reactions" onClick={() => setReactionMenuPostId((current) => current === post.id ? '' : post.id)}
-                  disabled={!blockListsReady || busyPostId === post.id} aria-expanded={reactionMenuPostId === post.id} aria-label="More reactions">More</button>
+                  disabled={!blockListsReady || busyPostIds[post.id]} aria-expanded={reactionMenuPostId === post.id} aria-label="More reactions">More</button>
                 {reactionMenuPostId === post.id && (
                   <div className="fb-reaction-picker" role="group" aria-label="Choose your reaction">
                     {[
@@ -318,7 +321,7 @@ export default function SharedProfileTimeline({ user, profile, profileUid, block
                     ].map(([emoji, label]) => (
                       <button key={emoji} type="button" title={label} aria-label={label}
                         aria-pressed={likesByPost[post.id]?.myReaction === emoji && likesByPost[post.id]?.likedByMe}
-                        disabled={!blockListsReady || busyPostId === post.id} onClick={() => reactToPost(post, emoji)}>{emoji}</button>
+                        disabled={!blockListsReady || busyPostIds[post.id]} onClick={() => reactToPost(post, emoji)}>{emoji}</button>
                     ))}
                   </div>
                 )}
@@ -339,10 +342,10 @@ export default function SharedProfileTimeline({ user, profile, profileUid, block
                 <form onSubmit={(event) => { event.preventDefault(); addProfileComment(post); }}>
                   <label htmlFor={`profile-comment-${post.id}`} style={{ position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clip: 'rect(0,0,0,0)', whiteSpace: 'nowrap', border: 0 }}>Write a comment</label>
                   <input id={`profile-comment-${post.id}`} value={commentInputs[post.id] || ''} maxLength={2000}
-                    placeholder="Write a comment..." disabled={!blockListsReady || busyPostId === post.id}
+                    placeholder="Write a comment..." disabled={!blockListsReady || busyPostIds[post.id]}
                     onChange={(event) => setCommentInputs((previous) => ({ ...previous, [post.id]: event.target.value }))} />
-                  <button type="submit" disabled={!blockListsReady || busyPostId === post.id || !(commentInputs[post.id] || '').trim()}>
-                    {busyPostId === post.id ? 'Posting…' : 'Comment'}
+                  <button type="submit" disabled={!blockListsReady || busyPostIds[post.id] || !(commentInputs[post.id] || '').trim()}>
+                    {busyPostIds[post.id] ? 'Posting…' : 'Comment'}
                   </button>
                 </form>
                 {(commentsByPost[post.id] || []).length >= 30 && <small>Showing the latest 30 comments.</small>}
