@@ -1,39 +1,41 @@
 # Inbox and friend-request listener volume audit
 
-## Findings
+**Status:** The three original findings below are resolved in the current `main` source. This document was stale and has been corrected after a source review on 2026-12-11.
 
-### 1. Messenger inbox listener reads every conversation summary
+## 1. Messenger inbox listener — bounded live window implemented
 
-`src/MessagesPanel.jsx` subscribes to the signed-in member's complete `users/{uid}/inbox` collection, ordered by `updatedAt`, without a query limit. The inbox summary count can grow throughout the lifetime of an account, so each initial listener load and subsequent listener maintenance can include an ever-growing set of conversation documents.
+`src/MessagesPanel.jsx` subscribes to the signed-in member's own `users/{uid}/inbox` path ordered by `updatedAt` descending with `limit(50)`. Older conversations are fetched separately in pages of 50 using `startAfter(inboxCursorRef.current)`. The client merges pages by conversation ID and sorts the combined result for display.
 
-The individual conversation message listener is already bounded to the latest 50 messages with cursor-based older-message loading. That does not bound the separate inbox-summary listener.
+The latest 50 remain live. Once older pages have been loaded, the pagination cursor is held rather than reset by each new snapshot, avoiding a moving cursor that could skip or duplicate older entries. The inbox remains hidden until both block-list directions have loaded successfully; blocked conversations are filtered before previews render.
 
-**Safe direction:** introduce inbox pagination using a stable `updatedAt` ordering plus a deterministic document-ID tie-breaker, retain a small real-time window for the newest conversations, and load older summaries with `startAfter`. Preserve the existing block-list gate before rendering previews. Ensure a conversation that becomes active moves into the live window without duplicating or losing older entries.
+The individual conversation listener is also bounded to the latest 50 messages, with older messages loaded by cursor.
 
-### 2. Friends panel subscribes to all historical friend-request records
+**Remaining verification:** the source has a bounded first page and cursor-based pagination. A signed-in two-account browser test and production-scale listener/read measurement have not been performed.
 
-`src/FriendsPanel.jsx` creates incoming and outgoing real-time queries filtered by `toUid` / `fromUid`, then filters to `status === 'pending'` in the client callback. Accepted and other historical request documents therefore still enter the listener even though those two UI lists only display pending requests.
+## 2. Friend-request listeners — server-side pending filter implemented
 
-The same component separately reads accepted requests during an explicit unfriend/cleanup action. That cleanup path has a different purpose and must not be accidentally removed when optimizing the live pending-request listeners.
+`src/FriendsPanel.jsx` now constrains incoming requests by both `toUid == user.uid` and `status == 'pending'`, and outgoing requests by both `fromUid == user.uid` and `status == 'pending'`. Historical accepted/rejected records are therefore not transferred by the live pending-request listeners.
 
-**Safe direction:** after validating Firestore query authorization and required composite indexes in the emulator, constrain the two live listeners to `status == 'pending'` server-side. Keep the explicit cleanup lookup for accepted records and preserve deterministic request IDs and the existing block checks. Do not add an arbitrary limit that could hide pending requests.
+The Firestore `friendRequests` list rule authorizes only records where the signed-in member is the sender or recipient and neither side has blocked the other. The query predicates narrow those authorized records to the current member's pending inbox/outbox. The explicit accepted-request cleanup path remains separate and was not removed.
 
-### 3. Friends list listener is also unbounded
+**Remaining verification:** automated Firestore rules tests run in CI; no production two-account browser test was performed for this audit update.
 
-`src/FriendsPanel.jsx` subscribes to the complete `users/{uid}/friends` subcollection. This is currently used to populate the member's friends list and related UI. As the list grows, its initial read and real-time listener set grow with it.
+## 3. Friends list listener — bounded page implemented
 
-**Safe direction:** use cursor-based friend-list pagination and a bounded recent/first page, with a deliberate refresh strategy for changes outside the loaded page. Preserve full friend access through pagination; do not cap the total number of friends or silently omit older entries.
+`src/FriendsPanel.jsx` subscribes to the first 50 friends ordered by `friendSince` descending and document ID ascending. Older friends are retrieved through a cursor-based page loader. This preserves access to the complete list without subscribing to the entire friends subcollection at once.
+
+**Remaining verification:** source-level pagination is present. No large-account load test or production read-volume measurement was performed.
 
 ## Regression and performance coverage
 
-- The newest inbox conversations remain ordered correctly as messages arrive, including equal activity timestamps.
-- Older inbox pages can be loaded without duplicates, gaps, or jumping rows.
-- Blocked conversations remain hidden before any inbox preview is rendered.
-- Pending incoming and outgoing requests remain complete and update in real time.
-- Accepted-request cleanup still removes the correct historical request records.
-- The friends list can be traversed fully, and new friendships appear without duplicate entries.
-- Listener document counts stay bounded to the active page/window rather than total account history.
+- Keep the inbox live window bounded at 50 and preserve stable cursor pagination for older conversations.
+- Verify a conversation that receives a new message moves into the live window without losing older entries or duplicating rows.
+- Keep blocked conversations hidden until both block directions are loaded; fail closed on block-list errors.
+- Keep incoming and outgoing friend-request listeners filtered by `status == 'pending'`.
+- Preserve deterministic friend-request IDs, block checks, and accepted-request cleanup.
+- Keep the friends list traversable through pagination without silently capping the total number of friends.
+- Measure listener document counts and read volume with accounts containing large inboxes and friend lists before claiming production-scale performance.
 
 ## Scope and safety
 
-This is a source-level scalability audit, not a measured production incident. No application code, Firestore rules, indexes, data, credentials, IAM, billing, or deployment were changed. No arbitrary query limits are proposed as a substitute for pagination. Any server-side pending-request filter must first be verified against the current Firestore rules and emulator tests.
+This correction updates documentation only. No application code, Firestore rules, indexes, user data, credentials, IAM, billing, or deployment settings are changed. The findings are based on source inspection and the existing automated test suite; they are not a substitute for signed-in browser tests or production performance measurements.
