@@ -3954,34 +3954,45 @@ function App() {
                       </div>
                     ))}
 
-                    {/* WRITE COMMENT */}
-                    <textarea
-                      style={commentInputStyle}
-                      placeholder="Write a comment..."
-                      value={commentInputs[item.id] || ''}
-                      maxLength={2000}
-                      aria-label="Write a comment"
-                      inputMode="text"
-                      enterKeyHint="send"
-                      autoComplete="off"
-                      onPointerDown={(event) => event.currentTarget.focus()}
-                      onClick={(event) => event.currentTarget.focus()}
-                      onChange={(e) =>
-                        setCommentInputs((previous) => ({
-                          ...previous,
-                          [item.id]: e.target.value
-                        }))
-                      }
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-                          event.preventDefault();
-                          addComment(item.id);
+                    {/* FACEBOOK LITE INLINE COMMENT COMPOSER */}
+                    <div className="fb-comment-composer">
+                      <textarea
+                        className="fb-comment-composer-input"
+                        placeholder="Write a comment..."
+                        value={commentInputs[item.id] || ''}
+                        maxLength={2000}
+                        aria-label="Write a comment"
+                        inputMode="text"
+                        enterKeyHint="send"
+                        autoComplete="off"
+                        rows={1}
+                        onPointerDown={(event) => event.currentTarget.focus()}
+                        onClick={(event) => event.currentTarget.focus()}
+                        onChange={(e) =>
+                          setCommentInputs((previous) => ({
+                            ...previous,
+                            [item.id]: e.target.value
+                          }))
                         }
-                      }}
-                    />
-
-                    <small style={{ color: '#777' }}>
-                      {(commentInputs[item.id] || '').length}/2000 characters
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+                            event.preventDefault();
+                            addComment(item.id);
+                          }
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="fb-comment-composer-send"
+                        aria-label="Post comment"
+                        disabled={Boolean(commentSubmitting[item.id]) || !(commentInputs[item.id] || '').trim()}
+                        onClick={() => addComment(item.id)}
+                      >
+                        {commentSubmitting[item.id] ? '…' : 'Post'}
+                      </button>
+                    </div>
+                    <small className="fb-comment-composer-count">
+                      {(commentInputs[item.id] || '').length}/2000
                     </small>
 
                     {commentErrors[item.id] && (
@@ -3989,15 +4000,6 @@ function App() {
                         {commentErrors[item.id]}
                       </p>
                     )}
-
-                    <button
-                      type="button"
-                      style={commentButtonStyle}
-                      disabled={Boolean(commentSubmitting[item.id]) || !(commentInputs[item.id] || '').trim()}
-                      onClick={() => addComment(item.id)}
-                    >
-                      {commentSubmitting[item.id] ? 'Posting...' : 'Post Comment'}
-                    </button>
                   </div>
                   )}
                 </article>
