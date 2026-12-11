@@ -4009,3 +4009,36 @@ body { background: var(--fb-page); color: var(--fb-text); }
   .fb-comment-composer-input { min-height: 38px; padding: 9px 10px; }
   .fb-comment-composer-send { min-width: 48px; padding-inline: 10px; }
 }
+
+
+/* Mobile form ergonomics: prevent browser focus zoom and keep controls easy to tap. */
+@media (max-width: 760px) {
+  .fb-app-shell input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  .fb-app-shell select,
+  .fb-app-shell textarea {
+    font-size: 16px;
+  }
+  .fb-app-shell input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  .fb-app-shell select {
+    min-height: 42px;
+  }
+  .fb-app-shell form button,
+  .fb-app-shell .fb-comment-composer-send {
+    min-height: 42px;
+  }
+  .fb-comment-composer-input {
+    min-height: 42px;
+    font-size: 16px;
+  }
+  .fb-messenger-chat form input {
+    min-height: 42px;
+    font-size: 16px;
+  }
+}
+.fb-app-shell input:focus-visible,
+.fb-app-shell select:focus-visible,
+.fb-app-shell textarea:focus-visible,
+.fb-app-shell form button:focus-visible {
+  outline: 2px solid #1877f2;
+  outline-offset: 2px;
+}
