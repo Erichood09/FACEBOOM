@@ -3,7 +3,7 @@ import { collection, doc, getDoc, getDocs, limit, orderBy, query, setDoc, server
 import { db } from './firebase';
 
 const defaults = {
-  futurePosts: 'Friends', storyAudience: 'Friends', friendsList: 'Only me',
+  futurePosts: 'Public', storyAudience: 'Friends', friendsList: 'Only me',
   profileDetails: 'Public', taggedPosts: 'Friends', whoCanPostOnTimeline: 'Friends',
   whoCanSendRequests: 'Everyone', whoCanMessage: 'Friends', emailLookup: 'Friends',
   phoneLookup: 'Only me', searchEngineLink: false, timelineReview: true, tagReview: true,
