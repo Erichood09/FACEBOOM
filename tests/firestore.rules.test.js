@@ -52,6 +52,31 @@ async function seed(path, data) {
   });
 }
 
+test('online presence is readable only by accepted unblocked friends and writable only by its owner', async () => {
+  await seed('users/alice/friends/bob', { uid: 'bob', fullName: 'Bob' });
+  await seed('users/bob/friends/alice', { uid: 'alice', fullName: 'Alice' });
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  const malloryDb = testEnv.authenticatedContext('mallory').firestore();
+  const alicePresence = doc(aliceDb, 'users/alice/presence/current');
+
+  await assertSucceeds(setDoc(alicePresence, {
+    isOnline: true,
+    lastActiveAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(getDoc(doc(bobDb, 'users/alice/presence/current')));
+  await assertFails(getDoc(doc(malloryDb, 'users/alice/presence/current')));
+  await assertFails(setDoc(doc(bobDb, 'users/alice/presence/current'), {
+    isOnline: false,
+    lastActiveAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }));
+
+  await seed('users/alice/blocked/bob', { uid: 'bob', createdAt: new Date() });
+  await assertFails(getDoc(doc(bobDb, 'users/alice/presence/current')));
+});
+
 test('a member can read their friends in bounded cursor pages but other members cannot', async () => {
   const firstTime = new Date('2026-02-03T00:00:00.000Z');
   const secondTime = new Date('2026-02-02T00:00:00.000Z');

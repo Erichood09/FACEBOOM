@@ -165,6 +165,29 @@ service cloud.firestore {
 
       allow delete: if false;
 
+      // Presence is private to the account owner and accepted, unblocked friends.
+      // Only the owner can publish their own online state.
+      match /presence/{presenceId} {
+        allow get: if activeMember() && (
+          ownsUser(userId)
+          || (
+            presenceId == 'current'
+            && exists(/databases/$(database)/documents/users/$(userId)/friends/$(request.auth.uid))
+            && exists(/databases/$(database)/documents/users/$(request.auth.uid)/friends/$(userId))
+            && !blockedEither(userId, request.auth.uid)
+          )
+        );
+        allow list: if false;
+        allow create, update: if ownsUser(userId)
+          && activeMember()
+          && presenceId == 'current'
+          && request.resource.data.isOnline is bool
+          && request.resource.data.lastActiveAt == request.time
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.keys().hasOnly(['isOnline', 'lastActiveAt', 'updatedAt']);
+        allow delete: if false;
+      }
+
       // Owner-controlled privacy, messaging and notification preferences.
       match /settings/{settingId} {
         allow read: if ownsUser(userId) && activeMember();

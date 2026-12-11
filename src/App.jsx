@@ -313,6 +313,69 @@ function App() {
   const [sharedProfileTab, setSharedProfileTab] = useState('Posts');
   const [sharedPostId, setSharedPostId] = useState(() => new URLSearchParams(window.location.search).get('post') || '');
   const [sharedPostLookupDone, setSharedPostLookupDone] = useState(false);
+  // Publish a lightweight online signal for confirmed friends. The Firestore
+  // rules restrict presence reads to the owner and accepted, unblocked friends.
+  useEffect(() => {
+    if (!user?.uid) return undefined;
+    let active = true;
+    let enabled = true;
+    let heartbeat = null;
+    const presenceRef = doc(db, 'users', user.uid, 'presence', 'current');
+    const publish = async (isOnline) => {
+      if (!active) return;
+      try {
+        await setDoc(presenceRef, {
+          isOnline: Boolean(isOnline && enabled && document.visibilityState === 'visible'),
+          lastActiveAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+      } catch (presenceError) {
+        console.warn('Update online presence:', presenceError);
+      }
+    };
+    const stopHeartbeat = () => {
+      if (heartbeat) window.clearInterval(heartbeat);
+      heartbeat = null;
+    };
+    const startHeartbeat = () => {
+      stopHeartbeat();
+      if (enabled && document.visibilityState === 'visible') {
+        publish(true);
+        heartbeat = window.setInterval(() => publish(true), 60000);
+      } else {
+        publish(false);
+      }
+    };
+    const unsubscribeSettings = onSnapshot(
+      doc(db, 'users', user.uid, 'settings', 'privacy'),
+      (snapshot) => {
+        enabled = !snapshot.exists() || snapshot.data().activeStatus !== false;
+        startHeartbeat();
+      },
+      (presenceError) => {
+        console.warn('Load active-status preference:', presenceError);
+        enabled = false;
+        stopHeartbeat();
+        publish(false);
+      }
+    );
+    const onVisibilityChange = () => startHeartbeat();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', () => publish(false), { once: true });
+    return () => {
+      active = false;
+      stopHeartbeat();
+      unsubscribeSettings();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      // Best effort only; the last heartbeat also expires in the UI.
+      setDoc(presenceRef, {
+        isOnline: false,
+        lastActiveAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      }, { merge: true }).catch(() => {});
+    };
+  }, [user?.uid]);
+
   useEffect(() => {
     const activePage = showGuidelines ? 'guidelines'
       : showSettings ? 'settings'

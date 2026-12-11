@@ -21,6 +21,24 @@ import { db } from './firebase';
 import SafetyActions from './SafetyActions';
 import ShareActions from './ShareActions';
 
+function PresenceIndicator({ uid }) {
+  const [online, setOnline] = useState(false);
+  useEffect(() => {
+    if (!uid) {
+      setOnline(false);
+      return undefined;
+    }
+    const unsubscribe = onSnapshot(doc(db, 'users', uid, 'presence', 'current'), (snapshot) => {
+      const data = snapshot.exists() ? snapshot.data() : null;
+      const lastActive = data?.lastActiveAt?.toMillis?.() || 0;
+      setOnline(Boolean(data?.isOnline && lastActive && Date.now() - lastActive < 130000));
+    }, () => setOnline(false));
+    return () => unsubscribe();
+  }, [uid]);
+  if (!online) return null;
+  return <span className="fb-presence-indicator"><i aria-hidden="true" />Active now</span>;
+}
+
 const publicProfile = (data, uid) => ({
   uid,
   fullName: data.fullName || 'FACEBOOM User',
@@ -559,6 +577,7 @@ export default function FriendsPanel({ user, profile, onBack, onOpenProfile }) {
             {person.fullName || 'FACEBOOM User'}
           </button>
           {person.username && <span>@{person.username}</span>}
+          {friend && <PresenceIndicator uid={person.uid} />}
           {person.country && <small>{person.country}</small>}
           {person.bio && <p>{person.bio}</p>}
         </div>
@@ -726,6 +745,7 @@ export default function FriendsPanel({ user, profile, onBack, onOpenProfile }) {
                   style={{ border: 0, padding: 0, background: 'none', cursor: 'pointer', color: 'inherit', font: 'inherit', fontWeight: 700, textAlign: 'left' }}>
                   {friend.fullName || 'FACEBOOM User'}
                 </button>
+                <PresenceIndicator uid={friend.uid || friend.id} />
                 {friend.username && <span>@{friend.username}</span>}
                 {friend.country && <small>{friend.country}</small>}
               </div>
