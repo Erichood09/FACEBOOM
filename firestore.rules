@@ -172,7 +172,8 @@ service cloud.firestore {
           ownsUser(userId)
           || (
             presenceId == 'current'
-            && acceptedFriendPair(userId, request.auth.uid)
+            && exists(/databases/$(database)/documents/users/$(userId)/friends/$(request.auth.uid))
+            && exists(/databases/$(database)/documents/users/$(request.auth.uid)/friends/$(userId))
             && !blockedEither(userId, request.auth.uid)
           )
         );
