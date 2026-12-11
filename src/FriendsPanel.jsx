@@ -248,12 +248,18 @@ export default function FriendsPanel({ user, profile, onBack, onOpenProfile }) {
   const filteredFriends = visibleFriends.filter((friend) =>
     `${friend.fullName || ''} ${friend.username || ''} ${friend.country || ''}`.toLowerCase().includes(searchTerm)
   );
-  const filteredIncoming = (blockListsFailed ? [] : incoming).filter((request) =>
-    !isFriend(request.fromUid)
+  // Do not expose stale request identities while block state is loading or
+  // unavailable. Hide requests in either direction of a block relationship.
+  const blockStateReady = blockListsLoaded && !blockListsFailed;
+  const hiddenRequestMemberIds = new Set([...blockedUserIds, ...blockedByUserIds]);
+  const filteredIncoming = (blockStateReady ? incoming : []).filter((request) =>
+    !hiddenRequestMemberIds.has(request.fromUid)
+    && !isFriend(request.fromUid)
     && `${request.fromName || ''} ${request.fromUsername || ''}`.toLowerCase().includes(searchTerm)
   );
-  const filteredOutgoing = (blockListsFailed ? [] : outgoing).filter((request) =>
-    !isFriend(request.toUid)
+  const filteredOutgoing = (blockStateReady ? outgoing : []).filter((request) =>
+    !hiddenRequestMemberIds.has(request.toUid)
+    && !isFriend(request.toUid)
     && `${request.toName || ''} ${request.toUsername || ''}`.toLowerCase().includes(searchTerm)
   );
 
