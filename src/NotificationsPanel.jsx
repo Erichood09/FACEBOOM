@@ -60,23 +60,30 @@ export default function NotificationsPanel({ user, onBack, onOpenNotification })
     }
     setBlockedUserIds(null);
     setBlockCheckFailed(false);
+    let active = true;
+    let failed = false;
     let blockedLoaded = false;
     let blockedByLoaded = false;
     let blocked = new Set();
     let blockedBy = new Set();
     const publish = () => {
-      if (blockedLoaded && blockedByLoaded) {
+      // Once either privacy listener fails, never let a later snapshot from
+      // the other listener reopen notifications during this account session.
+      if (active && !failed && blockedLoaded && blockedByLoaded) {
         setBlockedUserIds(new Set([...blocked, ...blockedBy]));
       }
     };
     const stopBlocked = onSnapshot(
       collection(db, 'users', user.uid, 'blocked'),
       (snapshot) => {
+        if (!active || failed) return;
         blocked = new Set(snapshot.docs.map((item) => item.id));
         blockedLoaded = true;
         publish();
       },
       (err) => {
+        if (!active) return;
+        failed = true;
         console.error('Load blocked members for notifications:', err);
         setBlockedUserIds(null);
         setBlockCheckFailed(true);
@@ -86,11 +93,14 @@ export default function NotificationsPanel({ user, onBack, onOpenNotification })
     const stopBlockedBy = onSnapshot(
       collection(db, 'users', user.uid, 'blockedBy'),
       (snapshot) => {
+        if (!active || failed) return;
         blockedBy = new Set(snapshot.docs.map((item) => item.id));
         blockedByLoaded = true;
         publish();
       },
       (err) => {
+        if (!active) return;
+        failed = true;
         console.error('Load members who blocked this account:', err);
         setBlockedUserIds(null);
         setBlockCheckFailed(true);
@@ -98,6 +108,7 @@ export default function NotificationsPanel({ user, onBack, onOpenNotification })
       }
     );
     return () => {
+      active = false;
       stopBlocked();
       stopBlockedBy();
     };
