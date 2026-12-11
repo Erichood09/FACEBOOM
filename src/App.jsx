@@ -169,11 +169,6 @@ function SharedPostPreview({ postId }) {
       {source.mediaType === 'video'
         ? <div className="fb-video-share-container">
             <video src={source.mediaUrl} controls preload="metadata">Your browser does not support video playback.</video>
-            <div className="fb-video-share-overlay">
-              <ShareActions compact title={`FACEBOOM video by ${source.authorName || 'a member'}`}
-                text={source.text || 'Watch this video on FACEBOOM.'}
-                url={`${window.location.origin}${window.location.pathname}?post=${source.id}`} />
-            </div>
           </div>
         : <img src={source.mediaUrl} alt="Original shared post attachment" loading="lazy" />}
     </div>}
@@ -1898,18 +1893,17 @@ function App() {
         const parent = (commentsByPost[postId] || []).find((comment) => comment.id === parentCommentId);
         if (!parent || parent.parentCommentId) throw new Error('Replies can only be added to a top-level comment.');
       }
-      const commentRef = doc(collection(db, 'posts', postId, 'comments'));
       const commentData = {
         authorId: user.uid,
-        authorName: profile.fullName || user.email,
-        authorUsername: profile.username || '',
+        authorName: (profile.fullName || user.displayName || user.email || 'FACEBOOM Member').slice(0, 120),
+        authorUsername: (profile.username || '').slice(0, 40),
         text: commentText,
         createdAt: serverTimestamp(),
         ...(parentCommentId ? { parentCommentId } : {})
       };
-      // Save the comment independently so notification permissions or a
-      // recipient's disabled alert setting can never block the comment itself.
-      await setDoc(commentRef, commentData);
+      // addDoc writes the comment directly to the post's comments collection.
+      // Keep notification delivery separate so an alert failure never blocks it.
+      const commentRef = await addDoc(collection(db, 'posts', postId, 'comments'), commentData);
       if (commentedPost.authorId && commentedPost.authorId !== user.uid) {
         const notificationRef = doc(collection(db, 'users', commentedPost.authorId, 'notifications'));
         try {
@@ -3629,11 +3623,6 @@ function App() {
                         >
                           Your browser does not support video playback.
                         </video>
-                        <div className="fb-video-share-overlay">
-                          <ShareActions compact title={`FACEBOOM video by ${item.authorName || 'a member'}`}
-                            text={item.text || 'Watch this video on FACEBOOM.'}
-                            url={`${window.location.origin}${window.location.pathname}?post=${item.id}`} />
-                        </div>
                         </>
                       ) : (
                         <img
@@ -3646,12 +3635,19 @@ function App() {
                   )}
 
                   <div className="fb-post-interaction">
-                    <ShareActions
-                      title={`FACEBOOM post by ${item.authorName || 'a member'}`}
-                      text={item.text || 'See this photo or video on FACEBOOM.'}
-                      url={`${window.location.origin}${window.location.pathname}?post=${item.id}`}
-                    />
-
+                                          <div className="fb-post-like-summary" aria-label={`${likes.count} reactions`}>
+                <div className="fb-post-reaction-breakdown">
+                  {Object.entries(likes.reactionCounts || {})
+                    .sort((a, b) => b[1] - a[1])
+                    .slice(0, 3)
+                    .map(([emoji, count]) => (
+                      <span key={emoji} className="fb-post-reaction-count" title={`${count} ${emoji} reactions`}>
+                        <span aria-hidden="true">{emoji}</span><small>{count}</small>
+                      </span>
+                    ))}
+                </div>
+                <span className="fb-post-like-count" aria-live="polite">{likes.count} {likes.count === 1 ? "reaction" : "reactions"}</span>
+              </div>
                     <div className="fb-post-action-row" aria-label="Post actions">
                       <div className="fb-reaction-control">
                         <button type="button" className="fb-post-action" style={likeButtonStyle} onClick={() => reactToPost(item.id, '👍')} disabled={Boolean(reactingPostIds[item.id])} aria-busy={Boolean(reactingPostIds[item.id])} aria-pressed={likes.likedByMe}>
@@ -3669,6 +3665,25 @@ function App() {
                           </div>
                         )}
                       </div>
+                      <button
+                        type="button"
+                        className="fb-post-action fb-post-comment-action"
+                        aria-expanded={Boolean(expandedComments[item.id])}
+                        onClick={() => setExpandedComments((previous) => ({
+                          ...previous,
+                          [item.id]: !previous[item.id]
+                        }))}
+                      >
+                        {expandedComments[item.id] ? '💬 Hide comments' : `💬 Comment${hasLoadedComments ? ` (${comments.length})` : ''}`}
+                      </button>
+                      <div className="fb-post-share-action">
+                        <ShareActions compact
+                          title={`FACEBOOM post by ${item.authorName || 'a member'}`}
+                          text={item.text || 'See this photo or video on FACEBOOM.'}
+                          url={`${window.location.origin}${window.location.pathname}?post=${item.id}`} />
+                      </div>
+                    </div>
+                    <div className="fb-post-secondary-actions" aria-label="More post actions">
                       <button type="button" className="fb-post-action" style={likeButtonStyle} onClick={() => toggleSavedPost(item)} aria-pressed={savedPostIds.includes(item.id)}>
                         {savedPostIds.includes(item.id) ? '★ Saved' : '☆ Save'}
                       </button>
@@ -3683,19 +3698,6 @@ function App() {
                           aria-expanded={repostComposerId === item.id}
                         >↻ Repost</button>
                       )}
-                      <div className="fb-post-like-summary" aria-label={`${likes.count} reactions`}>
-                <div className="fb-post-reaction-breakdown">
-                  {Object.entries(likes.reactionCounts || {})
-                    .sort((a, b) => b[1] - a[1])
-                    .slice(0, 3)
-                    .map(([emoji, count]) => (
-                      <span key={emoji} className="fb-post-reaction-count" title={`${count} ${emoji} reactions`}>
-                        <span aria-hidden="true">{emoji}</span><small>{count}</small>
-                      </span>
-                    ))}
-                </div>
-                <span className="fb-post-like-count" aria-live="polite">{likes.count} {likes.count === 1 ? "reaction" : "reactions"}</span>
-              </div>
                       {item.authorId === user.uid && (
                         <>
                           <button type="button" className="fb-post-action" onClick={() => {
@@ -3735,18 +3737,6 @@ function App() {
                       </div>
                     )}
 
-                  {/* COMMENTS */}
-                  <button
-                    type="button"
-                    className="fb-comments-toggle"
-                    aria-expanded={Boolean(expandedComments[item.id])}
-                    onClick={() => setExpandedComments((previous) => ({
-                      ...previous,
-                      [item.id]: !previous[item.id]
-                    }))}
-                  >
-                    {expandedComments[item.id] ? 'Hide comments' : (hasLoadedComments ? `View comments (${comments.length})` : 'View comments')}
-                  </button>
                   </div>
                   {expandedComments[item.id] && (
                   <div style={commentsSectionStyle}>
@@ -3925,12 +3915,19 @@ function App() {
                       placeholder="Write a comment..."
                       value={commentInputs[item.id] || ''}
                       maxLength={2000}
+                      aria-label="Write a comment"
                       onChange={(e) =>
                         setCommentInputs((previous) => ({
                           ...previous,
                           [item.id]: e.target.value
                         }))
                       }
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+                          event.preventDefault();
+                          addComment(item.id);
+                        }
+                      }}
                     />
 
                     <small style={{ color: '#777' }}>

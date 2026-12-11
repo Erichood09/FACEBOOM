@@ -67,6 +67,7 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
   const storyFileInput = useRef(null);
   const processedOpenStoryRequestRef = useRef('');
   const selectedStoryIdRef = useRef('');
+  const pendingPublishedStoriesRef = useRef(new Map());
   const [previewUrl, setPreviewUrl] = useState('');
   const [storyReactions, setStoryReactions] = useState([]);
   const [storyViews, setStoryViews] = useState([]);
@@ -106,9 +107,23 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
       snapshots.forEach((snapshot) => {
         snapshot.docs.forEach((item) => {
           const data = item.data();
-          const story = { id: item.id, ...data, mediaUrl: data.mediaUrl || data.imageUrl || data.photoURL || data.url || '', mediaType: data.mediaType || data.type || 'image' };
-          if (story.mediaUrl && story.expiresAt?.toMillis?.() > now) unique.set(story.id, story);
+          const story = {
+            id: item.id,
+            ...data,
+            mediaUrl: data.mediaUrl || data.imageUrl || data.photoURL || data.url || '',
+            mediaType: data.mediaType || data.type || 'image'
+          };
+          if (story.mediaUrl && story.expiresAt?.toMillis?.() > now) {
+            unique.set(story.id, story);
+            pendingPublishedStoriesRef.current.delete(story.id);
+          }
         });
+      });
+      // Keep a just-published Story visible immediately while the live
+      // Firestore query catches up with its committed document.
+      pendingPublishedStoriesRef.current.forEach((story, storyId) => {
+        if (story.expiresAt?.toMillis?.() > now) unique.set(storyId, story);
+        else pendingPublishedStoriesRef.current.delete(storyId);
       });
       const orderedStories = [...unique.values()].sort((a, b) =>
         (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)
@@ -168,13 +183,13 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
             publishVisibleStories();
           }, (loadError) => {
             console.error('Load permitted stories:', loadError);
-            if (active) setError('Some stories could not be loaded. Please refresh the page.');
+            if (active) setError(`Some stories could not be loaded (${loadError.code || 'connection error'}). Please refresh the page.`);
           });
           unsubscribers.push(unsubscribe);
         });
       } catch (loadError) {
         console.error('Load story audience:', loadError);
-        if (active) setError('Stories could not be loaded. Please refresh the page.');
+        if (active) setError(`Stories could not be loaded (${loadError.code || 'connection error'}). Please refresh the page.`);
       }
     }
 
@@ -235,19 +250,37 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
         ? (privacySnapshot.data().storyAudience || 'Friends')
         : 'Friends';
       const uploaded = await uploadToCloudinary(file);
-      await addDoc(collection(db, 'stories'), {
+      const mediaUrl = uploaded?.url || '';
+      const mediaType = uploaded?.type === 'video' ? 'video' : 'image';
+      if (!mediaUrl.startsWith('https://')) {
+        throw new Error('The upload did not return a secure photo or video link. Please try again.');
+      }
+      const createdAt = Timestamp.now();
+      const expiresAt = Timestamp.fromDate(new Date(Date.now() + STORY_LIFETIME_MS));
+      const storyData = {
         authorId: user.uid,
-        authorName: profile.fullName || user.displayName || 'FACEBOOM User',
-        authorUsername: profile.username || '',
-        authorPhotoURL: profile.photoURL || '',
-        mediaUrl: uploaded.url,
-        mediaType: uploaded.type,
+        authorName: (profile.fullName || user.displayName || 'FACEBOOM User').slice(0, 120),
+        authorUsername: (profile.username || '').slice(0, 30),
+        authorPhotoURL: (profile.photoURL || '').slice(0, 2048),
+        mediaUrl,
+        mediaType,
         caption: caption.trim().slice(0, 240),
         audience,
-        createdAt: serverTimestamp(),
-        expiresAt: Timestamp.fromDate(new Date(Date.now() + STORY_LIFETIME_MS))
+        createdAt,
+        expiresAt
+      };
+      const storyRef = await addDoc(collection(db, 'stories'), {
+        ...storyData,
+        createdAt: serverTimestamp()
       });
+      const publishedStory = { id: storyRef.id, ...storyData };
+      pendingPublishedStoriesRef.current.set(storyRef.id, publishedStory);
+      setStories((current) => [
+        publishedStory,
+        ...current.filter((story) => story.id !== storyRef.id)
+      ].sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)));
       setFile(null);
+      if (storyFileInput.current) storyFileInput.current.value = '';
       setCaption('');
       setNotice('Your story is live for 24 hours.');
     } catch (publishError) {
@@ -605,7 +638,7 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
             {story.mediaType === 'video' ? (
               <video src={story.mediaUrl} muted preload="metadata" />
             ) : (
-              <img src={story.mediaUrl} alt="Story photo" loading="lazy" onError={(event) => { event.currentTarget.style.display = 'none'; event.currentTarget.parentElement?.classList.add('fb-story-media-unavailable'); }} />
+              <img src={story.mediaUrl} alt="Story photo" loading="lazy" onLoad={(event) => event.currentTarget.parentElement?.classList.remove('fb-story-media-unavailable')} onError={(event) => { event.currentTarget.style.display = 'none'; event.currentTarget.parentElement?.classList.add('fb-story-media-unavailable'); }} />
             )}
             <span className="fb-story-avatar">
               {story.authorPhotoURL ? (
@@ -636,7 +669,7 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
             {selectedStory.mediaType === 'video' ? (
               <video src={selectedStory.mediaUrl} controls autoPlay playsInline />
             ) : (
-              <img src={selectedStory.mediaUrl} alt="FACEBOOM story" onError={(event) => { event.currentTarget.style.display = 'none'; event.currentTarget.parentElement?.classList.add('fb-story-media-unavailable'); }} />
+              <img src={selectedStory.mediaUrl} alt="FACEBOOM story" onLoad={(event) => event.currentTarget.parentElement?.classList.remove('fb-story-media-unavailable')} onError={(event) => { event.currentTarget.style.display = 'none'; event.currentTarget.parentElement?.classList.add('fb-story-media-unavailable'); }} />
             )}
             {selectedStory.caption && <p>{selectedStory.caption}</p>}
             {selectedStory.authorId !== user.uid && (
