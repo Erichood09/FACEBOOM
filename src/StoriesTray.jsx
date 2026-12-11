@@ -552,7 +552,7 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
         }
       }
       }
-      const summary = await loadStoryReactionSummary(selectedStory.id, user.uid);
+      const summary = await loadStoryReactionSummary(selectedStory.id, user.uid, blockedUserIds);
       if (selectedStoryIdRef.current === selectedStory.id) {
         setStoryReactions(summary.viewerReaction);
         setReactionCounts(summary.counts);
