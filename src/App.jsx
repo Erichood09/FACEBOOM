@@ -336,6 +336,7 @@ function App() {
 
   // POST STATES
   const [post, setPost] = useState('');
+  const [postDraftOwnerUid, setPostDraftOwnerUid] = useState('');
   const [editingPostId, setEditingPostId] = useState('');
   const [editingPostText, setEditingPostText] = useState('');
   const [savingPostEdit, setSavingPostEdit] = useState(false);
@@ -352,6 +353,35 @@ function App() {
   const [feedFilter, setFeedFilter] = useState('all');
   const [friendUserIds, setFriendUserIds] = useState([]);
   const [feedSearch, setFeedSearch] = useState('');
+
+  // Keep a separate text draft for each signed-in member on this device.
+  // Media files are intentionally not persisted; the member must reselect them.
+  useEffect(() => {
+    if (!user?.uid) {
+      setPost('');
+      setPostDraftOwnerUid('');
+      return;
+    }
+    const draftKey = `faceboom-post-draft:${user.uid}`;
+    try {
+      setPost(window.localStorage.getItem(draftKey) || '');
+    } catch (draftError) {
+      console.info('Local post drafts are unavailable in this browser.', draftError);
+      setPost('');
+    }
+    setPostDraftOwnerUid(user.uid);
+  }, [user?.uid]);
+
+  useEffect(() => {
+    if (!user?.uid || postDraftOwnerUid !== user.uid) return;
+    const draftKey = `faceboom-post-draft:${user.uid}`;
+    try {
+      if (post.trim()) window.localStorage.setItem(draftKey, post);
+      else window.localStorage.removeItem(draftKey);
+    } catch (draftError) {
+      console.info('Could not save the local post draft.', draftError);
+    }
+  }, [user?.uid, post, postDraftOwnerUid]);
 
   // PHOTO AND VIDEO STATES
   const [mediaFile, setMediaFile] = useState(null);
@@ -3255,9 +3285,14 @@ function App() {
                 aria-label="Write a post"
               />
               <div className="fb-composer-meta">
-                <span>Share an update with your friends</span>
+                <span>{post.trim() ? 'Draft saved automatically on this device' : 'Share an update with your friends'}</span>
                 <span>{post.length} characters</span>
               </div>
+              {post.trim() && (
+                <button type="button" className="fb-composer-clear-draft" onClick={() => setPost('')}>
+                  Clear draft
+                </button>
+              )}
 
               {/* PHOTO AND VIDEO SELECTOR */}
               <div style={mediaSelectorStyle}>
