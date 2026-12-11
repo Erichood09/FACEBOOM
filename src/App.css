@@ -2657,6 +2657,7 @@ body { background: var(--fb-page); color: var(--fb-text); }
 .fb-profile-cover-edit:hover,
 .fb-profile-avatar-edit:hover { background: #e7f3ff; }
 .fb-profile-identity {
+  display: flex;
   position: relative;
   align-items: center;
   gap: 15px;
@@ -2696,7 +2697,12 @@ body { background: var(--fb-page); color: var(--fb-text); }
   cursor: pointer;
   box-shadow: 0 1px 3px rgba(0,0,0,.18);
 }
-.fb-profile-identity-copy { padding: 13px 0 3px; }
+.fb-profile-identity-copy { min-width: 0; padding: 13px 0 3px; }
+.fb-shared-timeline-post-header { display: flex; align-items: center; gap: 10px; }
+.fb-shared-timeline-post-header > div { display: grid; gap: 2px; min-width: 0; }
+.fb-shared-timeline-post-header small { display: block; color: #65676b; font-size: 12px; }
+.fb-shared-timeline-avatar { width: 42px; height: 42px; flex: 0 0 42px; border-radius: 50%; object-fit: cover; background: #e7f3ff; }
+.fb-shared-timeline-avatar-fallback { display: grid; place-items: center; color: #1877f2; font-weight: 700; }
 .fb-profile-identity-copy h2 { font-size: 23px; font-weight: 750; }
 .fb-profile-identity-copy p { font-weight: 600; }
 @media (max-width: 600px) {
@@ -3623,3 +3629,5 @@ body { background: var(--fb-page); color: var(--fb-text); }
 .fb-composer-clear-draft{display:inline-flex;align-items:center;justify-content:center;margin:4px 0 10px;padding:7px 11px;border:1px solid #d8dde5;border-radius:7px;background:#f5f6f7;color:#344054;font:600 13px inherit;cursor:pointer;min-height:36px}
 .fb-composer-clear-draft:hover{background:#e9edf2}
 .fb-composer-clear-draft:focus-visible{outline:2px solid #1877f2;outline-offset:2px}
+
+.fb-story-media-unavailable::after { content: 'This photo is unavailable. Please try refreshing Stories.'; display: grid; min-height: 180px; place-items: center; padding: 18px; background: #202b3c; color: #fff; text-align: center; font-size: 13px; }
