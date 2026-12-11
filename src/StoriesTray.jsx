@@ -89,6 +89,11 @@ export default function StoriesTray({ user, profile, blockedUserIds = [], openSt
 
   useEffect(() => {
     let active = true;
+    // Never leave the previous account's Story tray visible while the next
+    // account's friend list and permitted Story listeners are being loaded.
+    setStories([]);
+    setSelectedIndex(-1);
+    setError('');
     const unsubscribers = [];
     const snapshots = new Map();
     let hydrationVersion = 0;
