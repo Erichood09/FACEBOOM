@@ -2138,6 +2138,15 @@ function App() {
     }
   }
 
+  // Restore a shared member profile when its URL is opened directly or refreshed.
+  useEffect(() => {
+    const profileUid = new URLSearchParams(window.location.search).get('profile');
+    if (!profileUid || !user?.uid || blockListsLoadedUid !== user.uid) return;
+    // This effect intentionally waits for both block lists before opening a profile.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    openMemberProfile(profileUid);
+  }, [user?.uid, blockListsLoadedUid, blockedUserIds]);
+
   // Open the content associated with a notification after marking it read.
   async function openNotification(item) {
     if (!item) return;
