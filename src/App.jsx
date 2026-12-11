@@ -3635,6 +3635,19 @@ function App() {
                   )}
 
                   <div className="fb-post-interaction">
+                                          <div className="fb-post-like-summary" aria-label={`${likes.count} reactions`}>
+                <div className="fb-post-reaction-breakdown">
+                  {Object.entries(likes.reactionCounts || {})
+                    .sort((a, b) => b[1] - a[1])
+                    .slice(0, 3)
+                    .map(([emoji, count]) => (
+                      <span key={emoji} className="fb-post-reaction-count" title={`${count} ${emoji} reactions`}>
+                        <span aria-hidden="true">{emoji}</span><small>{count}</small>
+                      </span>
+                    ))}
+                </div>
+                <span className="fb-post-like-count" aria-live="polite">{likes.count} {likes.count === 1 ? "reaction" : "reactions"}</span>
+              </div>
                     <div className="fb-post-action-row" aria-label="Post actions">
                       <div className="fb-reaction-control">
                         <button type="button" className="fb-post-action" style={likeButtonStyle} onClick={() => reactToPost(item.id, '👍')} disabled={Boolean(reactingPostIds[item.id])} aria-busy={Boolean(reactingPostIds[item.id])} aria-pressed={likes.likedByMe}>
@@ -3652,12 +3665,6 @@ function App() {
                           </div>
                         )}
                       </div>
-                      <div className="fb-post-share-action">
-                        <ShareActions compact
-                          title={`FACEBOOM post by ${item.authorName || 'a member'}`}
-                          text={item.text || 'See this photo or video on FACEBOOM.'}
-                          url={`${window.location.origin}${window.location.pathname}?post=${item.id}`} />
-                      </div>
                       <button
                         type="button"
                         className="fb-post-action fb-post-comment-action"
@@ -3669,6 +3676,14 @@ function App() {
                       >
                         {expandedComments[item.id] ? '💬 Hide comments' : `💬 Comment${hasLoadedComments ? ` (${comments.length})` : ''}`}
                       </button>
+                      <div className="fb-post-share-action">
+                        <ShareActions compact
+                          title={`FACEBOOM post by ${item.authorName || 'a member'}`}
+                          text={item.text || 'See this photo or video on FACEBOOM.'}
+                          url={`${window.location.origin}${window.location.pathname}?post=${item.id}`} />
+                      </div>
+                    </div>
+                    <div className="fb-post-secondary-actions" aria-label="More post actions">
                       <button type="button" className="fb-post-action" style={likeButtonStyle} onClick={() => toggleSavedPost(item)} aria-pressed={savedPostIds.includes(item.id)}>
                         {savedPostIds.includes(item.id) ? '★ Saved' : '☆ Save'}
                       </button>
@@ -3683,19 +3698,6 @@ function App() {
                           aria-expanded={repostComposerId === item.id}
                         >↻ Repost</button>
                       )}
-                      <div className="fb-post-like-summary" aria-label={`${likes.count} reactions`}>
-                <div className="fb-post-reaction-breakdown">
-                  {Object.entries(likes.reactionCounts || {})
-                    .sort((a, b) => b[1] - a[1])
-                    .slice(0, 3)
-                    .map(([emoji, count]) => (
-                      <span key={emoji} className="fb-post-reaction-count" title={`${count} ${emoji} reactions`}>
-                        <span aria-hidden="true">{emoji}</span><small>{count}</small>
-                      </span>
-                    ))}
-                </div>
-                <span className="fb-post-like-count" aria-live="polite">{likes.count} {likes.count === 1 ? "reaction" : "reactions"}</span>
-              </div>
                       {item.authorId === user.uid && (
                         <>
                           <button type="button" className="fb-post-action" onClick={() => {
