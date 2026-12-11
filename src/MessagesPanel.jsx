@@ -26,6 +26,14 @@ function initialsFor(person) {
     .map((part) => part[0].toUpperCase()).join('');
 }
 
+function renderMessageText(value) {
+  return String(value || '').split(/(https?:\\/\\/[^\\s]+)/g).map((part, index) =>
+    /^https?:\\/\\//i.test(part)
+      ? <a key={index} href={part} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit', textDecoration: 'underline', overflowWrap: 'anywhere' }}>{part}</a>
+      : part
+  );
+}
+
 function MessageAvatar({ person, style }) {
   if (person?.photoURL) {
     return <img className="fb-message-avatar fb-message-avatar-image" src={person.photoURL} alt={`${person.fullName || 'Member'} profile`} loading="lazy" style={style} />;
@@ -681,7 +689,7 @@ export default function MessagesPanel({ user, profile, onBack, initialConversati
               return (
                 <div key={message.id} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: 'min(78%, 520px)' }}>
                   <div style={{ background: mine ? '#1877f2' : '#f0f2f5', color: mine ? '#fff' : '#1c1e21', padding: '10px 14px', borderRadius: mine ? '18px 18px 4px 18px' : '18px 18px 18px 4px', overflowWrap: 'anywhere', whiteSpace: 'pre-wrap', lineHeight: 1.4 }}>
-                    {message.text}
+                    {renderMessageText(message.text)}
                   </div>
                   {!mine && <SafetyActions user={user} targetUid={message.senderId} targetName={message.senderName || selectedPerson.fullName} contentType="message" contentId={message.id} conversationId={selectedConversation?.id} />}
                   {mine && message.readAt && <small style={{ display: 'block', marginTop: 3, color: '#1877f2', textAlign: 'right' }}>Seen</small>}
