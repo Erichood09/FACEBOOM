@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  collection, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, where
+  collection, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { filterBlockedActors } from './blockPrivacy';
@@ -21,6 +21,7 @@ export default function SharedProfileTimeline({ user, profile, profileUid, block
   const [commentInputs, setCommentInputs] = useState({});
   const [commentErrors, setCommentErrors] = useState({});
   const [busyPostId, setBusyPostId] = useState('');
+  const [reactionMenuPostId, setReactionMenuPostId] = useState('');
   const postViewObserversRef = useRef(new Map());
   const viewedPostIdsRef = useRef(new Set());
   const onPostViewedRef = useRef(onPostViewed);
@@ -157,6 +158,7 @@ export default function SharedProfileTimeline({ user, profile, profileUid, block
         [post.id]: {
           count: likes.length,
           likedByMe: Boolean(mine),
+          myReaction: mine?.reaction || '👍',
           reactionCounts: likes.reduce((counts, item) => {
             const reaction = item.reaction || '👍';
             counts[reaction] = (counts[reaction] || 0) + 1;
@@ -185,22 +187,27 @@ export default function SharedProfileTimeline({ user, profile, profileUid, block
     return () => stops.forEach((stop) => stop());
   }, [posts, expandedComments, blockedUserIds, blockListsReady]);
 
-  async function reactToPost(post) {
-    if (!user?.uid || !blockListsReady || busyPostId) return;
+  async function reactToPost(post, reaction = '👍') {
+    const allowedReactions = ['👍', '❤️', '🥰', '😂', '😮', '😢', '😡'];
+    if (!user?.uid || !blockListsReady || busyPostId || !allowedReactions.includes(reaction)) return;
     setBusyPostId(post.id);
     try {
       const likeRef = doc(db, 'posts', post.id, 'likes', user.uid);
       const current = await getDoc(likeRef);
       if (current.exists()) {
-        await deleteDoc(likeRef);
+        const currentReaction = current.data().reaction || '👍';
+        if (currentReaction === reaction) await deleteDoc(likeRef);
+        else await updateDoc(likeRef, { reaction });
+        setReactionMenuPostId('');
         return;
       }
       const parent = await getDoc(doc(db, 'posts', post.id));
       if (!parent.exists()) throw new Error('This post is no longer available.');
       const source = parent.data();
-      const likeData = { userId: user.uid, reaction: '👍', createdAt: serverTimestamp() };
+      const likeData = { userId: user.uid, reaction, createdAt: serverTimestamp() };
       // Save the reaction first; a notification failure must not undo it.
       await setDoc(likeRef, likeData);
+      setReactionMenuPostId('');
       if (source.authorId && source.authorId !== user.uid) {
         try {
           await setDoc(doc(collection(db, 'users', source.authorId, 'notifications')), {
@@ -296,10 +303,26 @@ export default function SharedProfileTimeline({ user, profile, profileUid, block
               </div>
             )}
             <div className="fb-shared-post-actions" style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', padding: '10px 0', borderTop: '1px solid #e5e7eb' }}>
-              <button type="button" onClick={() => reactToPost(post)} disabled={!blockListsReady || busyPostId === post.id}
-                aria-pressed={Boolean(likesByPost[post.id]?.likedByMe)}>
-                {likesByPost[post.id]?.likedByMe ? '👍 Liked' : '👍 Like'} · {likesByPost[post.id]?.count || 0}
-              </button>
+              <div className="fb-reaction-control">
+                <button type="button" className="fb-post-action" onClick={() => reactToPost(post, '👍')} disabled={!blockListsReady || busyPostId === post.id}
+                  aria-pressed={Boolean(likesByPost[post.id]?.likedByMe)}>
+                  {likesByPost[post.id]?.likedByMe ? (likesByPost[post.id]?.myReaction === '👍' ? '👍 Liked' : `${likesByPost[post.id]?.myReaction} Reacted`) : '👍 Like'} · {likesByPost[post.id]?.count || 0}
+                </button>
+                <button type="button" className="fb-post-action fb-post-more-reactions" onClick={() => setReactionMenuPostId((current) => current === post.id ? '' : post.id)}
+                  disabled={!blockListsReady || busyPostId === post.id} aria-expanded={reactionMenuPostId === post.id} aria-label="More reactions">More</button>
+                {reactionMenuPostId === post.id && (
+                  <div className="fb-reaction-picker" role="group" aria-label="Choose your reaction">
+                    {[
+                      ['👍', 'Like'], ['❤️', 'Love'], ['🥰', 'Care'],
+                      ['😂', 'Haha'], ['😮', 'Wow'], ['😢', 'Sad'], ['😡', 'Angry']
+                    ].map(([emoji, label]) => (
+                      <button key={emoji} type="button" title={label} aria-label={label}
+                        aria-pressed={likesByPost[post.id]?.myReaction === emoji && likesByPost[post.id]?.likedByMe}
+                        disabled={!blockListsReady || busyPostId === post.id} onClick={() => reactToPost(post, emoji)}>{emoji}</button>
+                    ))}
+                  </div>
+                )}
+              </div>
               <button type="button" onClick={() => setExpandedComments((previous) => ({ ...previous, [post.id]: !previous[post.id] }))}
                 aria-expanded={Boolean(expandedComments[post.id])}>💬 Comments</button>
             </div>
