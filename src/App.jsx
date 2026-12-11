@@ -752,9 +752,17 @@ function App() {
     let incomingBlocks = [];
     let ownBlocksLoaded = false;
     let incomingBlocksLoaded = false;
+    let blockListenerFailed = false;
+    // A reconnect or account switch must never reuse an earlier ready state.
+    setBlockListsLoadedUid('');
+    setBlockedUserIds([]);
     const updateHiddenMembers = () => {
       setBlockedUserIds([...new Set([...ownBlocks, ...incomingBlocks])]);
-      if (ownBlocksLoaded && incomingBlocksLoaded) setBlockListsLoadedUid(user.uid);
+      if (!blockListenerFailed && ownBlocksLoaded && incomingBlocksLoaded) {
+        setBlockListsLoadedUid(user.uid);
+      } else {
+        setBlockListsLoadedUid('');
+      }
     };
     const unsubscribeOwn = onSnapshot(
       collection(db, 'users', user.uid, 'blocked'),
@@ -765,6 +773,9 @@ function App() {
       },
       (err) => {
         console.error('Block list error:', err);
+        blockListenerFailed = true;
+        setBlockListsLoadedUid('');
+        setBlockedUserIds([]);
         setFeedError('Unable to verify your block settings. Posts are hidden until this is resolved.');
         setFeedLoading(false);
         setSavedPostsLoading(false);
@@ -784,6 +795,9 @@ function App() {
       },
       (err) => {
         console.error('Incoming block list error:', err);
+        blockListenerFailed = true;
+        setBlockListsLoadedUid('');
+        setBlockedUserIds([]);
         setFeedError('Unable to verify your block settings. Posts are hidden until this is resolved.');
         setFeedLoading(false);
         setSavedPostsLoading(false);
