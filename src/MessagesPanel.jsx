@@ -47,7 +47,7 @@ function inboxSummary(userUid, otherUid, conversationId, conversation) {
   };
 }
 
-export default function MessagesPanel({ user, profile, onBack, initialConversationId = '', onInitialConversationHandled }) {
+export default function MessagesPanel({ user, profile, onBack, initialConversationId = '', onInitialConversationHandled, initialDraft = '', onShareDraftHandled }) {
   const [people, setPeople] = useState([]);
   const [blockedUserIds, setBlockedUserIds] = useState([]);
   const [blockListsLoaded, setBlockListsLoaded] = useState(false);
@@ -244,6 +244,10 @@ export default function MessagesPanel({ user, profile, onBack, initialConversati
     if (!person || blockListsError || !blockListsLoaded || blockedUserIds.includes(person.uid)) return;
     setSelectedPerson(person);
     setMessages([]);
+    if (initialDraft.trim()) {
+      setDrafts((current) => ({ ...current, [person.uid]: initialDraft }));
+      onShareDraftHandled?.();
+    }
     setError('');
 
     // Lazy migration: when a member opens an older conversation, create the
