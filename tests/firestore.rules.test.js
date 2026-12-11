@@ -2511,6 +2511,31 @@ test('story audience is enforced for direct reads and scoped queries', async () 
   await assertFails(getDoc(doc(bobDb, 'stories/private-story')));
 });
 
+test('public Story tray queries can load public stories while blocked authors remain filtered by the client', async () => {
+  const aliceDb = testEnv.authenticatedContext('alice').firestore();
+  const bobDb = testEnv.authenticatedContext('bob').firestore();
+  await seed('stories/public-story-alice', {
+    authorId: 'alice',
+    audience: 'Public',
+    mediaUrl: 'https://res.cloudinary.com/example/image/upload/story.jpg',
+    mediaType: 'image',
+    createdAt: new Date(),
+    expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+  });
+  // The author has blocked the viewer. Public collection queries still work
+  // like the Home feed, while direct document reads remain block-protected.
+  await seed('users/alice/blocked/bob', { uid: 'bob' });
+
+  const publicStories = await assertSucceeds(getDocs(query(
+    collection(bobDb, 'stories'),
+    where('audience', '==', 'Public'),
+    where('expiresAt', '>', new Date(Date.now() + 60 * 1000)),
+    orderBy('expiresAt', 'desc')
+  )));
+  assert.equal(publicStories.size, 1);
+  await assertFails(getDoc(doc(bobDb, 'stories/public-story-alice')));
+});
+
 test('story creation rejects oversized media and profile image URLs', async () => {
   const aliceDb = testEnv.authenticatedContext('alice').firestore();
   await seed('users/alice/settings/privacy', { storyAudience: 'Public' });
