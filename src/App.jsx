@@ -3931,7 +3931,7 @@ function App() {
                         )}
                         {comments.filter((reply) => reply.parentCommentId === comment.id).map((reply) => (
                           <div className="fb-comment-reply" key={reply.id}>
-                            <strong>{reply.authorName || 'FACEBOOM User'}</strong>
+                            <button type="button" className="fb-member-profile-link" onClick={() => openMemberProfile(reply.authorId)} style={{ border: 0, padding: 0, background: 'none', cursor: 'pointer', color: 'inherit', font: 'inherit', fontWeight: 700, textAlign: 'left' }}>{reply.authorName || 'FACEBOOM User'}</button>
                             {reply.authorUsername && <span style={commentUsernameStyle}> @{reply.authorUsername}</span>}
                             {editingCommentId === reply.id ? (
                               <div className="fb-comment-edit">
