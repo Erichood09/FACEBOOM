@@ -3003,7 +3003,6 @@ function App() {
                   <div className="fb-profile-info-grid">
                     <div><span>Country</span><strong>{sharedProfile.country || 'Not added'}</strong></div>
                     <div><span>Gender</span><strong>{sharedProfile.gender || 'Not added'}</strong></div>
-                    <div><span>Gender</span><strong>{sharedProfile.gender || 'Not added'}</strong></div>
                   </div>
                   <div className="fb-profile-bio" style={bioStyle}>
                     <strong>About Me</strong>
