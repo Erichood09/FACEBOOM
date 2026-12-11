@@ -890,9 +890,14 @@ service cloud.firestore {
 
         allow update: if activeMember()
           && likeId == request.auth.uid
-          && resource.data.userId == request.auth.uid
+          // Older FACEBOOM reactions may predate the userId field. The
+          // authenticated UID in the document path remains the ownership key.
+          && (
+            resource.data.userId == request.auth.uid
+            || !('userId' in resource.data)
+          )
           && request.resource.data.userId == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reaction'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reaction', 'userId'])
           && request.resource.data.reaction in ['👍', '❤️', '🥰', '😂', '😮', '😢', '😡']
           && canInteractWithPost(postId);
 
